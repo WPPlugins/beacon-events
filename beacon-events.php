@@ -1,0 +1,57 @@
+<?php
+/**
+ * Plugin Name:       Beacon Events – Events Calendar with Recurring Events & Google Calendar Sync
+ * Plugin URI:        https://wordpress.org/plugins/beacon-events/
+ * Description:       A light, honest events calendar. Recurring events, ICS and Google Calendar import that stays in sync, and calendar views that look like your site — all free. Uninstalls clean.
+ * Version:           0.2.1
+ * Requires at least: 6.4
+ * Requires PHP:      7.4
+ * Author:            Beacon Events
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       beacon-events
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
+
+define( 'BEACON_VERSION', '0.2.1' );
+define( 'BEACON_FILE', __FILE__ );
+define( 'BEACON_DIR', plugin_dir_path( __FILE__ ) );
+define( 'BEACON_URL', plugin_dir_url( __FILE__ ) );
+
+require_once BEACON_DIR . 'includes/class-recurrence.php';
+require_once BEACON_DIR . 'includes/class-schema.php';
+require_once BEACON_DIR . 'includes/class-events.php';
+require_once BEACON_DIR . 'includes/class-admin.php';
+require_once BEACON_DIR . 'includes/class-views.php';
+require_once BEACON_DIR . 'includes/class-ics.php';
+require_once BEACON_DIR . 'includes/class-settings.php';
+require_once BEACON_DIR . 'includes/class-pro.php';
+
+register_activation_hook( __FILE__, array( 'Beacon\Schema', 'activate' ) );
+register_deactivation_hook( __FILE__, fn() => wp_clear_scheduled_hook( 'beacon_sync_feeds' ) );
+add_action(
+	'plugins_loaded',
+	function () {
+		Beacon\Schema::maybe_upgrade();
+		Beacon\Events::init();
+		// Deferred from activation: our rewrite rules only exist once Events::register() has run,
+		// so flush at a late init priority rather than during the activation request.
+		add_action(
+			'init',
+			function () {
+				if ( get_option( 'beacon_flush_rewrites' ) ) {
+					delete_option( 'beacon_flush_rewrites' );
+					flush_rewrite_rules();
+				}
+			},
+			99
+		);
+		Beacon\Views::init();
+		Beacon\Ics::init();
+		if ( is_admin() ) {
+			Beacon\Admin::init();
+			Beacon\Settings::init();
+			Beacon\Pro::init(); }
+	}
+);

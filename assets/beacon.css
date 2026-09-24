@@ -1,0 +1,12 @@
+/* Layout only. No colours, no fonts — everything inherits the theme. Every element has a class hook. */
+.beacon-list{margin:0 0 1.5em}.beacon-day{margin:0 0 1.25em}.beacon-day-heading{margin:0 0 .35em;font-size:1em;font-weight:600}
+.beacon-day-events{list-style:none;margin:0;padding:0}.beacon-event{display:flex;gap:.75em;align-items:baseline;padding:.25em 0;flex-wrap:wrap}
+.beacon-time{flex:0 0 auto;min-width:8.5em;opacity:.8;font-variant-numeric:tabular-nums}.beacon-venue{opacity:.7}.beacon-venue::before{content:"· "}
+.beacon-month-nav{display:flex;align-items:center;justify-content:space-between;margin:0 0 .5em}.beacon-month-title{margin:0;font-size:1.1em}
+.beacon-prev,.beacon-next{text-decoration:none;font-size:1.4em;line-height:1;padding:0 .4em}
+.beacon-grid{width:100%;border-collapse:collapse;table-layout:fixed}.beacon-grid th{text-align:left;font-weight:600;padding:.3em .4em;font-size:.85em}
+.beacon-cell{vertical-align:top;padding:.3em .4em;height:5.5em;border-top:1px solid currentColor;border-color:rgba(127,127,127,.25)}
+.beacon-other-month{opacity:.45}.beacon-today .beacon-daynum{font-weight:700;text-decoration:underline}
+.beacon-daynum{display:block;font-size:.85em;margin-bottom:.2em}.beacon-cell-event{display:block;font-size:.85em;line-height:1.25;margin:.2em 0 .35em;text-decoration:none}
+.beacon-cell-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.beacon-cell-time{display:block;font-size:.85em;opacity:.7}.beacon-archive-meta{margin:.3em 0 0;opacity:.8}.beacon-sep{opacity:.6;padding:0 .15em}.beacon-address{display:block;opacity:.8}.beacon-map::before{content:"↗ "}.beacon-add a+a{margin-left:1em}.beacon-single{margin:0 0 1.5em}.beacon-detail{display:flex;gap:.6em;padding:.2em 0}.beacon-detail-label{min-width:5em;font-weight:600}
+@media (max-width:640px){.beacon-grid th{font-size:.75em}.beacon-cell{height:auto;min-height:3.5em;padding:.2em}.beacon-cell-title{-webkit-line-clamp:3}}

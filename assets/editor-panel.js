@@ -1,0 +1,73 @@
+/* The "When" panel in the block editor sidebar — where a user actually looks. Uses the registered post meta over REST.
+   The classic meta box remains as the fallback for the classic editor. No build step: vanilla wp.* globals. */
+( function ( wp ) {
+	var el = wp.element.createElement, F = wp.element.Fragment, __ = wp.i18n.__;
+	var useSelect = wp.data.useSelect, useDispatch = wp.data.useDispatch;
+	var Panel = wp.editPost.PluginDocumentSettingPanel, TextControl = wp.components.TextControl, SelectControl = wp.components.SelectControl, ToggleControl = wp.components.ToggleControl, CheckboxControl = wp.components.CheckboxControl, Flex = wp.components.Flex, FlexItem = wp.components.FlexItem;
+	var DAYS = [ [ 'SU', 'Sun' ], [ 'MO', 'Mon' ], [ 'TU', 'Tue' ], [ 'WE', 'Wed' ], [ 'TH', 'Thu' ], [ 'FR', 'Fri' ], [ 'SA', 'Sat' ] ];
+	var NAMES = { SU: 'Sunday', MO: 'Monday', TU: 'Tuesday', WE: 'Wednesday', TH: 'Thursday', FR: 'Friday', SA: 'Saturday' };
+
+	function parse( rrule ) {
+		var r = { FREQ: '', INTERVAL: 1, BYDAY: [], COUNT: '', UNTIL: '' };
+		( rrule || '' ).toUpperCase().split( ';' ).forEach( function ( p ) {
+			var kv = p.split( '=' ); if ( kv.length < 2 ) return;
+			if ( kv[ 0 ] === 'FREQ' ) r.FREQ = kv[ 1 ];
+			if ( kv[ 0 ] === 'INTERVAL' ) r.INTERVAL = parseInt( kv[ 1 ], 10 ) || 1;
+			if ( kv[ 0 ] === 'BYDAY' ) r.BYDAY = kv[ 1 ].split( ',' ).filter( Boolean );
+			if ( kv[ 0 ] === 'COUNT' ) r.COUNT = kv[ 1 ];
+			if ( kv[ 0 ] === 'UNTIL' ) r.UNTIL = kv[ 1 ].slice( 0, 4 ) + '-' + kv[ 1 ].slice( 4, 6 ) + '-' + kv[ 1 ].slice( 6, 8 );
+		} );
+		return r;
+	}
+	function build( r ) {
+		if ( ! r.FREQ ) return '';
+		var s = 'FREQ=' + r.FREQ + ';INTERVAL=' + ( r.INTERVAL || 1 );
+		if ( r.FREQ === 'WEEKLY' && r.BYDAY.length ) s += ';BYDAY=' + r.BYDAY.filter( function ( d ) { return NAMES[ d ]; } ).join( ',' );
+		if ( r.FREQ === 'MONTHLY' && r.BYPOS ) s += ';BYDAY=' + r.BYPOS;
+		if ( r.COUNT ) s += ';COUNT=' + parseInt( r.COUNT, 10 ); else if ( r.UNTIL ) s += ';UNTIL=' + r.UNTIL.replace( /-/g, '' );
+		return s;
+	}
+	function describe( r ) {
+		if ( ! r.FREQ ) return __( 'Does not repeat', 'beacon-events' );
+		var unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[ r.FREQ ];
+		var s = r.INTERVAL === 1 ? 'Every ' + unit : 'Every ' + r.INTERVAL + ' ' + unit + 's';
+		var days = r.FREQ === 'WEEKLY' ? r.BYDAY.map( function ( d ) { return NAMES[ d ]; } ).filter( Boolean ) : [];
+		if ( r.FREQ === 'MONTHLY' && r.BYPOS ) { var m = /^(-?\d)([A-Z]{2})$/.exec( r.BYPOS ); if ( m ) days = [ ( { '1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '5': 'fifth', '-1': 'last' }[ m[ 1 ] ] || m[ 1 ] ) + ' ' + ( NAMES[ m[ 2 ] ] || m[ 2 ] ) ]; }
+		if ( days.length ) s += ' on ' + ( days.length > 1 ? days.slice( 0, -1 ).join( ', ' ) + ' and ' + days[ days.length - 1 ] : days[ 0 ] );
+		if ( r.COUNT ) s += ', ' + r.COUNT + ' times';
+		if ( r.UNTIL && ! r.COUNT ) s += ', until ' + r.UNTIL;
+		return s;
+	}
+
+	function WhenPanel() {
+		var meta = useSelect( function ( sel ) { return sel( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {}; }, [] );
+		var editPost = useDispatch( 'core/editor' ).editPost;
+		var set = function ( k, v ) { var m = {}; m[ k ] = v; editPost( { meta: m } ); };
+		var r = parse( meta._beacon_rrule ); var posMatch = /^-?\d[A-Z]{2}$/.exec( r.BYDAY[ 0 ] || '' ); r.BYPOS = posMatch ? posMatch[ 0 ] : '';
+		var setRule = function ( patch ) { var n = Object.assign( {}, r, patch ); set( '_beacon_rrule', build( n ) ); };
+		var toLocal = function ( s ) { return ( s || '' ).replace( ' ', 'T' ); }, fromLocal = function ( s ) { return ( s || '' ).replace( 'T', ' ' ).slice( 0, 16 ); };
+		var plusHour = function ( s ) { var d = new Date( s.replace( ' ', 'T' ) ); if ( isNaN( d ) ) return ''; d.setHours( d.getHours() + 1 ); var p = function ( n ) { return ( n < 10 ? '0' : '' ) + n; }; return d.getFullYear() + '-' + p( d.getMonth() + 1 ) + '-' + p( d.getDate() ) + ' ' + p( d.getHours() ) + ':' + p( d.getMinutes() ); };
+		var setStart = function ( v ) { var start = fromLocal( v ), m = { _beacon_start: start }; if ( start && ( ! meta._beacon_end || meta._beacon_end <= start ) ) m._beacon_end = plusHour( start ); editPost( { meta: m } ); };
+		return el( Panel, { name: 'beacon-when', title: __( 'When', 'beacon-events' ), initialOpen: true },
+			el( TextControl, { label: __( 'Starts', 'beacon-events' ), type: 'datetime-local', value: toLocal( meta._beacon_start ), onChange: setStart } ),
+			el( TextControl, { label: __( 'Ends', 'beacon-events' ), type: 'datetime-local', value: toLocal( meta._beacon_end ), onChange: function ( v ) { set( '_beacon_end', fromLocal( v ) ); } } ),
+			el( ToggleControl, { label: __( 'All day', 'beacon-events' ), checked: meta._beacon_all_day === '1', onChange: function ( v ) { set( '_beacon_all_day', v ? '1' : '0' ); } } ),
+			el( SelectControl, { label: __( 'Repeats', 'beacon-events' ), value: r.FREQ, options: [ { label: __( 'Does not repeat', 'beacon-events' ), value: '' }, { label: __( 'Daily', 'beacon-events' ), value: 'DAILY' }, { label: __( 'Weekly', 'beacon-events' ), value: 'WEEKLY' }, { label: __( 'Monthly', 'beacon-events' ), value: 'MONTHLY' }, { label: __( 'Yearly', 'beacon-events' ), value: 'YEARLY' } ], onChange: function ( v ) { setRule( { FREQ: v } ); } } ),
+			r.FREQ ? el( F, {},
+				el( TextControl, { label: __( 'Every (interval)', 'beacon-events' ), type: 'number', min: 1, max: 52, value: r.INTERVAL, onChange: function ( v ) { setRule( { INTERVAL: parseInt( v, 10 ) || 1 } ); } } ),
+				r.FREQ === 'WEEKLY' ? el( Flex, { wrap: true, gap: 2 }, DAYS.map( function ( d ) { return el( FlexItem, { key: d[ 0 ] }, el( CheckboxControl, { label: d[ 1 ], checked: r.BYDAY.indexOf( d[ 0 ] ) !== -1, onChange: function ( on ) { var b = r.BYDAY.filter( function ( x ) { return x !== d[ 0 ]; } ); if ( on ) b.push( d[ 0 ] ); setRule( { BYDAY: b } ); } } ) ); } ) ) : null,
+				r.FREQ === 'MONTHLY' ? el( TextControl, { label: __( 'On (e.g. 2TU = second Tuesday, -1FR = last Friday; blank = same day each month)', 'beacon-events' ), value: r.BYPOS, onChange: function ( v ) { setRule( { BYPOS: v.toUpperCase() } ); } } ) : null,
+				el( TextControl, { label: __( 'Ends after (times)', 'beacon-events' ), type: 'number', min: 1, value: r.COUNT, onChange: function ( v ) { setRule( { COUNT: v } ); } } ),
+				el( TextControl, { label: __( 'Or ends on', 'beacon-events' ), type: 'date', value: r.UNTIL, onChange: function ( v ) { setRule( { UNTIL: v, COUNT: '' } ); } } ),
+				el( TextControl, { label: __( 'Skip these dates (comma-separated)', 'beacon-events' ), value: meta._beacon_exdates || '', onChange: function ( v ) { set( '_beacon_exdates', v ); } } )
+			) : null,
+			r.FREQ ? el( 'p', { style: { color: '#50575e', marginTop: '8px' } }, describe( r ) ) : null
+		);
+	}
+	wp.plugins.registerPlugin( 'beacon-when', { render: WhenPanel, icon: 'calendar-alt' } );
+	// Open the panel by default the first time; after that, respect whatever the user leaves it as.
+	try {
+		var sel = wp.data.select( 'core/edit-post' ), disp = wp.data.dispatch( 'core/edit-post' ), key = 'beacon-when/beacon-when';
+		if ( sel && disp && ! sel.isEditorPanelOpened( key ) && ! window.localStorage.getItem( 'beacon-when-seen' ) ) { disp.toggleEditorPanelOpened( key ); window.localStorage.setItem( 'beacon-when-seen', '1' ); }
+	} catch ( e ) {}
+} )( window.wp );
