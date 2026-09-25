@@ -232,10 +232,12 @@ final class Views {
 	private static function local( string $utc ): \DateTimeImmutable {
 		return ( new \DateTimeImmutable( $utc, new \DateTimeZone( 'UTC' ) ) )->setTimezone( self::tz() ); }
 
+	/** `category` accepts one slug or several separated by commas; an event matching any of them is shown. */
 	private static function filter_category( array $rows, string $cat ): array {
-		if ( $cat === '' ) {
+		$slugs = array_values( array_filter( array_map( 'sanitize_title', array_map( 'trim', explode( ',', $cat ) ) ) ) );
+		if ( ! $slugs ) {
 			return $rows; }
-		return array_values( array_filter( $rows, fn( $r ) => has_term( $cat, 'beacon_category', (int) $r['event_id'] ) ) );
+		return array_values( array_filter( $rows, fn( $r ) => has_term( $slugs, 'beacon_category', (int) $r['event_id'] ) ) );
 	}
 
 	private static function when( array $r ): string {

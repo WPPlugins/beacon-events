@@ -10,7 +10,7 @@
 					el( SelectControl, { label: __( 'View', 'beacon-events' ), value: a.view, options: [ { label: __( 'List', 'beacon-events' ), value: 'list' }, { label: __( 'Month', 'beacon-events' ), value: 'month' } ], onChange: function ( v ) { set( { view: v } ); } } ),
 					el( RangeControl, { label: __( 'Days ahead (list)', 'beacon-events' ), value: a.days, min: 7, max: 365, onChange: function ( v ) { set( { days: v } ); } } ),
 					el( RangeControl, { label: __( 'Max events (list)', 'beacon-events' ), value: a.limit, min: 1, max: 100, onChange: function ( v ) { set( { limit: v } ); } } ),
-					el( TextControl, { label: __( 'Category slug (optional)', 'beacon-events' ), value: a.category, onChange: function ( v ) { set( { category: v } ); } } ) ) ),
+					el( TextControl, { label: __( 'Category slugs, comma-separated (optional)', 'beacon-events' ), value: a.category, onChange: function ( v ) { set( { category: v } ); } } ) ) ),
 				el( 'div', useBlockProps(), el( wp.serverSideRender, { block: 'beacon/events', attributes: a } ) ) );
 		},
 		save: function () { return null; }
