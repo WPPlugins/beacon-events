@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, event calendar, google calendar, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 4. Feeds and the sync log.
 
 == Changelog ==
+
+= 0.2.2 =
+* A small review link in the footer of Beacon's own admin screens. Still no admin notices anywhere.
 
 = 0.2.1 =
 * Event and archive URLs now work immediately after activation, instead of 404ing until permalinks were re-saved.

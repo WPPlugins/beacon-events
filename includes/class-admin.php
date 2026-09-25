@@ -18,6 +18,9 @@ final class Admin {
 			}
 		);
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin_assets' ) );
+		// The plugin's only ask, and only on its own screens: the footer line (never an admin notice — the whole
+		// category is hated for notices). New plugins live or die on early reviews.
+		add_filter( 'admin_footer_text', array( __CLASS__, 'footer_text' ) );
 		add_action( 'save_post_' . Events::CPT, array( __CLASS__, 'save' ), 10, 1 );
 		// Venues carry a street address (Events → Venues). Shown under "Where" with a map link; exported as LOCATION.
 		add_action( 'beacon_venue_add_form_fields', fn() => self::venue_field( '' ) );
@@ -46,6 +49,18 @@ final class Admin {
 			},
 			10,
 			2
+		);
+	}
+
+	/** Replace "Thank you for creating with WordPress" with a review ask on Beacon's own screens only. */
+	public static function footer_text( $text ) {
+		$screen = get_current_screen();
+		if ( ! $screen || $screen->post_type !== Events::CPT ) {
+			return $text; }
+		return sprintf(
+			/* translators: %s: link to the wordpress.org review form */
+			esc_html__( 'Enjoying Beacon Events? A quick %s helps a new plugin more than you would think.', 'beacon-events' ),
+			'<a href="https://wordpress.org/support/plugin/beacon-events/reviews/#new-post" target="_blank" rel="noopener">' . esc_html__( 'review', 'beacon-events' ) . '</a>'
 		);
 	}
 
