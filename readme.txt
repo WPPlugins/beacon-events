@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, event calendar, google calendar, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.3
+Stable tag: 0.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 4. Feeds and the sync log.
 
 == Changelog ==
+
+= 0.2.4 =
+* Block editor: the monthly "On" field (e.g. 2TU for the second Tuesday) can be typed letter by letter again; it was being cleared after every keystroke.
 
 = 0.2.3 =
 * The `category` attribute (block and shortcode) accepts several slugs separated by commas; an event in any of them is shown.

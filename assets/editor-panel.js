@@ -3,6 +3,7 @@
 ( function ( wp ) {
 	var el = wp.element.createElement, F = wp.element.Fragment, __ = wp.i18n.__;
 	var useSelect = wp.data.useSelect, useDispatch = wp.data.useDispatch;
+	var useState = wp.element.useState, useEffect = wp.element.useEffect;
 	var Panel = wp.editPost.PluginDocumentSettingPanel, TextControl = wp.components.TextControl, SelectControl = wp.components.SelectControl, ToggleControl = wp.components.ToggleControl, CheckboxControl = wp.components.CheckboxControl, Flex = wp.components.Flex, FlexItem = wp.components.FlexItem;
 	var DAYS = [ [ 'SU', 'Sun' ], [ 'MO', 'Mon' ], [ 'TU', 'Tue' ], [ 'WE', 'Wed' ], [ 'TH', 'Thu' ], [ 'FR', 'Fri' ], [ 'SA', 'Sat' ] ];
 	var NAMES = { SU: 'Sunday', MO: 'Monday', TU: 'Tuesday', WE: 'Wednesday', TH: 'Thursday', FR: 'Friday', SA: 'Saturday' };
@@ -45,6 +46,10 @@
 		var set = function ( k, v ) { var m = {}; m[ k ] = v; editPost( { meta: m } ); };
 		var r = parse( meta._beacon_rrule ); var posMatch = /^-?\d[A-Z]{2}$/.exec( r.BYDAY[ 0 ] || '' ); r.BYPOS = posMatch ? posMatch[ 0 ] : '';
 		var setRule = function ( patch ) { var n = Object.assign( {}, r, patch ); set( '_beacon_rrule', build( n ) ); };
+		// The "On" text is kept locally while it is being typed: a half-typed "2T" is not a valid BYDAY, and re-deriving
+		// the field from the saved rule on every keystroke wiped it (0.2.3 and earlier). Written through once valid or blank.
+		var byposState = useState( r.BYPOS ), bypos = byposState[ 0 ], setBypos = byposState[ 1 ];
+		useEffect( function () { setBypos( r.BYPOS ); }, [ r.BYPOS ] );
 		var toLocal = function ( s ) { return ( s || '' ).replace( ' ', 'T' ); }, fromLocal = function ( s ) { return ( s || '' ).replace( 'T', ' ' ).slice( 0, 16 ); };
 		var plusHour = function ( s ) { var d = new Date( s.replace( ' ', 'T' ) ); if ( isNaN( d ) ) return ''; d.setHours( d.getHours() + 1 ); var p = function ( n ) { return ( n < 10 ? '0' : '' ) + n; }; return d.getFullYear() + '-' + p( d.getMonth() + 1 ) + '-' + p( d.getDate() ) + ' ' + p( d.getHours() ) + ':' + p( d.getMinutes() ); };
 		var setStart = function ( v ) { var start = fromLocal( v ), m = { _beacon_start: start }; if ( start && ( ! meta._beacon_end || meta._beacon_end <= start ) ) m._beacon_end = plusHour( start ); editPost( { meta: m } ); };
@@ -56,7 +61,7 @@
 			r.FREQ ? el( F, {},
 				el( TextControl, { label: __( 'Every (interval)', 'beacon-events' ), type: 'number', min: 1, max: 52, value: r.INTERVAL, onChange: function ( v ) { setRule( { INTERVAL: parseInt( v, 10 ) || 1 } ); } } ),
 				r.FREQ === 'WEEKLY' ? el( Flex, { wrap: true, gap: 2 }, DAYS.map( function ( d ) { return el( FlexItem, { key: d[ 0 ] }, el( CheckboxControl, { label: d[ 1 ], checked: r.BYDAY.indexOf( d[ 0 ] ) !== -1, onChange: function ( on ) { var b = r.BYDAY.filter( function ( x ) { return x !== d[ 0 ]; } ); if ( on ) b.push( d[ 0 ] ); setRule( { BYDAY: b } ); } } ) ); } ) ) : null,
-				r.FREQ === 'MONTHLY' ? el( TextControl, { label: __( 'On (e.g. 2TU = second Tuesday, -1FR = last Friday; blank = same day each month)', 'beacon-events' ), value: r.BYPOS, onChange: function ( v ) { setRule( { BYPOS: v.toUpperCase() } ); } } ) : null,
+				r.FREQ === 'MONTHLY' ? el( TextControl, { label: __( 'On (e.g. 2TU = second Tuesday, -1FR = last Friday; blank = same day each month)', 'beacon-events' ), value: bypos, onChange: function ( v ) { var u = v.toUpperCase().trim(); setBypos( u ); if ( u === '' || /^-?\d[A-Z]{2}$/.test( u ) ) setRule( { BYPOS: u } ); } } ) : null,
 				el( TextControl, { label: __( 'Ends after (times)', 'beacon-events' ), type: 'number', min: 1, value: r.COUNT, onChange: function ( v ) { setRule( { COUNT: v } ); } } ),
 				el( TextControl, { label: __( 'Or ends on', 'beacon-events' ), type: 'date', value: r.UNTIL, onChange: function ( v ) { setRule( { UNTIL: v, COUNT: '' } ); } } ),
 				el( TextControl, { label: __( 'Skip these dates (comma-separated)', 'beacon-events' ), value: meta._beacon_exdates || '', onChange: function ( v ) { set( '_beacon_exdates', v ); } } )
