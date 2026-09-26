@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, event calendar, google calendar, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.4
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,6 +20,7 @@ Beacon Events is an events calendar that does the basics properly and doesn't ch
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
 * **Export.** Every event has "Add to calendar (.ics)" and "Add to Google Calendar" links, and your whole calendar has a subscribable feed.
+* **Moving from The Events Calendar?** Events → Import copies your events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; event links keep working.
 * **Uninstalls clean.** Turn on "delete all data on uninstall" and the plugin removes everything it created — events, venues, categories, settings, its table.
 
 = External services =
@@ -60,6 +61,9 @@ It's set to draft on your site and the removal is written to the sync log. You d
 = Will it change how my site looks? =
 No. The stylesheet only does layout. Colours, fonts and spacing inherit from your theme.
 
+= Can I move my events from The Events Calendar? =
+Yes. Events → Import finds what The Events Calendar stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Event, venue and organizer links keep the same addresses; old category and calendar-view links are redirected.
+
 = What's in the paid version? =
 Tickets and RSVPs with card payments, attendee export, and priority support. Nothing in the free version moves behind a paywall.
 
@@ -69,8 +73,12 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 2. The list view, grouped by day.
 3. Editing an event: when, how often, where — in one box.
 4. Feeds and the sync log.
+5. Import from The Events Calendar: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.3.0 =
+* Import from The Events Calendar (Events → Import): events, venues with addresses, organizers, categories with their hierarchy, featured images, timezones and recurring rules (both the current rule-set format and the older serialized one) in one click. Nothing in The Events Calendar is changed or deleted; running it again updates instead of duplicating. Old category and view links are redirected once The Events Calendar is deactivated; event, venue and organizer links keep their addresses.
 
 = 0.2.4 =
 * Block editor: the monthly "On" field (e.g. 2TU for the second Tuesday) can be typed letter by letter again; it was being cleared after every keystroke.
