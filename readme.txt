@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.1
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,8 @@ Free events calendar with recurring events, Google Calendar and ICS sync, and on
 == Description ==
 
 Beacon Events is an events calendar that does the basics properly and doesn't charge you for them. **[See it running](https://store-safety.duckdns.org/demo/)** on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
+
+https://www.youtube.com/watch?v=_X5LTwl0Y3I
 
 **Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios with a class schedule that repeats every week. Libraries and schools with story times, term dates and board meetings. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
 
@@ -86,6 +88,9 @@ No. The stylesheet only does layout. Colours, fonts and spacing inherit from you
 = Can I move my events from The Events Calendar or Events Manager? =
 Yes. Events → Import / Export finds what either plugin stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Old event, venue and category links are redirected to the imported items.
 
+= What about my tickets and attendees from Event Tickets? =
+The free importer moves events, venues, organizers and categories, and shows how many tickets and confirmed attendees it found. Beacon Events Pro, the paid add-on, imports those too: each event's ticket price and capacity, every RSVP "yes" and every attendee of a completed order. Unpaid orders are left behind and no emails are sent.
+
 = Can I import from a spreadsheet? =
 Yes. Save it as CSV with a header row (title and start are the only required columns; venue, address, organizer, categories, repeat rule, skip dates, online link and image URL are optional) and upload it on Events → Import / Export. Export gives you every event in the same format, and an edited export comes back as updates.
 
@@ -104,6 +109,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 5. Import from The Events Calendar or Events Manager, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.7.0 =
+* Import from The Events Calendar now counts your Event Tickets data (tickets, RSVPs and confirmed attendees) and says what happens to it. Beacon Events Pro 0.3.0 imports it along with the events.
+* An extension point after each imported event (`beacon_import_after_event`) for add-ons.
 
 = 0.6.1 =
 * Readme: a five-minute setup section, the full block and shortcode reference, and the roadmap. The Tickets & RSVP page describes the current add-on (Stripe or WooCommerce, waitlist, reminders).

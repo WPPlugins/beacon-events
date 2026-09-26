@@ -110,12 +110,21 @@ final class Import {
 				'venues'     => __( 'Venues / locations', 'beacon-events' ),
 				'organizers' => __( 'Organizers', 'beacon-events' ),
 				'categories' => __( 'Categories', 'beacon-events' ),
+				'tickets'    => __( 'Tickets and RSVPs', 'beacon-events' ),
+				'attendees'  => __( 'Confirmed attendees', 'beacon-events' ),
 				'imported'   => __( 'Already imported', 'beacon-events' ),
 			) as $k => $label ) {
-				if ( isset( $d[ $k ] ) && ( $k !== 'imported' || $d[ $k ] ) ) {
+				if ( isset( $d[ $k ] ) && ( ! in_array( $k, array( 'imported', 'tickets', 'attendees' ), true ) || $d[ $k ] ) ) {
 					echo '<tr><td>' . esc_html( $label ) . '</td><td>' . (int) $d[ $k ] . '</td></tr>'; }
 			}
 			echo '</tbody></table><p class="description" style="max-width:46em">' . $intro . ' ' . esc_html( $cls::hint() ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above
+			if ( ! empty( $d['tickets'] ) ) {
+				if ( has_filter( 'beacon_import_after_event' ) ) {
+					echo '<p class="description">' . esc_html__( 'Ticket prices, capacity and the confirmed attendee lists are imported too.', 'beacon-events' ) . '</p>';
+				} else {
+					echo '<p class="description">' . esc_html__( 'Your tickets and attendee lists stay where they are. Beacon Events Pro ($49 a year) imports them too: ticket price and capacity, every RSVP and every paid attendee.', 'beacon-events' ) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' ) ) . '">' . esc_html__( 'About Pro', 'beacon-events' ) . '</a></p>';
+				}
+			}
 			if ( ! empty( $d['children'] ) ) {
 				echo '<p class="description">' . esc_html( sprintf( /* translators: %d: number of child posts */ __( '%d generated occurrence posts will be skipped; their parent events are imported with the rule.', 'beacon-events' ), $d['children'] ) ) . '</p>'; }
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -167,6 +176,8 @@ final class Import {
 			)
 		) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT ) ) . '">' . esc_html__( 'See the events', 'beacon-events' ) . '</a></p></div>';
 		$lines = array_merge( array_map( fn( $e ) => __( 'Error:', 'beacon-events' ) . ' ' . $e, $r['errors'] ), $r['notes'] );
+		if ( ! empty( $r['tickets'] ) || ! empty( $r['attendees'] ) ) {
+			$lines[] = sprintf( /* translators: 1: ticket count, 2: attendee count */ __( '%1$d events got their tickets and RSVPs; %2$d attendees were brought over.', 'beacon-events' ), (int) ( $r['tickets'] ?? 0 ), (int) ( $r['attendees'] ?? 0 ) ); }
 		if ( ! empty( $r['extras'] ) ) {
 			$lines[] = sprintf( /* translators: %d: count */ __( '%d events had fields Beacon has no place for yet (cost, website…); those values were kept in hidden meta (_beacon_import_extra) and not shown.', 'beacon-events' ), $r['extras'] ); }
 		if ( ! empty( $r['tz_fallbacks'] ) ) {
@@ -195,6 +206,8 @@ final class Import {
 			'categories'   => 0,
 			'extras'       => 0,
 			'tz_fallbacks' => 0,
+			'tickets'      => 0,
+			'attendees'    => 0,
 			'processed'    => 0,
 			'total'        => null,
 			'next'         => 0,
@@ -407,6 +420,16 @@ final class Import {
 			$state['notes'][] = sprintf( '"%s" (#%s): %s', $n['title'], $n['src_id'], $n['note'] ); }
 		if ( $data['post_status'] === 'publish' ) {
 			Events::materialize( $id ); }
+		/**
+		 * After one event is imported (Beacon Events Pro brings tickets and attendees over here).
+		 *
+		 * @param array $state     The running import state (counters, notes, errors); return it.
+		 * @param int   $beacon_id The Beacon event just created or updated.
+		 * @param array $n         The normalized source event, including `src_id`.
+		 */
+		$filtered = apply_filters( 'beacon_import_after_event', $state, (int) $id, $n );
+		if ( is_array( $filtered ) ) {
+			$state = $filtered; }
 	}
 
 	/* ---------------- shared helpers ---------------- */
