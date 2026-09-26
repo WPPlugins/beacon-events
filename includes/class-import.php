@@ -4,49 +4,56 @@ namespace Beacon;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
+use Beacon\Import\Source_CSV;
+use Beacon\Import\Source_EM;
+use Beacon\Import\Source_TEC;
+
 /**
- * Events → Import: move a site off The Events Calendar in one click.
+ * Events → Import: move a site off another events plugin, or bring a spreadsheet in, in one click.
  *
- * Reads TEC's events, venues, organizers and categories straight from the database (so it works whether TEC is
- * still active or already deactivated), creates the matching Beacon items, carries featured images, timezones and
- * recurrence rules across, and never deletes or edits anything of TEC's. Re-running updates what it created before
- * instead of duplicating. Runs in batches so a big calendar doesn't hit a PHP time limit.
+ * Each source (The Events Calendar, Events Manager, CSV) reads its own data and hands back one normalized event;
+ * this class turns that into Beacon events, venues, organizers and categories, carries images, timezones and
+ * recurrence rules across, and never deletes anything of the other plugin's. Re-running updates what it created
+ * before (matched on `_beacon_uid`) instead of duplicating. Batches keep big calendars under PHP time limits.
  */
 final class Import {
 	const PAGE    = 'beacon-import';
 	const OPT_LOG = 'beacon_import_log';
-	const UID     = 'tec-';
-	const SRC     = 'tribe_events';
 
 	public static function init(): void {
-		add_action( 'admin_menu', fn() => add_submenu_page( 'edit.php?post_type=' . Events::CPT, __( 'Import', 'beacon-events' ), __( 'Import', 'beacon-events' ), 'manage_options', self::PAGE, array( __CLASS__, 'page' ) ) );
-		add_action( 'admin_post_beacon_import_tec', array( __CLASS__, 'handle' ) );
+		add_action( 'admin_menu', fn() => add_submenu_page( 'edit.php?post_type=' . Events::CPT, __( 'Import / Export', 'beacon-events' ), __( 'Import / Export', 'beacon-events' ), 'manage_options', self::PAGE, array( __CLASS__, 'page' ) ) );
+		add_action( 'admin_post_beacon_import', array( __CLASS__, 'handle' ) );
+		add_action( 'admin_post_beacon_import_tec', array( __CLASS__, 'handle' ) ); // 0.3.0 form name
+		add_action( 'admin_post_beacon_export_csv', array( __CLASS__, 'export_csv' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'legacy_redirects' ) );
+	}
+
+	/** key → source class. Each has label(), detect(), ids(), map(). */
+	public static function sources(): array {
+		return array(
+			Source_TEC::KEY => Source_TEC::class,
+			Source_EM::KEY  => Source_EM::class,
+			Source_CSV::KEY => Source_CSV::class,
+		);
 	}
 
 	public static function batch_size(): int {
 		return max( 1, (int) apply_filters( 'beacon_import_batch', 40 ) );
 	}
 
-	/* ---------------- detection ---------------- */
-
-	/** What The Events Calendar left in this database. TEC's post types need not be registered to be counted. */
-	public static function detect(): array {
+	/** Is there already a Beacon event carrying this uid (any source)? */
+	public static function uid_exists( string $uid ): bool {
 		global $wpdb;
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- counting another plugin's rows by post type; nothing is cached for these
-		$count = fn( string $type ) => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ('trash','auto-draft') AND post_parent = 0", $type ) );
-		$out   = array(
-			'events'     => $count( self::SRC ),
-			'children'   => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'tribe_events' AND post_parent > 0 AND post_status NOT IN ('trash','auto-draft')" ),
-			'venues'     => $count( 'tribe_venue' ),
-			'organizers' => $count( 'tribe_organizer' ),
-			'categories' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'tribe_events_cat'" ),
-			'imported'   => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_beacon_tec_id'" ),
-			'active'     => class_exists( 'Tribe__Events__Main' ),
-		);
-		// phpcs:enable
-		return $out;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one indexed lookup per CSV row
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_beacon_uid' AND meta_value = %s LIMIT 1", $uid ) );
+	}
+
+	/** How many Beacon events came from one source (by uid prefix). */
+	public static function imported_count( string $key ): int {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one COUNT for the admin page
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_beacon_uid' AND meta_value LIKE %s", $wpdb->esc_like( $key . '-' ) . '%' ) );
 	}
 
 	/* ---------------- admin page ---------------- */
@@ -64,64 +71,92 @@ final class Import {
 	public static function page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return; }
-		$d = self::detect();
-		echo '<div class="wrap"><h1>' . esc_html__( 'Import', 'beacon-events' ) . '</h1>';
+		echo '<div class="wrap"><h1>' . esc_html__( 'Import / Export', 'beacon-events' ) . '</h1>';
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- display flags only; the work happens in handle() behind a nonce
 		$offset = isset( $_GET['offset'] ) ? max( 0, (int) $_GET['offset'] ) : null;
 		$done   = isset( $_GET['done'] );
+		$error  = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : '';
 		// phpcs:enable
 		$state = get_transient( self::state_key() );
 		if ( $offset !== null && is_array( $state ) && $state['next'] !== null ) {
 			$total = max( 1, (int) $state['total'] );
 			$pct   = min( 100, (int) round( 100 * $state['processed'] / $total ) );
-			echo '<h2>' . esc_html__( 'Importing from The Events Calendar…', 'beacon-events' ) . '</h2>';
-			echo '<p>' . esc_html( sprintf( /* translators: 1: events done, 2: total events */ __( '%1$d of %2$d events', 'beacon-events' ), $state['processed'], $total ) ) . '</p>';
+			echo '<h2>' . esc_html( sprintf( /* translators: %s: source name */ __( 'Importing from %s…', 'beacon-events' ), self::label( $state['source'] ) ) ) . '</h2>';
+			echo '<p>' . esc_html( sprintf( /* translators: 1: events done, 2: total events */ __( '%1$d of %2$d', 'beacon-events' ), $state['processed'], $total ) ) . '</p>';
 			echo '<div style="max-width:40em;background:#dcdcde;height:14px;border-radius:7px"><div style="width:' . (int) $pct . '%;background:#2271b1;height:14px;border-radius:7px"></div></div>';
 			echo '<form id="beacon-import-continue" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			wp_nonce_field( 'beacon_import_tec' );
-			echo '<input type="hidden" name="action" value="beacon_import_tec"><input type="hidden" name="offset" value="' . (int) $state['next'] . '">';
+			wp_nonce_field( 'beacon_import' );
+			echo '<input type="hidden" name="action" value="beacon_import"><input type="hidden" name="source" value="' . esc_attr( $state['source'] ) . '"><input type="hidden" name="offset" value="' . (int) $state['next'] . '">';
 			submit_button( __( 'Continue', 'beacon-events' ), 'secondary', 'beacon_continue' );
 			echo '</form></div>';
 			return;
 		}
+		if ( $error ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( $error ) . '</p></div>'; }
 		$log = get_option( self::OPT_LOG, array() );
 		if ( $done && $log ) {
 			self::report( $log[0] ); }
-		echo '<h2>' . esc_html__( 'From The Events Calendar', 'beacon-events' ) . '</h2>';
-		if ( ! $d['events'] && ! $d['venues'] && ! $d['organizers'] ) {
-			echo '<p>' . esc_html__( 'No events, venues or organizers from The Events Calendar were found in this database.', 'beacon-events' ) . '</p>';
-		} else {
+		$intro = esc_html__( 'Nothing in the other plugin is changed or deleted. Events, venues, organizers, categories, featured images, timezones and recurring rules are copied over; anything imported earlier is updated, not duplicated. Both plugins can stay active while you check the result.', 'beacon-events' );
+		foreach ( self::sources() as $key => $cls ) {
+			if ( $key === Source_CSV::KEY ) {
+				continue; }
+			$d = $cls::detect();
+			if ( empty( $d['found'] ) ) {
+				continue; }
+			echo '<h2>' . esc_html( sprintf( /* translators: %s: plugin name */ __( 'From %s', 'beacon-events' ), $cls::label() ) ) . '</h2>';
 			echo '<table class="widefat striped" style="max-width:40em"><tbody>';
 			foreach ( array(
-				__( 'Events', 'beacon-events' )     => $d['events'],
-				__( 'Venues', 'beacon-events' )     => $d['venues'],
-				__( 'Organizers', 'beacon-events' ) => $d['organizers'],
-				__( 'Categories', 'beacon-events' ) => $d['categories'],
-			) as $label => $n ) {
-				echo '<tr><td>' . esc_html( $label ) . '</td><td>' . (int) $n . '</td></tr>'; }
-			if ( $d['imported'] ) {
-				echo '<tr><td>' . esc_html__( 'Already imported', 'beacon-events' ) . '</td><td>' . (int) $d['imported'] . '</td></tr>'; }
-			echo '</tbody></table>';
-			echo '<p class="description" style="max-width:46em">' . esc_html__( 'Nothing in The Events Calendar is changed or deleted. Events, venues, organizers, categories, featured images, timezones and recurrence rules are copied over; events imported earlier are updated, not duplicated. Both plugins can stay active while you check the result; deactivate The Events Calendar when you are happy — event, venue and organizer links keep the same addresses, and old category links are redirected.', 'beacon-events' ) . '</p>';
-			if ( $d['children'] ) {
-				echo '<p class="description">' . esc_html( sprintf( /* translators: %d: number of child posts */ __( '%d occurrence posts from an older recurring-events format will be skipped; their parent events are imported with the rule.', 'beacon-events' ), $d['children'] ) ) . '</p>'; }
+				'events'     => __( 'Events', 'beacon-events' ),
+				'venues'     => __( 'Venues / locations', 'beacon-events' ),
+				'organizers' => __( 'Organizers', 'beacon-events' ),
+				'categories' => __( 'Categories', 'beacon-events' ),
+				'imported'   => __( 'Already imported', 'beacon-events' ),
+			) as $k => $label ) {
+				if ( isset( $d[ $k ] ) && ( $k !== 'imported' || $d[ $k ] ) ) {
+					echo '<tr><td>' . esc_html( $label ) . '</td><td>' . (int) $d[ $k ] . '</td></tr>'; }
+			}
+			echo '</tbody></table><p class="description" style="max-width:46em">' . $intro . ' ' . esc_html( $cls::hint() ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above
+			if ( ! empty( $d['children'] ) ) {
+				echo '<p class="description">' . esc_html( sprintf( /* translators: %d: number of child posts */ __( '%d generated occurrence posts will be skipped; their parent events are imported with the rule.', 'beacon-events' ), $d['children'] ) ) . '</p>'; }
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			wp_nonce_field( 'beacon_import_tec' );
-			echo '<input type="hidden" name="action" value="beacon_import_tec"><input type="hidden" name="offset" value="0">';
-			submit_button( $d['imported'] ? __( 'Import again (update)', 'beacon-events' ) : sprintf( /* translators: %d: event count */ __( 'Import %d events', 'beacon-events' ), $d['events'] ), 'primary' );
+			wp_nonce_field( 'beacon_import' );
+			echo '<input type="hidden" name="action" value="beacon_import"><input type="hidden" name="source" value="' . esc_attr( $key ) . '"><input type="hidden" name="offset" value="0">';
+			submit_button( ! empty( $d['imported'] ) ? __( 'Import again (update)', 'beacon-events' ) : sprintf( /* translators: %d: event count */ __( 'Import %d events', 'beacon-events' ), (int) $d['events'] ), 'primary' );
 			echo '</form>';
 		}
+		// CSV in
+		echo '<h2>' . esc_html__( 'From a CSV file', 'beacon-events' ) . '</h2>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( 'One event per row. Columns (header row, any order; only title and start are required):', 'beacon-events' ) . ' <code>' . esc_html( implode( ', ', Source_CSV::COLUMNS ) ) . '</code>. ' . esc_html__( 'Dates like 2026-10-06 18:00 (a bare date means all day). "repeat" is an iCalendar rule such as FREQ=WEEKLY;BYDAY=TU;COUNT=10. Separate several categories or organizers with |. Rows with a uid that was imported before are updated. Exporting first gives you a file in exactly this shape.', 'beacon-events' ) . '</p>';
+		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'beacon_import' );
+		echo '<input type="hidden" name="action" value="beacon_import"><input type="hidden" name="source" value="csv"><input type="hidden" name="offset" value="0">';
+		echo '<p><input type="file" name="beacon_csv" accept=".csv,text/csv" required></p>';
+		submit_button( __( 'Import CSV', 'beacon-events' ), 'primary' );
+		echo '</form>';
+		// CSV out
+		echo '<h2>' . esc_html__( 'Export', 'beacon-events' ) . '</h2><p class="description">' . esc_html__( 'Every event as a CSV file in the same columns, ready for a spreadsheet or another site.', 'beacon-events' ) . '</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'beacon_export' );
+		echo '<input type="hidden" name="action" value="beacon_export_csv">';
+		submit_button( __( 'Download events.csv', 'beacon-events' ), 'secondary' );
+		echo '</form>';
 		if ( ! $done && $log ) {
 			echo '<h2>' . esc_html__( 'Last import', 'beacon-events' ) . '</h2>';
 			self::report( $log[0] ); }
 		echo '</div>';
 	}
 
+	private static function label( string $key ): string {
+		$s = self::sources();
+		return isset( $s[ $key ] ) ? $s[ $key ]::label() : $key;
+	}
+
 	private static function report( array $r ): void {
 		echo '<div class="notice notice-success inline" style="margin:0 0 1em"><p>' . esc_html(
 			sprintf(
-				/* translators: 1: created, 2: updated, 3: skipped, 4: venues, 5: organizers, 6: categories, 7: time */
-				__( 'Imported %1$d new events and updated %2$d (%3$d skipped); %4$d venues, %5$d organizers and %6$d categories created. Finished %7$s.', 'beacon-events' ),
+				/* translators: 1: source, 2: created, 3: updated, 4: skipped, 5: venues, 6: organizers, 7: categories, 8: time */
+				__( '%1$s: imported %2$d new events and updated %3$d (%4$d skipped); %5$d venues, %6$d organizers and %7$d categories created. Finished %8$s.', 'beacon-events' ),
+				self::label( (string) ( $r['source'] ?? '' ) ),
 				$r['created'],
 				$r['updated'],
 				$r['skipped'],
@@ -132,10 +167,10 @@ final class Import {
 			)
 		) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT ) ) . '">' . esc_html__( 'See the events', 'beacon-events' ) . '</a></p></div>';
 		$lines = array_merge( array_map( fn( $e ) => __( 'Error:', 'beacon-events' ) . ' ' . $e, $r['errors'] ), $r['notes'] );
-		if ( $r['extras'] ) {
-			$lines[] = sprintf( /* translators: %d: count */ __( '%d events had a cost or website field; Beacon has no such fields yet, so those values were kept in hidden meta (_beacon_tec_extra) and not shown.', 'beacon-events' ), $r['extras'] ); }
-		if ( $r['tz_fallbacks'] ) {
-			$lines[] = sprintf( /* translators: %d: count */ __( '%d events used a manual UTC offset instead of a named timezone; they were set to the site timezone.', 'beacon-events' ), $r['tz_fallbacks'] ); }
+		if ( ! empty( $r['extras'] ) ) {
+			$lines[] = sprintf( /* translators: %d: count */ __( '%d events had fields Beacon has no place for yet (cost, website…); those values were kept in hidden meta (_beacon_import_extra) and not shown.', 'beacon-events' ), $r['extras'] ); }
+		if ( ! empty( $r['tz_fallbacks'] ) ) {
+			$lines[] = sprintf( /* translators: %d: count */ __( '%d events had no usable named timezone; they were set to the site timezone.', 'beacon-events' ), $r['tz_fallbacks'] ); }
 		if ( $lines ) {
 			echo '<ul style="list-style:disc;margin-left:1.4em;max-width:60em">';
 			foreach ( array_slice( $lines, 0, 60 ) as $l ) {
@@ -146,11 +181,12 @@ final class Import {
 	/* ---------------- batch runner ---------------- */
 
 	private static function state_key(): string {
-		return 'beacon_tec_import_' . get_current_user_id();
+		return 'beacon_import_' . get_current_user_id();
 	}
 
-	public static function fresh_state(): array {
+	public static function fresh_state( string $source ): array {
 		return array(
+			'source'       => $source,
 			'created'      => 0,
 			'updated'      => 0,
 			'skipped'      => 0,
@@ -162,6 +198,7 @@ final class Import {
 			'processed'    => 0,
 			'total'        => null,
 			'next'         => 0,
+			'file'         => '',
 			'errors'       => array(),
 			'notes'        => array(),
 			'started'      => current_time( 'mysql' ),
@@ -169,18 +206,35 @@ final class Import {
 	}
 
 	public static function handle(): void {
-		check_admin_referer( 'beacon_import_tec' );
+		if ( isset( $_POST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'beacon_import_tec' ) ) {
+			$_POST['source'] = 'tec'; // 0.3.0 form
+		} else {
+			check_admin_referer( 'beacon_import' ); }
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die(); }
+		$source  = isset( $_POST['source'] ) ? sanitize_key( wp_unslash( $_POST['source'] ) ) : 'tec';
+		$sources = self::sources();
+		if ( ! isset( $sources[ $source ] ) ) {
+			wp_die( esc_html__( 'Unknown import source.', 'beacon-events' ) ); }
 		$offset = isset( $_POST['offset'] ) ? max( 0, (int) $_POST['offset'] ) : 0;
 		$state  = $offset ? get_transient( self::state_key() ) : false;
-		if ( ! is_array( $state ) ) {
-			$state = self::fresh_state(); }
-		$state = self::run_batch( $state, $offset, self::batch_size() );
-		$args  = array(
+		if ( ! is_array( $state ) || ( $state['source'] ?? '' ) !== $source ) {
+			$state  = self::fresh_state( $source );
+			$offset = 0;
+		}
+		$args = array(
 			'post_type' => Events::CPT,
 			'page'      => self::PAGE,
 		);
+		if ( $source === Source_CSV::KEY && $offset === 0 ) {
+			$err = Source_CSV::receive_upload( $state );
+			if ( $err ) {
+				$args['error'] = $err;
+				wp_safe_redirect( add_query_arg( $args, admin_url( 'edit.php' ) ) );
+				exit;
+			}
+		}
+		$state = self::run_batch( $state, $offset, self::batch_size() );
 		if ( $state['next'] === null ) {
 			self::finish( $state );
 			delete_transient( self::state_key() );
@@ -193,19 +247,27 @@ final class Import {
 		exit;
 	}
 
-	/** Import up to $limit source events starting at $offset (ordered by ID). Sets next=null when finished. */
+	public static function export_csv(): void {
+		check_admin_referer( 'beacon_export' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die(); }
+		Source_CSV::export();
+	}
+
+	/** Import up to $limit source items starting at $offset. Sets next=null when finished. */
 	public static function run_batch( array $state, int $offset, int $limit ): array {
-		global $wpdb;
+		$cls = self::sources()[ $state['source'] ];
 		if ( $state['total'] === null ) {
-			$state['total'] = self::detect()['events']; }
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- paging another plugin's posts by type; a one-off migration
-		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ('trash','auto-draft') AND post_parent = 0 ORDER BY ID ASC LIMIT %d OFFSET %d", self::SRC, $limit, $offset ) );
+			$state['total'] = (int) ( $cls::detect()['total'] ?? 0 ); }
+		$ids = $cls::ids( $state, $offset, $limit );
 		wp_defer_term_counting( true );
 		foreach ( $ids as $id ) {
 			try {
-				self::import_event( (int) $id, $state );
+				$n = $cls::map( $id, $state );
+				if ( $n ) {
+					self::import_event( $n, $state ); }
 			} catch ( \Throwable $t ) {
-				$state['errors'][] = '#' . (int) $id . ': ' . $t->getMessage();
+				$state['errors'][] = '#' . $id . ': ' . $t->getMessage();
 			}
 			++$state['processed'];
 		}
@@ -218,29 +280,50 @@ final class Import {
 		$state['finished'] = current_time( 'mysql' );
 		$state['errors']   = array_slice( $state['errors'], 0, 50 );
 		$state['notes']    = array_slice( $state['notes'], 0, 50 );
-		$log               = get_option( self::OPT_LOG, array() );
+		if ( ! empty( $state['file'] ) && file_exists( $state['file'] ) ) {
+			wp_delete_file( $state['file'] );
+			$state['file'] = ''; }
+		$log = get_option( self::OPT_LOG, array() );
 		array_unshift( $log, $state );
 		update_option( self::OPT_LOG, array_slice( is_array( $log ) ? $log : array(), 0, 5 ), false );
 	}
 
-	/* ---------------- one event ---------------- */
+	/* ---------------- one normalized event ---------------- */
 
-	public static function import_event( int $tec_id, array &$state ): void {
-		$src = get_post( $tec_id );
-		if ( ! $src || $src->post_type !== self::SRC ) {
-			return; }
-		$m     = fn( string $k ) => (string) get_post_meta( $tec_id, $k, true );
-		$start = self::minute( $m( '_EventStartDate' ) );
-		if ( ! $start ) {
-			++$state['skipped'];
-			$state['notes'][] = sprintf( /* translators: 1: title, 2: id */ __( 'Skipped "%1$s" (#%2$d): it has no start date.', 'beacon-events' ), $src->post_title, $tec_id );
-			return;
-		}
-		$end     = self::minute( $m( '_EventEndDate' ) );
-		$all_day = in_array( $m( '_EventAllDay' ), array( 'yes', '1' ), true );
-		$tz      = self::timezone( $m( '_EventTimezone' ), $state );
-		[$rrule, $exdates, $note] = self::recurrence( $tec_id, $state );
-		$uid                      = self::UID . $tec_id;
+	/**
+	 * $n keys: uid (required), src_id, title, content, excerpt, status, author, date, date_gmt, slug, start (Y-m-d H:i),
+	 * end, all_day, tz, rrule, exdates[], online, online_url, venue {name,address,src_id}, organizers [{name,src_id}],
+	 * categories [{name,slug,description,parent{…}|null,src_id}], thumbnail_id, image_url, extra{}, note.
+	 */
+	public static function import_event( array $n, array &$state ): void {
+		$n   = array_merge(
+			array(
+				'title'      => '',
+				'content'    => '',
+				'excerpt'    => '',
+				'status'     => 'publish',
+				'author'     => 0,
+				'date'       => '',
+				'date_gmt'   => '',
+				'slug'       => '',
+				'end'        => '',
+				'all_day'    => false,
+				'tz'         => '',
+				'rrule'      => '',
+				'exdates'    => array(),
+				'online'     => false,
+				'online_url' => '',
+				'venue'      => null,
+				'organizers' => array(),
+				'categories' => array(),
+				'thumbnail_id' => 0,
+				'image_url'  => '',
+				'extra'      => array(),
+				'note'       => null,
+			),
+			$n
+		);
+		$uid = (string) $n['uid'];
 		// phpcs:disable WordPress.DB.SlowDBQuery -- one lookup per imported event, in a one-off migration
 		$existing = get_posts(
 			array(
@@ -254,17 +337,19 @@ final class Import {
 		);
 		// phpcs:enable
 		$data = array(
-			'post_type'      => Events::CPT,
-			'post_status'    => in_array( $src->post_status, array( 'publish', 'draft', 'pending', 'private', 'future' ), true ) ? $src->post_status : 'draft',
-			'post_title'     => $src->post_title,
-			'post_content'   => self::clean_content( $src->post_content ),
-			'post_excerpt'   => $src->post_excerpt,
-			'post_author'    => $src->post_author,
-			'post_date'      => $src->post_date,
-			'post_date_gmt'  => $src->post_date_gmt,
-			'post_name'      => $src->post_name,
-			'comment_status' => $src->comment_status,
+			'post_type'    => Events::CPT,
+			'post_status'  => in_array( $n['status'], array( 'publish', 'draft', 'pending', 'private', 'future' ), true ) ? $n['status'] : 'draft',
+			'post_title'   => (string) $n['title'],
+			'post_content' => (string) $n['content'],
+			'post_excerpt' => (string) $n['excerpt'],
 		);
+		if ( $n['author'] ) {
+			$data['post_author'] = (int) $n['author']; }
+		if ( $n['date'] ) {
+			$data['post_date']     = $n['date'];
+			$data['post_date_gmt'] = $n['date_gmt'] ?: get_gmt_from_date( $n['date'] ); }
+		if ( $n['slug'] ) {
+			$data['post_name'] = $n['slug']; }
 		if ( $existing ) {
 			$data['ID'] = (int) $existing[0];
 			$id         = wp_update_post( wp_slash( $data ), true );
@@ -274,135 +359,75 @@ final class Import {
 			++$state['created'];
 		}
 		if ( is_wp_error( $id ) ) {
-			$state['errors'][] = '#' . $tec_id . ' ' . $src->post_title . ': ' . $id->get_error_message();
+			$state['errors'][] = '#' . $n['src_id'] . ' ' . $n['title'] . ': ' . $id->get_error_message();
 			return;
 		}
 		update_post_meta( $id, '_beacon_uid', $uid );
-		update_post_meta( $id, '_beacon_tec_id', $tec_id );
-		update_post_meta( $id, Events::META['start'], $start );
-		update_post_meta( $id, Events::META['end'], $end );
-		update_post_meta( $id, Events::META['tz'], $tz );
-		update_post_meta( $id, Events::META['all_day'], $all_day ? '1' : '0' );
-		update_post_meta( $id, Events::META['rrule'], $rrule );
-		update_post_meta( $id, Events::META['exdates'], $exdates );
-		$thumb = (int) get_post_thumbnail_id( $tec_id );
-		if ( $thumb ) {
-			set_post_thumbnail( $id, $thumb ); }
+		update_post_meta( $id, '_beacon_import', $state['source'] );
+		if ( $state['source'] === Source_TEC::KEY ) {
+			update_post_meta( $id, '_beacon_tec_id', (int) $n['src_id'] ); } // 0.3.0 redirects and counts
+		update_post_meta( $id, Events::META['start'], $n['start'] );
+		update_post_meta( $id, Events::META['end'], (string) $n['end'] );
+		update_post_meta( $id, Events::META['tz'], self::timezone( (string) $n['tz'], $state ) );
+		update_post_meta( $id, Events::META['all_day'], $n['all_day'] ? '1' : '0' );
+		update_post_meta( $id, Events::META['rrule'], (string) $n['rrule'] );
+		update_post_meta( $id, Events::META['exdates'], implode( ',', array_unique( (array) $n['exdates'] ) ) );
+		update_post_meta( $id, Events::META['online'], $n['online'] ? '1' : '0' );
+		update_post_meta( $id, Events::META['online_url'], (string) $n['online_url'] );
+		if ( $n['thumbnail_id'] ) {
+			set_post_thumbnail( $id, (int) $n['thumbnail_id'] );
+		} elseif ( $n['image_url'] && ! has_post_thumbnail( $id ) ) {
+			self::sideload( (string) $n['image_url'], $id, $state ); }
 		$venues = array();
-		foreach ( array_filter( array_map( 'intval', (array) get_post_meta( $tec_id, '_EventVenueID', false ) ) ) as $vid ) {
-			$t = self::venue_term( $vid, $state );
+		if ( is_array( $n['venue'] ) && ! empty( $n['venue']['name'] ) ) {
+			$t = self::venue_term( $n['venue'], $state );
 			if ( $t ) {
 				$venues[] = $t; }
 		}
 		wp_set_object_terms( $id, $venues, 'beacon_venue' );
 		$orgs = array();
-		foreach ( array_filter( array_map( 'intval', (array) get_post_meta( $tec_id, '_EventOrganizerID', false ) ) ) as $oid ) {
-			$t = self::organizer_term( $oid, $state );
+		foreach ( (array) $n['organizers'] as $o ) {
+			$t = self::organizer_term( (array) $o, $state );
 			if ( $t ) {
 				$orgs[] = $t; }
 		}
 		wp_set_object_terms( $id, $orgs, 'beacon_organizer' );
 		$cats = array();
-		foreach ( self::source_terms( $tec_id, 'tribe_events_cat' ) as $tid ) {
-			$t = self::category_term( $tid, $state );
+		foreach ( (array) $n['categories'] as $c ) {
+			$t = self::category_term( (array) $c, $state );
 			if ( $t ) {
 				$cats[] = $t; }
 		}
 		wp_set_object_terms( $id, $cats, 'beacon_category' );
-		$extra = array_filter(
-			array(
-				'cost' => $m( '_EventCost' ),
-				'url'  => $m( '_EventURL' ),
-			)
-		);
-		if ( $extra ) {
-			update_post_meta( $id, '_beacon_tec_extra', $extra );
+		if ( ! empty( $n['extra'] ) ) {
+			update_post_meta( $id, '_beacon_import_extra', $n['extra'] );
 			++$state['extras'];
 		}
-		if ( $note ) {
-			$state['notes'][] = sprintf( '"%s" (#%d): %s', $src->post_title, $tec_id, $note ); }
+		if ( $n['note'] ) {
+			$state['notes'][] = sprintf( '"%s" (#%s): %s', $n['title'], $n['src_id'], $n['note'] ); }
 		if ( $data['post_status'] === 'publish' ) {
 			Events::materialize( $id ); }
 	}
 
+	/* ---------------- shared helpers ---------------- */
+
 	/** "2026-10-06 18:00:00" → "2026-10-06 18:00"; anything else → "". */
-	private static function minute( string $s ): string {
-		return preg_match( '/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/', $s, $m ) ? "$m[1] $m[2]" : '';
+	public static function minute( string $s ): string {
+		return preg_match( '/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/', $s, $m ) ? "$m[1] $m[2]" : '';
 	}
 
-	private static function timezone( string $tz, array &$state ): string {
+	public static function timezone( string $tz, array &$state ): string {
 		if ( $tz && in_array( $tz, timezone_identifiers_list(), true ) ) {
 			return $tz; }
 		if ( $tz ) {
-			++$state['tz_fallbacks']; } // TEC allows "UTC+2"; Beacon expands rules in a named zone so DST is right
+			++$state['tz_fallbacks']; } // "UTC+2"-style offsets: Beacon expands rules in a named zone so DST is right
 		return wp_timezone_string();
 	}
 
-	/** Term ids of one taxonomy attached to a source post, read directly (the taxonomy may not be registered). */
-	private static function source_terms( int $post_id, string $taxonomy ): array {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the source taxonomy may be unregistered, so the API cannot read it
-		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id = %d AND tt.taxonomy = %s", $post_id, $taxonomy ) ) );
-	}
-
-	/* ---------------- recurrence ---------------- */
-
-	/** TEC 6 Pro stores recurrence as an iCalendar rule set in {prefix}tec_events.rset; Free has the table but not the column. */
-	private static function has_rset_column(): bool {
-		static $has = null;
-		if ( $has === null ) {
-			global $wpdb;
-			$table = $wpdb->prefix . 'tec_events';
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery -- schema probe of another plugin's table, once per request
-			$has = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table
-				&& (bool) $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'rset' ) );
-			// phpcs:enable
-		}
-		return $has;
-	}
-
-	/** Returns [rrule, exdates csv, note|null]. TEC 6 keeps an iCalendar rule set in its own table; TEC 5 kept a serialized array in meta. */
-	private static function recurrence( int $tec_id, array &$state ): array {
-		global $wpdb;
-		$rrule = '';
-		$ex    = array();
-		$note  = null;
-		$rset  = '';
-		if ( self::has_rset_column() ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- reading The Events Calendar's own table; one-off migration
-			$rset = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT rset FROM %i WHERE post_id = %d', $wpdb->prefix . 'tec_events', $tec_id ) );
-		}
-		if ( $rset ) {
-			foreach ( preg_split( '/\r?\n/', $rset ) as $line ) {
-				$line = trim( $line );
-				if ( stripos( $line, 'RRULE' ) === 0 ) {
-					if ( $rrule ) {
-						$note = __( 'had more than one recurrence rule; only the first was carried over.', 'beacon-events' );
-					} else {
-						$rrule = substr( $line, strpos( $line, ':' ) + 1 ); }
-				} elseif ( stripos( $line, 'EXDATE' ) === 0 ) {
-					foreach ( explode( ',', substr( $line, strpos( $line, ':' ) + 1 ) ) as $d ) {
-						if ( preg_match( '/^(\d{4})(\d{2})(\d{2})/', trim( $d ), $m ) ) {
-							$ex[] = "$m[1]-$m[2]-$m[3]"; }
-					}
-				} elseif ( stripos( $line, 'RDATE' ) === 0 || stripos( $line, 'EXRULE' ) === 0 ) {
-					$note = __( 'had extra dates or exclusion rules; those are not supported and were not carried over.', 'beacon-events' );
-				}
-			}
-		} else {
-			$legacy = get_post_meta( $tec_id, '_EventRecurrence', true );
-			if ( is_array( $legacy ) && ! empty( $legacy['rules'] ) && is_array( $legacy['rules'] ) ) {
-				[$rrule, $ex, $note] = self::legacy_rule( $legacy ); }
-		}
-		if ( $rrule ) {
-			$rrule = self::normalize( $rrule, $note ); }
-		return array( $rrule, implode( ',', array_unique( $ex ) ), $note );
-	}
-
 	/** Keep only what Beacon expands; say so when something was dropped. */
-	private static function normalize( string $rrule, ?string &$note ): string {
-		$r     = Recurrence::parse( $rrule );
-		$keys  = array();
+	public static function normalize_rrule( string $rrule, ?string &$note ): string {
+		$r    = Recurrence::parse( $rrule );
+		$keys = array();
 		foreach ( explode( ';', strtoupper( $rrule ) ) as $p ) {
 			$keys[] = strtok( $p, '=' ); }
 		$extra = array_diff( array_filter( $keys ), array( 'FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'COUNT', 'UNTIL', 'WKST' ) );
@@ -432,93 +457,33 @@ final class Import {
 		return implode( ';', $parts );
 	}
 
-	/** TEC 5's serialized rules → RRULE. Returns [rrule, exdates[], note|null]. */
-	private static function legacy_rule( array $legacy ): array {
-		$rule   = $legacy['rules'][0];
-		$custom = is_array( $rule['custom'] ?? null ) ? $rule['custom'] : array();
-		$map    = array(
-			'Every Day'   => 'DAILY',
-			'Every Week'  => 'WEEKLY',
-			'Every Month' => 'MONTHLY',
-			'Every Year'  => 'YEARLY',
-			'Daily'       => 'DAILY',
-			'Weekly'      => 'WEEKLY',
-			'Monthly'     => 'MONTHLY',
-			'Yearly'      => 'YEARLY',
-		);
-		$freq   = $map[ $rule['type'] ?? '' ] ?? $map[ $custom['type'] ?? '' ] ?? null;
-		if ( ! $freq ) {
-			return array( '', array(), __( 'recurrence rule type is not supported; imported as a single event.', 'beacon-events' ) ); }
-		$iso   = array(
-			1 => 'MO',
-			2 => 'TU',
-			3 => 'WE',
-			4 => 'TH',
-			5 => 'FR',
-			6 => 'SA',
-			7 => 'SU',
-		);
-		$parts = array( "FREQ=$freq", 'INTERVAL=' . max( 1, (int) ( $custom['interval'] ?? 1 ) ) );
-		if ( $freq === 'WEEKLY' && ! empty( $custom['week']['day'] ) ) {
-			$days = array_filter( array_map( fn( $d ) => $iso[ (int) $d ] ?? '', (array) $custom['week']['day'] ) );
-			if ( $days ) {
-				$parts[] = 'BYDAY=' . implode( ',', $days ); }
-		}
-		if ( $freq === 'MONTHLY' && ! empty( $custom['month']['number'] ) ) {
-			$pos = array(
-				'First'  => 1,
-				'Second' => 2,
-				'Third'  => 3,
-				'Fourth' => 4,
-				'Fifth'  => 5,
-				'Last'   => -1,
-			);
-			if ( isset( $pos[ $custom['month']['number'] ] ) && isset( $iso[ (int) ( $custom['month']['day'] ?? 0 ) ] ) ) {
-				$parts[] = 'BYDAY=' . $pos[ $custom['month']['number'] ] . $iso[ (int) $custom['month']['day'] ];
-			} elseif ( is_numeric( $custom['month']['number'] ) ) {
-				$parts[] = 'BYMONTHDAY=' . (int) $custom['month']['number']; }
-		}
-		$end = $rule['end-type'] ?? 'Never';
-		if ( $end === 'After' && ! empty( $rule['end-count'] ) ) {
-			$parts[] = 'COUNT=' . max( 1, (int) $rule['end-count'] );
-		} elseif ( $end === 'On' && preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) ( $rule['end'] ?? '' ) ) ) {
-			$parts[] = 'UNTIL=' . str_replace( '-', '', substr( $rule['end'], 0, 10 ) ); }
-		$ex   = array();
-		$note = null;
-		foreach ( (array) ( $legacy['exclusions'] ?? array() ) as $x ) {
-			$d = $x['custom']['date']['date'] ?? '';
-			if ( preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $d ) ) {
-				$ex[] = substr( $d, 0, 10 );
-			} else {
-				$note = __( 'some exclusions were rules rather than dates; those were not carried over.', 'beacon-events' ); }
-		}
-		if ( count( $legacy['rules'] ) > 1 ) {
-			$note = __( 'had more than one recurrence rule; only the first was carried over.', 'beacon-events' ); }
-		return array( implode( ';', $parts ), $ex, $note );
+	/** Term ids of one taxonomy attached to a source post, read directly (the taxonomy may not be registered). */
+	public static function source_terms( int $post_id, string $taxonomy ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the source taxonomy may be unregistered, so the API cannot read it
+		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id = %d AND tt.taxonomy = %s", $post_id, $taxonomy ) ) );
 	}
 
-	/* ---------------- content, venues, organizers, categories ---------------- */
-
-	/** Drop TEC's own blocks and shortcodes from the body; they render nothing once TEC is gone. */
-	public static function clean_content( string $c ): string {
-		if ( has_blocks( $c ) ) {
-			$keep = array();
-			foreach ( parse_blocks( $c ) as $b ) {
-				if ( ! empty( $b['blockName'] ) && strpos( $b['blockName'], 'tribe/' ) === 0 ) {
-					continue; }
-				$keep[] = $b;
-			}
-			$c = serialize_blocks( $keep );
-		}
-		$c = (string) preg_replace( '/\[\/?tribe[_-][^\]]*\]/i', '', $c );
-		return trim( $c );
+	/** A source term with its parents, as nested {name,slug,description,parent,src_id}, read directly. */
+	public static function term_chain( int $term_id, string $taxonomy, int $depth = 0 ): ?array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the source taxonomy may be unregistered
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT t.name, t.slug, tt.parent, tt.description FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = t.term_id WHERE tt.taxonomy = %s AND t.term_id = %d", $taxonomy, $term_id ), ARRAY_A );
+		if ( ! $row ) {
+			return null; }
+		return array(
+			'name'        => $row['name'],
+			'slug'        => $row['slug'],
+			'description' => (string) $row['description'],
+			'parent'      => ( (int) $row['parent'] && $depth < 10 ) ? self::term_chain( (int) $row['parent'], $taxonomy, $depth + 1 ) : null,
+			'src_id'      => $term_id,
+		);
 	}
 
-	private static function venue_term( int $vid, array &$state ): int {
-		$v = get_post( $vid );
-		if ( ! $v || $v->post_type !== 'tribe_venue' || trim( $v->post_title ) === '' ) {
+	private static function venue_term( array $v, array &$state ): int {
+		$name = trim( (string) ( $v['name'] ?? '' ) );
+		if ( $name === '' ) {
 			return 0; }
-		$name = trim( $v->post_title );
 		$term = get_term_by( 'name', $name, 'beacon_venue' );
 		if ( $term ) {
 			$term_id = (int) $term->term_id;
@@ -531,20 +496,18 @@ final class Import {
 			$term_id = (int) $r['term_id'];
 			++$state['venues'];
 		}
-		$g     = fn( string $k ) => trim( (string) get_post_meta( $vid, $k, true ) );
-		$state_ = $g( '_VenueState' ) ?: $g( '_VenueProvince' );
-		$addr  = implode( ', ', array_filter( array( $g( '_VenueAddress' ), $g( '_VenueCity' ), trim( $state_ . ' ' . $g( '_VenueZip' ) ), $g( '_VenueCountry' ) ) ) );
+		$addr = trim( (string) ( $v['address'] ?? '' ) );
 		if ( $addr && ! get_term_meta( $term_id, 'beacon_address', true ) ) {
 			update_term_meta( $term_id, 'beacon_address', sanitize_text_field( $addr ) ); }
-		update_term_meta( $term_id, '_beacon_tec_id', $vid );
+		if ( ! empty( $v['src_id'] ) ) {
+			update_term_meta( $term_id, '_beacon_' . $state['source'] . '_id', (int) $v['src_id'] ); }
 		return $term_id;
 	}
 
-	private static function organizer_term( int $oid, array &$state ): int {
-		$o = get_post( $oid );
-		if ( ! $o || $o->post_type !== 'tribe_organizer' || trim( $o->post_title ) === '' ) {
+	private static function organizer_term( array $o, array &$state ): int {
+		$name = trim( (string) ( $o['name'] ?? '' ) );
+		if ( $name === '' ) {
 			return 0; }
-		$name = trim( $o->post_title );
 		$term = get_term_by( 'name', $name, 'beacon_organizer' );
 		if ( $term ) {
 			$term_id = (int) $term->term_id;
@@ -557,82 +520,109 @@ final class Import {
 			$term_id = (int) $r['term_id'];
 			++$state['organizers'];
 		}
-		update_term_meta( $term_id, '_beacon_tec_id', $oid );
+		if ( ! empty( $o['src_id'] ) ) {
+			update_term_meta( $term_id, '_beacon_' . $state['source'] . '_id', (int) $o['src_id'] ); }
 		return $term_id;
 	}
 
-	/** tribe_events_cat term → beacon_category term, parents first. */
-	private static function category_term( int $tec_term, array &$state, int $depth = 0 ): int {
-		global $wpdb;
-		static $cache = array();
-		if ( isset( $cache[ $tec_term ] ) ) {
-			return $cache[ $tec_term ]; }
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the source taxonomy may be unregistered, so the API cannot read it
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT t.name, t.slug, tt.parent, tt.description FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = t.term_id WHERE tt.taxonomy = 'tribe_events_cat' AND t.term_id = %d", $tec_term ), ARRAY_A );
-		if ( ! $row ) {
+	/** Nested source category → beacon_category term, parents first. Same-name terms under the same parent are reused. */
+	private static function category_term( array $c, array &$state ): int {
+		$name = trim( (string) ( $c['name'] ?? '' ) );
+		if ( $name === '' ) {
 			return 0; }
-		$parent   = ( (int) $row['parent'] && $depth < 10 ) ? self::category_term( (int) $row['parent'], $state, $depth + 1 ) : 0;
-		$existing = term_exists( $row['name'], 'beacon_category', $parent ?: null );
+		$parent   = ! empty( $c['parent'] ) && is_array( $c['parent'] ) ? self::category_term( $c['parent'], $state ) : 0;
+		$existing = term_exists( $name, 'beacon_category', $parent ?: null );
 		if ( $existing ) {
 			$id = (int) ( is_array( $existing ) ? $existing['term_id'] : $existing );
 		} else {
 			$r = wp_insert_term(
-				$row['name'],
+				$name,
 				'beacon_category',
 				array(
 					'parent'      => $parent,
-					'description' => (string) $row['description'],
+					'description' => (string) ( $c['description'] ?? '' ),
 				)
 			);
 			if ( is_wp_error( $r ) ) {
-				$state['errors'][] = 'category "' . $row['name'] . '": ' . $r->get_error_message();
+				$state['errors'][] = 'category "' . $name . '": ' . $r->get_error_message();
 				return 0;
 			}
 			$id = (int) $r['term_id'];
 			++$state['categories'];
 		}
-		update_term_meta( $id, '_beacon_tec_slug', (string) $row['slug'] );
-		$cache[ $tec_term ] = $id;
+		if ( ! empty( $c['slug'] ) ) {
+			update_term_meta( $id, '_beacon_' . $state['source'] . '_slug', (string) $c['slug'] );
+			if ( $state['source'] === Source_TEC::KEY ) {
+				update_term_meta( $id, '_beacon_tec_slug', (string) $c['slug'] ); } // 0.3.0 redirects
+		}
 		return $id;
+	}
+
+	/** Fetch an image URL into the media library as the event's featured image (CSV rows). */
+	private static function sideload( string $url, int $post_id, array &$state ): void {
+		if ( ! function_exists( 'media_sideload_image' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php'; }
+		$att = media_sideload_image( $url, $post_id, null, 'id' );
+		if ( is_wp_error( $att ) ) {
+			$state['notes'][] = sprintf( /* translators: 1: url, 2: error */ __( 'Image %1$s could not be fetched: %2$s', 'beacon-events' ), $url, $att->get_error_message() );
+			return; }
+		set_post_thumbnail( $post_id, (int) $att );
 	}
 
 	/* ---------------- old links ---------------- */
 
 	/**
-	 * Event, venue and organizer links already match (/event/, /venue/, /organizer/). Category archives and TEC's
-	 * view URLs (/events/month/ …) do not; send those to ours once they 404, so bookmarks and search results survive.
+	 * Once the other plugin is deactivated its URLs 404; send the ones we can map to ours so bookmarks and search
+	 * results survive. TEC: /event/, /venue/, /organizer/ already match; categories and views are redirected here.
+	 * Events Manager: /events/<slug> → /event/<slug>, /locations/<slug> → /venue/<slug>, /events/categories/<slug>.
 	 */
 	public static function legacy_redirects(): void {
-		if ( ! is_404() || class_exists( 'Tribe__Events__Main' ) ) {
+		if ( is_admin() || wp_doing_ajax() ) {
 			return; }
 		$path = trim( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- path only, matched against fixed patterns below
-		if ( preg_match( '#^events/category/([^/]+)#', $path, $m ) ) {
-			$term = get_term_by( 'slug', sanitize_title( $m[1] ), 'beacon_category' );
-			if ( ! $term ) {
+		$to   = '';
+		// Not only on a 404: Events Manager leaves placeholder pages named "events" / "locations" behind, which make
+		// WordPress answer these URLs with something other than a 404. A redirect happens only when the target exists.
+		if ( preg_match( '#^events/categor(?:y|ies)/([^/]+)#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && ! class_exists( 'EM_Event' ) ) {
+			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
+		} elseif ( preg_match( '#^events/(month|list|today|day|week|photo|map|upcoming|past)(/|$)#', $path ) && ! class_exists( 'Tribe__Events__Main' ) && is_404() ) {
+			$to = (string) get_post_type_archive_link( Events::CPT );
+		} elseif ( preg_match( '#^locations/([^/]+)/?$#', $path, $m ) && ! class_exists( 'EM_Location' ) ) {
+			$to = self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) );
+		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) ) {
+			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
+			if ( $p && $p->post_status === 'publish' ) {
+				$to = (string) get_permalink( $p ); }
+		}
+		if ( $to ) {
+			wp_safe_redirect( $to, 301 );
+			exit;
+		}
+	}
+
+	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
+		$term = get_term_by( 'slug', $slug, $taxonomy );
+		if ( ! $term ) {
+			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_csv_slug' ) as $key ) {
 				$found = get_terms(
 					array(
-						'taxonomy'   => 'beacon_category',
+						'taxonomy'   => $taxonomy,
 						'hide_empty' => false,
-						'meta_key'   => '_beacon_tec_slug', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- only on a 404 of an old category URL
-						'meta_value' => sanitize_title( $m[1] ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+						'meta_key'   => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- only on a 404 of an old URL
+						'meta_value' => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 						'number'     => 1,
 					)
 				);
-				$term  = is_array( $found ) && $found ? $found[0] : null;
-			}
-			if ( $term && ! is_wp_error( $term ) ) {
-				$link = get_term_link( $term );
-				if ( ! is_wp_error( $link ) ) {
-					wp_safe_redirect( $link, 301 );
-					exit;
-				}
-			}
-		} elseif ( preg_match( '#^events/(month|list|today|day|week|photo|map|upcoming|past)(/|$)#', $path ) ) {
-			$archive = get_post_type_archive_link( Events::CPT );
-			if ( $archive ) {
-				wp_safe_redirect( $archive, 301 );
-				exit;
+				if ( is_array( $found ) && $found ) {
+					$term = $found[0];
+					break; }
 			}
 		}
+		if ( ! $term || is_wp_error( $term ) ) {
+			return ''; }
+		$link = get_term_link( $term );
+		return is_wp_error( $link ) ? '' : (string) $link;
 	}
 }

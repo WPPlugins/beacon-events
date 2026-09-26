@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, event calendar, google calendar, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ Beacon Events is an events calendar that does the basics properly and doesn't ch
 * **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
 * **Export.** Every event has "Add to calendar (.ics)" and "Add to Google Calendar" links, and your whole calendar has a subscribable feed.
-* **Moving from The Events Calendar?** Events → Import copies your events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; event links keep working.
+* **Moving from The Events Calendar or Events Manager?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
 * **Uninstalls clean.** Turn on "delete all data on uninstall" and the plugin removes everything it created — events, venues, categories, settings, its table.
 
 = External services =
@@ -67,8 +67,11 @@ It's set to draft on your site and the removal is written to the sync log. You d
 = Will it change how my site looks? =
 No. The stylesheet only does layout. Colours, fonts and spacing inherit from your theme.
 
-= Can I move my events from The Events Calendar? =
-Yes. Events → Import finds what The Events Calendar stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Event, venue and organizer links keep the same addresses; old category and calendar-view links are redirected.
+= Can I move my events from The Events Calendar or Events Manager? =
+Yes. Events → Import / Export finds what either plugin stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Old event, venue and category links are redirected to the imported items.
+
+= Can I import from a spreadsheet? =
+Yes. Save it as CSV with a header row (title and start are the only required columns; venue, address, organizer, categories, repeat rule, skip dates, online link and image URL are optional) and upload it on Events → Import / Export. Export gives you every event in the same format, and an edited export comes back as updates.
 
 = Can I cancel or move just one date of a recurring event? =
 Yes. Under the rule in the editor sidebar (or the When box in the classic editor) the next few dates are listed; mark one cancelled and it stays on the calendar as cancelled, or move it to another time. Skipped dates, by contrast, disappear entirely.
@@ -82,9 +85,13 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 2. The list view, grouped by day.
 3. Editing an event: when, how often, where — in one box.
 4. Feeds and the sync log.
-5. Import from The Events Calendar: one click, nothing deleted.
+5. Import from The Events Calendar or Events Manager, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.6.0 =
+* Import from Events Manager (events, locations with addresses, categories, repeating events with their rule and excluded dates; generated occurrence posts are skipped). Old /events/… and /locations/… links are redirected once Events Manager is deactivated.
+* CSV import and export (Events → Import / Export): one event per row, with venue, address, organizers, categories, repeat rule, skip dates, online link and image URL. Export first and the file comes back as updates, not duplicates.
 
 = 0.5.0 =
 * Elementor widget ("Beacon Events"): list, month or day view with the same options as the block.
