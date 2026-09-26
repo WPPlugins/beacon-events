@@ -91,6 +91,16 @@ final class Events {
 				'sanitize_callback' => 'sanitize_text_field',
 			)
 		);
+		register_term_meta(
+			'beacon_category',
+			'beacon_color',
+			array(
+				'show_in_rest'      => true,
+				'single'            => true,
+				'type'              => 'string',
+				'sanitize_callback' => fn( $v ) => (string) sanitize_hex_color( (string) $v ),
+			)
+		);
 		$sanitize = array(
 			'online_url' => 'esc_url_raw',
 			'overrides'  => array( __CLASS__, 'sanitize_overrides' ),

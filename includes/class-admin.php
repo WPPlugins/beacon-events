@@ -29,6 +29,11 @@ final class Admin {
 		add_action( 'beacon_venue_edit_form_fields', fn( $term ) => self::venue_field( (string) get_term_meta( $term->term_id, 'beacon_address', true ), true ) );
 		add_action( 'created_beacon_venue', array( __CLASS__, 'save_venue' ) );
 		add_action( 'edited_beacon_venue', array( __CLASS__, 'save_venue' ) );
+		// Categories can carry a colour: a dot in lists, a bar in the month grid. Empty = none (the default).
+		add_action( 'beacon_category_add_form_fields', fn() => self::color_field( '' ) );
+		add_action( 'beacon_category_edit_form_fields', fn( $term ) => self::color_field( (string) get_term_meta( $term->term_id, 'beacon_color', true ), true ) );
+		add_action( 'created_beacon_category', array( __CLASS__, 'save_color' ) );
+		add_action( 'edited_beacon_category', array( __CLASS__, 'save_color' ) );
 		add_filter(
 			'manage_' . Events::CPT . '_posts_columns',
 			fn( $c ) => array_merge(
@@ -195,6 +200,29 @@ final class Admin {
 		} else {
 			echo '<div class="form-field"><label for="beacon_address">' . $label . '</label>' . $input . $help . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
 		}
+	}
+
+	public static function color_field( string $value, bool $edit = false ): void {
+		$label = esc_html__( 'Colour', 'beacon-events' );
+		$input = '<input type="color" name="beacon_color" id="beacon_color" value="' . esc_attr( $value ?: '#4f6bed' ) . '"> <label><input type="checkbox" name="beacon_color_none" value="1" ' . checked( $value === '', true, false ) . '> ' . esc_html__( 'No colour', 'beacon-events' ) . '</label>';
+		$help  = '<p class="description">' . esc_html__( 'Shown as a dot next to events in lists and a bar in the month grid.', 'beacon-events' ) . '</p>';
+		if ( $edit ) {
+			echo '<tr class="form-field"><th scope="row"><label for="beacon_color">' . $label . '</label></th><td>' . $input . $help . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+		} else {
+			echo '<div class="form-field"><label for="beacon_color">' . $label . '</label>' . $input . $help . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+		}
+	}
+
+	public static function save_color( int $term_id ): void {
+		// WordPress verifies the term form nonce and capability before firing created_/edited_ hooks.
+		if ( ! isset( $_POST['beacon_color'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return; }
+		$none  = ! empty( $_POST['beacon_color_none'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$color = sanitize_hex_color( sanitize_text_field( wp_unslash( $_POST['beacon_color'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $none || ! $color ) {
+			delete_term_meta( $term_id, 'beacon_color' );
+		} else {
+			update_term_meta( $term_id, 'beacon_color', $color ); }
 	}
 
 	public static function save_venue( int $term_id ): void {

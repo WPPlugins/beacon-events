@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, event calendar, google calendar, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ Beacon Events is an events calendar that does the basics properly and doesn't ch
 
 * **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday"), yearly — with an end date or a count, dates you can skip, and single dates you can cancel or move.
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
-* **Views that look like your site.** List and month views as blocks or shortcodes. Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target.
+* **Views that look like your site.** List, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search). Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
 * **Online events.** Flip "Online event", paste the meeting link, and visitors get a Join button; calendar apps get the link too.
 * **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
@@ -40,10 +40,14 @@ One database table, `{prefix}beacon_occurrences`, holding the expanded dates of 
 
 `[beacon_events view="list" days="60" limit="20" category="workshops"]` — `category` takes one slug or several, comma-separated (`category="workshops,talks"` shows events in either).
 `[beacon_events view="month"]`
+`[beacon_events view="list" filters="1"]` — adds the category / venue / search / list-month bar.
+`[beacon_events layout="compact" limit="5"]` — one line per event, for sidebars.
+`[beacon_events view="day"]` — today, with previous/next links.
+`venue="slug"` and `organizer="slug"` work like `category`.
 
 = Block =
 
-Add the **Events** block and choose list or month in the sidebar.
+Add the **Events** block and choose list, month or day in the sidebar, or the **Upcoming events** variation for a short one-line list. Elementor users: the **Beacon Events** widget has the same options.
 
 = Tickets and RSVP =
 
@@ -81,6 +85,13 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 5. Import from The Events Calendar: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.5.0 =
+* Elementor widget ("Beacon Events"): list, month or day view with the same options as the block.
+* Filter bar on any list or month view: category, venue, search, and a list/month switch. Plain links, works without JavaScript.
+* Day view (`view="day"`), and the month grid's day numbers open that day.
+* Compact layout (`layout="compact"`) and an "Upcoming events" block variation: one line per event for sidebars and footers.
+* Category colours: pick one on Events → Event Categories; events show a dot in lists and a bar in the month grid.
 
 = 0.4.0 =
 * Change one date of a recurring event: cancel it (it stays listed as cancelled) or move it to another time, from the editor sidebar or the classic When box. Calendar feeds and the RSVP form follow.
