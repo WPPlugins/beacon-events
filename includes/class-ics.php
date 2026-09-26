@@ -23,7 +23,8 @@ final class Ics {
 					wp_schedule_event( time() + 300, 'hourly', self::CRON );
 				} }
 		);
-		add_action( 'template_redirect', array( __CLASS__, 'maybe_export' ) );
+		// Before redirect_canonical (priority 10): a ?beacon_category=slug feed URL must not be bounced to the pretty term URL.
+		add_action( 'template_redirect', array( __CLASS__, 'maybe_export' ), 1 );
 	}
 
 	/* ---------------- parsing ---------------- */
@@ -242,8 +243,17 @@ final class Ics {
 		// phpcs:enable
 		$now  = gmdate( 'Y-m-d H:i:s' );
 		$rows = Events::upcoming( $now, gmdate( 'Y-m-d H:i:s', strtotime( '+12 months' ) ), 1000 );
+		$rows = array_values( array_filter( $rows, fn( $r ) => ( $r['status'] ?? 'scheduled' ) !== 'cancelled' ) );   // a cancelled date should leave the subscriber's calendar
 		if ( $which !== 'all' ) {
 			$rows = array_values( array_filter( $rows, fn( $r ) => (int) $r['event_id'] === (int) $which ) ); }
+		// ?beacon_category=slug (or beacon_venue / beacon_organizer): one term's feed, as linked from its page.
+		foreach ( Views::TAX_ATTR as $tax => $attr ) {
+			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export
+			$slug = isset( $_GET[ 'beacon_' . $attr ] ) ? sanitize_title( wp_unslash( $_GET[ 'beacon_' . $attr ] ) ) : '';
+			// phpcs:enable
+			if ( $slug ) {
+				$rows = array_values( array_filter( $rows, fn( $r ) => has_term( $slug, $tax, (int) $r['event_id'] ) ) ); }
+		}
 		// RFC 5545 §3.3.11: normalise every line break to \n and escape it. A bare CR would otherwise
 		// end the content line, letting a site name or venue inject arbitrary ICS properties.
 		$esc = static function ( $s ) {
@@ -258,7 +268,8 @@ final class Ics {
 			$out .= "BEGIN:VEVENT\r\nUID:beacon-$id-" . gmdate( 'Ymd', strtotime( $r['start_utc'] . ' UTC' ) ) . '@' . wp_parse_url( home_url(), PHP_URL_HOST ) . "\r\nDTSTAMP:" . gmdate( 'Ymd\THis\Z' ) . "\r\n";
 			$out .= (int) $r['all_day'] ? 'DTSTART;VALUE=DATE:' . gmdate( 'Ymd', strtotime( $r['start_utc'] . ' UTC' ) ) . "\r\n" : 'DTSTART:' . $fmt( $r['start_utc'] ) . "\r\nDTEND:" . $fmt( $r['end_utc'] ) . "\r\n";
 			$loc  = Views::location( $id );
-			$out .= 'SUMMARY:' . $esc( $r['post_title'] ) . "\r\n" . ( $loc ? 'LOCATION:' . $esc( $loc ) . "\r\n" : '' ) . 'URL:' . esc_url_raw( get_permalink( $id ) ) . "\r\nEND:VEVENT\r\n";
+			$join = get_post_meta( $id, Events::META['online'], true ) === '1' ? (string) get_post_meta( $id, Events::META['online_url'], true ) : '';
+			$out .= 'SUMMARY:' . $esc( $r['post_title'] ) . "\r\n" . ( $loc ? 'LOCATION:' . $esc( $loc ) . "\r\n" : '' ) . ( $join ? 'DESCRIPTION:' . $esc( __( 'Join online:', 'beacon-events' ) . ' ' . $join ) . "\r\n" : '' ) . 'URL:' . esc_url_raw( get_permalink( $id ) ) . "\r\nEND:VEVENT\r\n";
 		}
 		$out .= "END:VCALENDAR\r\n";
 		nocache_headers();

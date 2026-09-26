@@ -21,6 +21,8 @@ final class Views {
 		add_action( 'pre_get_posts', array( __CLASS__, 'archive_query' ) );
 		add_filter( 'get_the_date', array( __CLASS__, 'event_date' ), 10, 3 );
 		add_filter( 'get_the_time', array( __CLASS__, 'event_time' ), 10, 3 );
+		add_action( 'wp_head', array( __CLASS__, 'schema' ) );
+		add_filter( 'get_the_archive_description', array( __CLASS__, 'archive_description' ) );
 	}
 
 	/** The events archive lists UPCOMING events in date order, not posts in publish order. */
@@ -154,6 +156,25 @@ final class Views {
 				),
 			)
 		);
+		foreach ( array(
+			'beacon_venue'     => array( __( 'Venue', 'beacon-events' ), __( 'One venue: its address, a map link, and its upcoming events.', 'beacon-events' ) ),
+			'beacon_organizer' => array( __( 'Organizer', 'beacon-events' ), __( 'One organizer and their upcoming events.', 'beacon-events' ) ),
+			'beacon_category'  => array( __( 'Event Category', 'beacon-events' ), __( 'One event category: description, subscribe link, upcoming events.', 'beacon-events' ) ),
+		) as $tax => $labels ) {
+			register_block_template(
+				'beacon-events//taxonomy-' . $tax,
+				array(
+					'title'       => $labels[0],
+					'description' => $labels[1],
+					'content'     => sprintf(
+						$wrap,
+						'<!-- wp:query-title {"type":"archive","level":1,"showPrefix":false} /-->' .
+						'<!-- wp:beacon/term-details /-->' .
+						'<!-- wp:beacon/events {"view":"list","days":365,"limit":100,"scope":"current"} /-->'
+					),
+				)
+			);
+		}
 		register_block_template(
 			'beacon-events//archive-' . Events::CPT,
 			array(
@@ -190,6 +211,18 @@ final class Views {
 				'type'    => 'string',
 				'default' => '',
 			),
+			'venue'     => array(
+				'type'    => 'string',
+				'default' => '',
+			),
+			'organizer' => array(
+				'type'    => 'string',
+				'default' => '',
+			),
+			'scope'     => array(
+				'type'    => 'string',
+				'default' => '',
+			),
 		);
 		wp_register_script( 'beacon-events-editor', BEACON_URL . 'assets/editor.js', array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-server-side-render', 'wp-i18n' ), BEACON_VERSION, true );
 		register_block_type(
@@ -201,6 +234,15 @@ final class Views {
 				'render_callback' => fn( $a ) => self::render( $a ),
 			)
 		);
+		// Venue address + map link, category description + subscribe link: the header of a venue/category/organizer page.
+		register_block_type(
+			'beacon/term-details',
+			array(
+				'api_version'     => 3,
+				'editor_script'   => 'beacon-events-editor',
+				'render_callback' => fn() => self::term_details(),
+			)
+		);
 	}
 
 	public static function shortcode( $atts ): string {
@@ -210,8 +252,11 @@ final class Views {
 					'view'     => 'list',
 					'days'     => 60,
 					'limit'    => 20,
-					'category' => '',
-					'month'    => '',
+					'category'  => '',
+					'venue'     => '',
+					'organizer' => '',
+					'scope'     => '',
+					'month'     => '',
 				),
 				$atts,
 				'beacon_events'
@@ -221,8 +266,36 @@ final class Views {
 
 	public static function render( array $a ): string {
 		wp_enqueue_style( 'beacon-events' );
+		$a = array_merge(
+			array(
+				'category'  => '',
+				'venue'     => '',
+				'organizer' => '',
+				'scope'     => '',
+			),
+			$a
+		);
+		// scope="current": on a venue / organizer / category page, show that term's events (used by the page templates).
+		if ( $a['scope'] === 'current' ) {
+			$q = get_queried_object();
+			if ( $q instanceof \WP_Term && isset( self::TAX_ATTR[ $q->taxonomy ] ) ) {
+				$a[ self::TAX_ATTR[ $q->taxonomy ] ] = $q->slug; }
+		}
 		$view = ( $a['view'] ?? 'list' ) === 'month' ? 'month' : 'list';
 		return $view === 'month' ? self::month( $a ) : self::list( $a );
+	}
+
+	const TAX_ATTR = array(
+		'beacon_category'  => 'category',
+		'beacon_venue'     => 'venue',
+		'beacon_organizer' => 'organizer',
+	);
+
+	/** Apply every term filter the caller set (each accepts one slug or several, comma-separated; any match shows). */
+	private static function filter_all( array $rows, array $a ): array {
+		foreach ( self::TAX_ATTR as $tax => $attr ) {
+			$rows = self::filter_terms( $rows, $tax, (string) ( $a[ $attr ] ?? '' ) ); }
+		return $rows;
 	}
 
 	private static function tz(): \DateTimeZone {
@@ -233,11 +306,26 @@ final class Views {
 		return ( new \DateTimeImmutable( $utc, new \DateTimeZone( 'UTC' ) ) )->setTimezone( self::tz() ); }
 
 	/** `category` accepts one slug or several separated by commas; an event matching any of them is shown. */
-	private static function filter_category( array $rows, string $cat ): array {
-		$slugs = array_values( array_filter( array_map( 'sanitize_title', array_map( 'trim', explode( ',', $cat ) ) ) ) );
+	private static function filter_terms( array $rows, string $taxonomy, string $csv ): array {
+		$slugs = array_values( array_filter( array_map( 'sanitize_title', array_map( 'trim', explode( ',', $csv ) ) ) ) );
 		if ( ! $slugs ) {
 			return $rows; }
-		return array_values( array_filter( $rows, fn( $r ) => has_term( $slugs, 'beacon_category', (int) $r['event_id'] ) ) );
+		return array_values( array_filter( $rows, fn( $r ) => has_term( $slugs, $taxonomy, (int) $r['event_id'] ) ) );
+	}
+
+	/** "Cancelled" / "Rescheduled" marker for an occurrence row, or ''. */
+	private static function badge( array $r ): string {
+		$st = (string) ( $r['status'] ?? 'scheduled' );
+		if ( $st === 'cancelled' ) {
+			return ' <span class="beacon-badge beacon-badge-cancelled">' . esc_html__( 'Cancelled', 'beacon-events' ) . '</span>'; }
+		if ( $st === 'moved' ) {
+			return ' <span class="beacon-badge beacon-badge-moved">' . esc_html__( 'Rescheduled', 'beacon-events' ) . '</span>'; }
+		return '';
+	}
+
+	private static function row_class( array $r ): string {
+		$st = (string) ( $r['status'] ?? 'scheduled' );
+		return $st === 'scheduled' ? '' : ' beacon-' . $st;
 	}
 
 	private static function when( array $r ): string {
@@ -258,28 +346,61 @@ final class Views {
 
 	private static function venue( int $id ): string {
 		$v = get_the_terms( $id, 'beacon_venue' );
+		if ( get_post_meta( $id, Events::META['online'], true ) === '1' ) {
+			return esc_html__( 'Online', 'beacon-events' ) . ( $v && ! is_wp_error( $v ) ? ' + ' . esc_html( $v[0]->name ) : '' ); }
 		return $v && ! is_wp_error( $v ) ? esc_html( $v[0]->name ) : '';
 	}
 
 	/** Venue name and address as one plain string ("Community Hall, 123 Main St"), for calendar apps. */
 	public static function location( int $id ): string {
-		$v = get_the_terms( $id, 'beacon_venue' );
+		$v      = get_the_terms( $id, 'beacon_venue' );
+		$online = get_post_meta( $id, Events::META['online'], true ) === '1';
 		if ( ! $v || is_wp_error( $v ) ) {
-			return ''; }
+			return $online ? __( 'Online', 'beacon-events' ) : ''; }
 		$addr = (string) get_term_meta( $v[0]->term_id, 'beacon_address', true );
-		return $v[0]->name . ( $addr ? ', ' . $addr : '' );
+		return ( $online ? __( 'Online', 'beacon-events' ) . ' + ' : '' ) . $v[0]->name . ( $addr ? ', ' . $addr : '' );
 	}
 
 	/** The "Where" value: name, address, and a map link — no API key, no embed, nothing loaded from third parties. */
 	private static function where( int $id ): string {
-		$v = get_the_terms( $id, 'beacon_venue' );
+		$v   = get_the_terms( $id, 'beacon_venue' );
+		$out = '';
+		if ( get_post_meta( $id, Events::META['online'], true ) === '1' ) {
+			$url = (string) get_post_meta( $id, Events::META['online_url'], true );
+			$out = esc_html__( 'Online', 'beacon-events' ) . ( $url ? ' <a class="beacon-join" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Join online', 'beacon-events' ) . '</a>' : '' );
+			if ( ! $v || is_wp_error( $v ) ) {
+				return $out; }
+			$out .= '<span class="beacon-address">';
+		}
 		if ( ! $v || is_wp_error( $v ) ) {
 			return ''; }
 		$addr = (string) get_term_meta( $v[0]->term_id, 'beacon_address', true );
-		$out  = esc_html( $v[0]->name );
+		$out .= esc_html( $v[0]->name );
 		if ( $addr ) {
 			$out .= '<span class="beacon-address">' . esc_html( $addr ) . '</span> <a class="beacon-map" href="' . esc_url( 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $v[0]->name . ', ' . $addr ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Map', 'beacon-events' ) . '</a>'; }
+		if ( get_post_meta( $id, Events::META['online'], true ) === '1' ) {
+			$out .= '</span>'; }
 		return $out;
+	}
+
+	/** Upcoming cancelled or rescheduled dates of a recurring event, as one escaped line, or ''. */
+	private static function changes_line( int $id ): string {
+		$parts = array();
+		try {
+			$tz = new \DateTimeZone( Events::get( $id )['tz'] );
+		} catch ( \Exception $x ) {
+			$tz = self::tz(); }
+		// the original date is a plain Y-m-d in the event's zone; format it there so it can't slip a day
+		$day = fn( string $ymd ) => esc_html( wp_date( get_option( 'date_format' ), ( new \DateTimeImmutable( $ymd . ' 12:00', $tz ) )->getTimestamp(), $tz ) );
+		foreach ( Events::occurrences_for_edit( $id, 20 ) as $o ) {
+			if ( $o['status'] === 'cancelled' ) {
+				$parts[] = sprintf( /* translators: %s: date */ esc_html__( '%s cancelled', 'beacon-events' ), $day( $o['orig'] ) );
+			} elseif ( $o['status'] === 'moved' ) {
+				$parts[] = sprintf( /* translators: 1: original date, 2: new date and time */ esc_html__( '%1$s moved to %2$s', 'beacon-events' ), $day( $o['orig'] ), esc_html( $o['label'] ) ); }
+			if ( count( $parts ) >= 5 ) {
+				break; }
+		}
+		return implode( ' <span class="beacon-sep">·</span> ', $parts );
 	}
 
 	/** "Add to Google Calendar" URL for an event: first occurrence in UTC, plus the repeat rule when there is one. */
@@ -310,7 +431,7 @@ final class Views {
 	/** Upcoming list, grouped by day. */
 	public static function list( array $a ): string {
 		$now  = new \DateTimeImmutable( 'today', self::tz() );
-		$rows = self::filter_category( Events::upcoming( self::utc( $now ), self::utc( $now->modify( '+' . max( 1, (int) $a['days'] ) . ' days' ) ), max( 1, (int) $a['limit'] ) * 3 ), (string) $a['category'] );
+		$rows = self::filter_all( Events::upcoming( self::utc( $now ), self::utc( $now->modify( '+' . max( 1, (int) $a['days'] ) . ' days' ) ), max( 1, (int) $a['limit'] ) * 3 ), $a );
 		$rows = array_slice( $rows, 0, max( 1, (int) $a['limit'] ) );
 		if ( ! $rows ) {
 			return '<div class="beacon-list beacon-empty">' . esc_html__( 'No upcoming events.', 'beacon-events' ) . '</div>'; }
@@ -326,7 +447,7 @@ final class Views {
 				$out  .= '<section class="beacon-day"><h3 class="beacon-day-heading">' . esc_html( wp_date( 'l, F j', $s->getTimestamp() ) ) . '</h3><ul class="beacon-day-events">'; }
 			$id    = (int) $r['event_id'];
 			$venue = self::venue( $id );
-			$out  .= '<li class="beacon-event"><span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</li>';
+			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"><span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</li>';
 		}
 		return $out . '</ul></section></div>';
 	}
@@ -340,7 +461,7 @@ final class Views {
 		$first = $first->setTime( 0, 0 );
 		$next  = $first->modify( '+1 month' );
 		$prev  = $first->modify( '-1 month' );
-		$rows  = self::filter_category( Events::upcoming( self::utc( $first ), self::utc( $next ), 500 ), (string) $a['category'] );
+		$rows  = self::filter_all( Events::upcoming( self::utc( $first ), self::utc( $next ), 500 ), $a );
 		$by    = array();
 		foreach ( $rows as $r ) {
 			$by[ self::local( $r['start_utc'] )->format( 'Y-m-d' ) ][] = $r; }
@@ -363,7 +484,7 @@ final class Views {
 				$cls  = 'beacon-cell' . ( $d < $first || $d >= $next ? ' beacon-other-month' : '' ) . ( $ymd === $today ? ' beacon-today' : '' );
 				$out .= '<td class="' . $cls . '"><span class="beacon-daynum">' . esc_html( $d->format( 'j' ) ) . '</span>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
-					$out .= '<a class="beacon-cell-event" href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '"><span class="beacon-cell-title">' . self::title( $r ) . '</span>' . ( (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . esc_html( wp_date( get_option( 'time_format' ), self::local( $r['start_utc'] )->getTimestamp() ) ) . '</span>' ) . '</a>'; }
+					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . '" href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '"><span class="beacon-cell-title">' . self::title( $r ) . '</span>' . ( (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . esc_html( wp_date( get_option( 'time_format' ), self::local( $r['start_utc'] )->getTimestamp() ) ) . '</span>' ) . self::badge( $r ) . '</a>'; }
 				$out .= '</td>';
 				$d    = $d->modify( '+1 day' );
 			}
@@ -394,11 +515,146 @@ final class Views {
 		$rows = '<div class="beacon-detail"><span class="beacon-detail-label">' . esc_html__( 'When', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . esc_html( $when ) . '</span></div>';
 		if ( $e['rrule'] ) {
 			$rows .= '<div class="beacon-detail"><span class="beacon-detail-label">' . esc_html__( 'Repeats', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . esc_html( Recurrence::describe( $e['rrule'] ) ) . '</span></div>'; }
+		$changes = $e['rrule'] ? self::changes_line( $id ) : '';
+		if ( $changes ) {
+			$rows .= '<div class="beacon-detail beacon-changes"><span class="beacon-detail-label">' . esc_html__( 'Changes', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . $changes . '</span></div>'; }
 		$where = self::where( $id );
 		if ( $where ) {
 			$rows .= '<div class="beacon-detail"><span class="beacon-detail-label">' . esc_html__( 'Where', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . $where . '</span></div>'; }
 		$rows .= '<div class="beacon-detail beacon-add"><a class="beacon-ical" href="' . esc_url( add_query_arg( array( 'beacon_ical' => $id ), home_url( '/' ) ) ) . '">' . esc_html__( 'Add to calendar (.ics)', 'beacon-events' ) . '</a> <a class="beacon-google" href="' . esc_url( self::google_url( $id ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Add to Google Calendar', 'beacon-events' ) . '</a></div>';
 		wp_enqueue_style( 'beacon-events' );
 		return '<div class="beacon-single">' . $rows . '</div>';
+	}
+
+	/** Header of a venue / organizer / category page: address + map, description, subscribe link. Empty elsewhere. */
+	public static function term_details(): string {
+		$t = get_queried_object();
+		if ( ! $t instanceof \WP_Term || ! isset( self::TAX_ATTR[ $t->taxonomy ] ) ) {
+			return ''; }
+		wp_enqueue_style( 'beacon-events' );
+		$out = '';
+		if ( $t->taxonomy === 'beacon_venue' ) {
+			$addr = (string) get_term_meta( $t->term_id, 'beacon_address', true );
+			if ( $addr ) {
+				$out .= '<p class="beacon-term-address">' . esc_html( $addr ) . ' <a class="beacon-map" href="' . esc_url( 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $t->name . ', ' . $addr ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Map', 'beacon-events' ) . '</a></p>'; }
+		}
+		if ( $t->description ) {
+			$out .= '<div class="beacon-term-description">' . wp_kses_post( wpautop( $t->description ) ) . '</div>'; }
+		$out .= '<p class="beacon-term-subscribe"><a class="beacon-ical" href="' . esc_url( self::ical_url( $t ) ) . '">' . esc_html__( 'Subscribe to these events (.ics)', 'beacon-events' ) . '</a></p>';
+		return '<div class="beacon-term-details">' . $out . '</div>';
+	}
+
+	/** Calendar-app feed for everything, or for one venue / organizer / category. */
+	public static function ical_url( ?\WP_Term $t = null ): string {
+		$args = array( 'beacon_ical' => 'all' );
+		if ( $t && isset( self::TAX_ATTR[ $t->taxonomy ] ) ) {
+			$args[ 'beacon_' . self::TAX_ATTR[ $t->taxonomy ] ] = $t->slug; }
+		return add_query_arg( $args, home_url( '/' ) );
+	}
+
+	/** Classic themes print the term description on archives; give venues their address there too. */
+	public static function archive_description( $description ) {
+		$t = get_queried_object();
+		if ( wp_is_block_theme() || ! $t instanceof \WP_Term || ! isset( self::TAX_ATTR[ $t->taxonomy ] ) ) {
+			return $description; }
+		$extra = '';
+		if ( $t->taxonomy === 'beacon_venue' ) {
+			$addr = (string) get_term_meta( $t->term_id, 'beacon_address', true );
+			if ( $addr ) {
+				$extra .= '<p class="beacon-term-address">' . esc_html( $addr ) . ' <a class="beacon-map" href="' . esc_url( 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $t->name . ', ' . $addr ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Map', 'beacon-events' ) . '</a></p>'; }
+		}
+		$extra .= '<p class="beacon-term-subscribe"><a class="beacon-ical" href="' . esc_url( self::ical_url( $t ) ) . '">' . esc_html__( 'Subscribe to these events (.ics)', 'beacon-events' ) . '</a></p>';
+		return $description . $extra;
+	}
+
+	/**
+	 * schema.org Event markup on the event's own page, one object per upcoming occurrence (Google wants each date as
+	 * its own Event). Filter `beacon_schema` to change it or return an empty array to turn it off.
+	 */
+	public static function schema(): void {
+		if ( ! is_singular( Events::CPT ) ) {
+			return; }
+		$id = get_queried_object_id();
+		$e  = Events::get( $id );
+		if ( ! $e['start'] ) {
+			return; }
+		try {
+			$tz = new \DateTimeZone( $e['tz'] );
+		} catch ( \Exception $x ) {
+			$tz = self::tz(); }
+		$occ = Events::occurrences_for_edit( $id, 10 );
+		if ( ! $occ ) {   // nothing upcoming: describe the (past or unpublished) base date once
+			$occ = array(
+				array(
+					'orig'   => substr( $e['start'], 0, 10 ),
+					'start'  => $e['start'],
+					'end'    => $e['end'],
+					'status' => 'scheduled',
+				),
+			); }
+		$post   = get_post( $id );
+		$desc   = wp_strip_all_tags( $post->post_excerpt ?: strip_shortcodes( $post->post_content ) );
+		$desc   = trim( preg_replace( '/\s+/', ' ', $desc ) );
+		$desc   = mb_substr( $desc, 0, 300 );
+		$venue  = get_the_terms( $id, 'beacon_venue' );
+		$venue  = $venue && ! is_wp_error( $venue ) ? $venue[0] : null;
+		$org    = get_the_terms( $id, 'beacon_organizer' );
+		$org    = $org && ! is_wp_error( $org ) ? $org[0] : null;
+		$image  = get_the_post_thumbnail_url( $id, 'large' );
+		$mode   = $e['online'] ? ( $venue ? 'https://schema.org/MixedEventAttendanceMode' : 'https://schema.org/OnlineEventAttendanceMode' ) : 'https://schema.org/OfflineEventAttendanceMode';
+		$places = array();
+		if ( $e['online'] ) {
+			$places[] = array_filter(
+				array(
+					'@type' => 'VirtualLocation',
+					'url'   => $e['online_url'] ?: get_permalink( $id ),
+				)
+			); }
+		if ( $venue ) {
+			$places[] = array_filter(
+				array(
+					'@type'   => 'Place',
+					'name'    => $venue->name,
+					'address' => (string) get_term_meta( $venue->term_id, 'beacon_address', true ),
+				)
+			); }
+		$items = array();
+		foreach ( $occ as $o ) {
+			$s    = new \DateTimeImmutable( $o['start'], $tz );
+			$f    = $o['end'] ? new \DateTimeImmutable( $o['end'], $tz ) : $s->modify( '+1 hour' );
+			$item = array(
+				'@context'            => 'https://schema.org',
+				'@type'               => 'Event',
+				'name'                => get_the_title( $id ),
+				'startDate'           => $e['all_day'] ? $s->format( 'Y-m-d' ) : $s->format( 'c' ),
+				'endDate'             => $e['all_day'] ? $f->format( 'Y-m-d' ) : $f->format( 'c' ),
+				'eventStatus'         => $o['status'] === 'cancelled' ? 'https://schema.org/EventCancelled' : ( $o['status'] === 'moved' ? 'https://schema.org/EventRescheduled' : 'https://schema.org/EventScheduled' ),
+				'eventAttendanceMode' => $mode,
+				'url'                 => get_permalink( $id ),
+				'description'         => $desc,
+				'image'               => $image ?: null,
+				'location'            => count( $places ) === 1 ? $places[0] : ( $places ?: null ),
+				'organizer'           => $org ? array(
+					'@type' => 'Organization',
+					'name'  => $org->name,
+				) : null,
+			);
+			if ( defined( 'BEACON_PRO_VERSION' ) && get_post_meta( $id, '_beacon_rsvp', true ) === '1' ) {
+				$price         = (float) get_post_meta( $id, '_beacon_price', true );
+				$item['offers'] = array(
+					'@type'         => 'Offer',
+					'url'           => get_permalink( $id ),
+					'price'         => number_format( $price, 2, '.', '' ),
+					'priceCurrency' => strtoupper( (string) get_option( 'beacon_pro_currency', 'usd' ) ),
+					'availability'  => 'https://schema.org/InStock',
+				); }
+			if ( $o['status'] === 'moved' ) {
+				$item['previousStartDate'] = $o['orig']; }
+			$items[] = array_filter( $item, fn( $v ) => $v !== null && $v !== '' );
+		}
+		$items = apply_filters( 'beacon_schema', $items, $id );
+		if ( ! $items ) {
+			return; }
+		echo '<script type="application/ld+json">' . wp_json_encode( count( $items ) === 1 ? $items[0] : $items, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON built from escaped scalars by wp_json_encode
 	}
 }

@@ -12,8 +12,11 @@ final class Events {
 		'end'     => '_beacon_end',
 		'all_day' => '_beacon_all_day',
 		'tz'      => '_beacon_tz',
-		'rrule'   => '_beacon_rrule',
-		'exdates' => '_beacon_exdates',
+		'rrule'      => '_beacon_rrule',
+		'exdates'    => '_beacon_exdates',
+		'online'     => '_beacon_online',
+		'online_url' => '_beacon_online_url',
+		'overrides'  => '_beacon_overrides',
 	);
 
 	public static function init(): void {
@@ -22,6 +25,7 @@ final class Events {
 		// The block editor saves meta over REST AFTER save_post fires; rebuild occurrences once the meta is actually written.
 		add_action( 'rest_after_insert_' . self::CPT, fn( $post ) => self::on_save( $post->ID, $post ), 20, 1 );
 		add_action( 'before_delete_post', array( __CLASS__, 'on_delete' ) );
+		add_action( 'rest_api_init', array( __CLASS__, 'rest' ) );
 	}
 
 	public static function register(): void {
@@ -87,15 +91,20 @@ final class Events {
 				'sanitize_callback' => 'sanitize_text_field',
 			)
 		);
-		foreach ( self::META as $key ) {
+		$sanitize = array(
+			'online_url' => 'esc_url_raw',
+			'overrides'  => array( __CLASS__, 'sanitize_overrides' ),
+		);
+		foreach ( self::META as $name => $key ) {
 			register_post_meta(
 				self::CPT,
 				$key,
 				array(
-					'show_in_rest'  => true,
-					'single'        => true,
-					'type'          => 'string',
-					'auth_callback' => fn() => current_user_can( 'edit_posts' ),
+					'show_in_rest'      => true,
+					'single'            => true,
+					'type'              => 'string',
+					'sanitize_callback' => $sanitize[ $name ] ?? 'sanitize_text_field',
+					'auth_callback'     => fn() => current_user_can( 'edit_posts' ),
 				)
 			);
 		}
@@ -105,12 +114,89 @@ final class Events {
 	public static function get( int $event_id ): array {
 		$m = fn( $k ) => (string) get_post_meta( $event_id, self::META[ $k ], true );
 		return array(
-			'start'   => $m( 'start' ),
-			'end'     => $m( 'end' ),
-			'all_day' => $m( 'all_day' ) === '1',
-			'tz'      => $m( 'tz' ) ?: wp_timezone_string(),
-			'rrule'   => $m( 'rrule' ),
-			'exdates' => $m( 'exdates' ),
+			'start'      => $m( 'start' ),
+			'end'        => $m( 'end' ),
+			'all_day'    => $m( 'all_day' ) === '1',
+			'tz'         => $m( 'tz' ) ?: wp_timezone_string(),
+			'rrule'      => $m( 'rrule' ),
+			'exdates'    => $m( 'exdates' ),
+			'online'     => $m( 'online' ) === '1',
+			'online_url' => $m( 'online_url' ),
+			'overrides'  => self::decode_overrides( $m( 'overrides' ) ),
+		);
+	}
+
+	/* ---------------- per-occurrence changes ---------------- */
+
+	/**
+	 * Overrides live in one JSON meta keyed by the occurrence's ORIGINAL date (the date the rule produced):
+	 *   {"2026-10-20":{"status":"cancelled"},"2026-10-27":{"start":"2026-10-28 19:00","end":"2026-10-28 20:00"}}
+	 * A cancelled date stays visible as cancelled (unlike a skipped date, which disappears); a moved one is shown
+	 * and exported at its new time. Anything malformed is dropped rather than saved.
+	 */
+	public static function decode_overrides( string $json ): array {
+		$raw = $json ? json_decode( $json, true ) : null;
+		if ( ! is_array( $raw ) ) {
+			return array(); }
+		$out = array();
+		$dt  = fn( $v ) => preg_match( '/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/', (string) $v ) ? str_replace( 'T', ' ', substr( (string) $v, 0, 16 ) ) : '';
+		foreach ( $raw as $ymd => $o ) {
+			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $ymd ) || ! is_array( $o ) ) {
+				continue; }
+			if ( ( $o['status'] ?? '' ) === 'cancelled' ) {
+				$out[ $ymd ] = array( 'status' => 'cancelled' );
+			} elseif ( $dt( $o['start'] ?? '' ) ) {
+				$out[ $ymd ] = array(
+					'start' => $dt( $o['start'] ),
+					'end'   => $dt( $o['end'] ?? '' ),
+				);
+			}
+		}
+		ksort( $out );
+		return $out;
+	}
+
+	/** Meta sanitizer: whatever comes in (REST or form), only well-formed overrides are stored, as canonical JSON. */
+	public static function sanitize_overrides( $value ): string {
+		$arr = self::decode_overrides( is_string( $value ) ? $value : (string) wp_json_encode( $value ) );
+		return $arr ? (string) wp_json_encode( $arr ) : '';
+	}
+
+	/** Rows for the editor: the next $limit occurrences from today (cancelled and moved included), local times in the event's zone. */
+	public static function occurrences_for_edit( int $event_id, int $limit = 8 ): array {
+		global $wpdb;
+		$e = self::get( $event_id );
+		try {
+			$tz = new \DateTimeZone( $e['tz'] );
+		} catch ( \Exception $x ) {
+			$tz = new \DateTimeZone( 'UTC' ); }
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own occurrence table
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT orig_ymd, start_utc, end_utc, status FROM %i WHERE event_id = %d AND end_utc >= %s ORDER BY start_utc ASC LIMIT %d', Schema::table(), $event_id, gmdate( 'Y-m-d H:i:s' ), $limit ), ARRAY_A );
+		$out  = array();
+		foreach ( (array) $rows as $r ) {
+			$s = ( new \DateTimeImmutable( $r['start_utc'], new \DateTimeZone( 'UTC' ) ) )->setTimezone( $tz );
+			$f = ( new \DateTimeImmutable( $r['end_utc'], new \DateTimeZone( 'UTC' ) ) )->setTimezone( $tz );
+			$out[] = array(
+				'orig'   => $r['orig_ymd'],
+				'start'  => $s->format( 'Y-m-d H:i' ),
+				'end'    => $f->format( 'Y-m-d H:i' ),
+				'status' => $r['status'],
+				'label'  => wp_date( get_option( 'date_format' ) . ( $e['all_day'] ? '' : ', ' . get_option( 'time_format' ) ), $s->getTimestamp(), $tz ),
+			);
+		}
+		return $out;
+	}
+
+	public static function rest(): void {
+		register_rest_route(
+			'beacon/v1',
+			'/occurrences',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => fn( $req ) => current_user_can( 'edit_post', (int) $req['post'] ),
+				'args'                => array( 'post' => array( 'required' => true, 'type' => 'integer' ) ),
+				'callback'            => fn( $req ) => rest_ensure_response( self::occurrences_for_edit( (int) $req['post'], 10 ) ),
+			)
 		);
 	}
 
@@ -137,8 +223,19 @@ final class Events {
 		$dates = Recurrence::expand( $rule, $start->format( 'Y-m-d' ), $start->modify( '+2 years' )->format( 'Y-m-d' ), $tz );
 		$n     = 0;
 		foreach ( $dates as $ymd ) {
-			$s = new \DateTimeImmutable( $ymd . ' ' . $start->format( 'H:i:s' ), $tz );   // same local wall-clock time each occurrence (DST-safe)
-			$f = $s->setTimestamp( $s->getTimestamp() + $duration );
+			$s      = new \DateTimeImmutable( $ymd . ' ' . $start->format( 'H:i:s' ), $tz );   // same local wall-clock time each occurrence (DST-safe)
+			$f      = $s->setTimestamp( $s->getTimestamp() + $duration );
+			$status = 'scheduled';
+			$ov     = $e['overrides'][ $ymd ] ?? null;
+			if ( $ov && ( $ov['status'] ?? '' ) === 'cancelled' ) {
+				$status = 'cancelled';
+			} elseif ( $ov && ! empty( $ov['start'] ) ) {
+				$status = 'moved';
+				$s      = new \DateTimeImmutable( $ov['start'], $tz );
+				$f      = ! empty( $ov['end'] ) ? new \DateTimeImmutable( $ov['end'], $tz ) : $s->setTimestamp( $s->getTimestamp() + $duration );
+				if ( $f < $s ) {
+					$f = $s; }
+			}
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery -- own occurrence table; rebuilt only on save
 			$wpdb->insert(
 				$t,
@@ -147,8 +244,10 @@ final class Events {
 					'start_utc' => $s->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ),
 					'end_utc'   => $f->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ),
 					'all_day'   => $e['all_day'] ? 1 : 0,
+					'orig_ymd'  => $ymd,
+					'status'    => $status,
 				),
-				array( '%d', '%s', '%s', '%d' )
+				array( '%d', '%s', '%s', '%d', '%s', '%s' )
 			);
 			// phpcs:enable
 			++$n;
@@ -177,7 +276,7 @@ final class Events {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- own occurrence table; results are per-request and cheap (indexed by start_utc).
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT o.event_id, o.start_utc, o.end_utc, o.all_day, p.post_title FROM %i o JOIN %i p ON p.ID = o.event_id WHERE p.post_status = %s AND o.start_utc >= %s AND o.start_utc < %s ORDER BY o.start_utc ASC LIMIT %d',
+				'SELECT o.event_id, o.start_utc, o.end_utc, o.all_day, o.orig_ymd, o.status, p.post_title FROM %i o JOIN %i p ON p.ID = o.event_id WHERE p.post_status = %s AND o.start_utc >= %s AND o.start_utc < %s ORDER BY o.start_utc ASC LIMIT %d',
 				Schema::table(),
 				$wpdb->posts,
 				'publish',

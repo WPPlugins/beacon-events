@@ -3,7 +3,7 @@
 ( function ( wp ) {
 	var el = wp.element.createElement, F = wp.element.Fragment, __ = wp.i18n.__;
 	var useSelect = wp.data.useSelect, useDispatch = wp.data.useDispatch;
-	var useState = wp.element.useState, useEffect = wp.element.useEffect;
+	var useState = wp.element.useState, useEffect = wp.element.useEffect, apiFetch = wp.apiFetch;
 	var Panel = wp.editPost.PluginDocumentSettingPanel, TextControl = wp.components.TextControl, SelectControl = wp.components.SelectControl, ToggleControl = wp.components.ToggleControl, CheckboxControl = wp.components.CheckboxControl, Flex = wp.components.Flex, FlexItem = wp.components.FlexItem;
 	var DAYS = [ [ 'SU', 'Sun' ], [ 'MO', 'Mon' ], [ 'TU', 'Tue' ], [ 'WE', 'Wed' ], [ 'TH', 'Thu' ], [ 'FR', 'Fri' ], [ 'SA', 'Sat' ] ];
 	var NAMES = { SU: 'Sunday', MO: 'Monday', TU: 'Tuesday', WE: 'Wednesday', TH: 'Thursday', FR: 'Friday', SA: 'Saturday' };
@@ -50,6 +50,36 @@
 		// the field from the saved rule on every keystroke wiped it (0.2.3 and earlier). Written through once valid or blank.
 		var byposState = useState( r.BYPOS ), bypos = byposState[ 0 ], setBypos = byposState[ 1 ];
 		useEffect( function () { setBypos( r.BYPOS ); }, [ r.BYPOS ] );
+		// Upcoming dates of a recurring event, from the last save, so one date can be cancelled or moved.
+		var postId = useSelect( function ( sel ) { return sel( 'core/editor' ).getCurrentPostId(); }, [] );
+		var occState = useState( null ), occ = occState[ 0 ], setOcc = occState[ 1 ];
+		var savedRule = useSelect( function ( sel ) { var p = sel( 'core/editor' ).getCurrentPostAttribute( 'meta' ) || {}; return p._beacon_rrule || ''; }, [] );
+		useEffect( function () {
+			if ( ! postId || ! savedRule || ! apiFetch ) { setOcc( null ); return; }
+			apiFetch( { path: '/beacon/v1/occurrences?post=' + postId } ).then( setOcc ).catch( function () { setOcc( [] ); } );
+		}, [ postId, savedRule ] );
+		var ov = {};
+		try { ov = JSON.parse( meta._beacon_overrides || '{}' ) || {}; } catch ( e ) { ov = {}; }
+		var setOv = function ( ymd, value ) { var n = Object.assign( {}, ov ); if ( value ) { n[ ymd ] = value; } else { delete n[ ymd ]; } set( '_beacon_overrides', Object.keys( n ).length ? JSON.stringify( n ) : '' ); };
+		var ovStatus = function ( ymd ) { var o = ov[ ymd ]; if ( ! o ) return 'scheduled'; return o.status === 'cancelled' ? 'cancelled' : ( o.start ? 'moved' : 'scheduled' ); };
+		var dateRows = occ && occ.length ? el( 'div', { className: 'beacon-dates-panel', style: { marginTop: '12px' } },
+			el( 'p', { style: { fontWeight: 600, margin: '0 0 4px' } }, __( 'Upcoming dates', 'beacon-events' ) ),
+			el( 'p', { style: { color: '#50575e', margin: '0 0 8px', fontSize: '12px' } }, __( 'Cancel one date (it stays listed as cancelled) or move it. Dates reflect the last save.', 'beacon-events' ) ),
+			occ.map( function ( o ) {
+				var st = ovStatus( o.orig ), cur = ov[ o.orig ] || {};
+				return el( 'div', { key: o.orig, style: { borderTop: '1px solid #dcdcde', padding: '6px 0' } },
+					el( SelectControl, { label: o.orig === o.start.slice( 0, 10 ) ? o.label : o.orig, value: st, options: [ { label: __( 'As scheduled', 'beacon-events' ), value: 'scheduled' }, { label: __( 'Cancelled', 'beacon-events' ), value: 'cancelled' }, { label: __( 'Moved', 'beacon-events' ), value: 'moved' } ], onChange: function ( v ) {
+						if ( v === 'cancelled' ) setOv( o.orig, { status: 'cancelled' } );
+						else if ( v === 'moved' ) setOv( o.orig, { start: cur.start || o.start, end: cur.end || o.end } );
+						else setOv( o.orig, null );
+					} } ),
+					st === 'moved' ? el( F, {},
+						el( TextControl, { label: __( 'New start', 'beacon-events' ), type: 'datetime-local', value: ( cur.start || o.start ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: v.replace( 'T', ' ' ).slice( 0, 16 ), end: cur.end || o.end } ); } } ),
+						el( TextControl, { label: __( 'New end', 'beacon-events' ), type: 'datetime-local', value: ( cur.end || o.end ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: cur.start || o.start, end: v.replace( 'T', ' ' ).slice( 0, 16 ) } ); } } )
+					) : null
+				);
+			} )
+		) : null;
 		var toLocal = function ( s ) { return ( s || '' ).replace( ' ', 'T' ); }, fromLocal = function ( s ) { return ( s || '' ).replace( 'T', ' ' ).slice( 0, 16 ); };
 		var plusHour = function ( s ) { var d = new Date( s.replace( ' ', 'T' ) ); if ( isNaN( d ) ) return ''; d.setHours( d.getHours() + 1 ); var p = function ( n ) { return ( n < 10 ? '0' : '' ) + n; }; return d.getFullYear() + '-' + p( d.getMonth() + 1 ) + '-' + p( d.getDate() ) + ' ' + p( d.getHours() ) + ':' + p( d.getMinutes() ); };
 		var setStart = function ( v ) { var start = fromLocal( v ), m = { _beacon_start: start }; if ( start && ( ! meta._beacon_end || meta._beacon_end <= start ) ) m._beacon_end = plusHour( start ); editPost( { meta: m } ); };
@@ -57,6 +87,8 @@
 			el( TextControl, { label: __( 'Starts', 'beacon-events' ), type: 'datetime-local', value: toLocal( meta._beacon_start ), onChange: setStart } ),
 			el( TextControl, { label: __( 'Ends', 'beacon-events' ), type: 'datetime-local', value: toLocal( meta._beacon_end ), onChange: function ( v ) { set( '_beacon_end', fromLocal( v ) ); } } ),
 			el( ToggleControl, { label: __( 'All day', 'beacon-events' ), checked: meta._beacon_all_day === '1', onChange: function ( v ) { set( '_beacon_all_day', v ? '1' : '0' ); } } ),
+			el( ToggleControl, { label: __( 'Online event', 'beacon-events' ), checked: meta._beacon_online === '1', onChange: function ( v ) { set( '_beacon_online', v ? '1' : '0' ); } } ),
+			meta._beacon_online === '1' ? el( TextControl, { label: __( 'Meeting link', 'beacon-events' ), type: 'url', value: meta._beacon_online_url || '', placeholder: 'https://zoom.us/j/…', onChange: function ( v ) { set( '_beacon_online_url', v ); } } ) : null,
 			el( SelectControl, { label: __( 'Repeats', 'beacon-events' ), value: r.FREQ, options: [ { label: __( 'Does not repeat', 'beacon-events' ), value: '' }, { label: __( 'Daily', 'beacon-events' ), value: 'DAILY' }, { label: __( 'Weekly', 'beacon-events' ), value: 'WEEKLY' }, { label: __( 'Monthly', 'beacon-events' ), value: 'MONTHLY' }, { label: __( 'Yearly', 'beacon-events' ), value: 'YEARLY' } ], onChange: function ( v ) { setRule( { FREQ: v } ); } } ),
 			r.FREQ ? el( F, {},
 				el( TextControl, { label: __( 'Every (interval)', 'beacon-events' ), type: 'number', min: 1, max: 52, value: r.INTERVAL, onChange: function ( v ) { setRule( { INTERVAL: parseInt( v, 10 ) || 1 } ); } } ),
@@ -66,7 +98,8 @@
 				el( TextControl, { label: __( 'Or ends on', 'beacon-events' ), type: 'date', value: r.UNTIL, onChange: function ( v ) { setRule( { UNTIL: v, COUNT: '' } ); } } ),
 				el( TextControl, { label: __( 'Skip these dates (comma-separated)', 'beacon-events' ), value: meta._beacon_exdates || '', onChange: function ( v ) { set( '_beacon_exdates', v ); } } )
 			) : null,
-			r.FREQ ? el( 'p', { style: { color: '#50575e', marginTop: '8px' } }, describe( r ) ) : null
+			r.FREQ ? el( 'p', { style: { color: '#50575e', marginTop: '8px' } }, describe( r ) ) : null,
+			dateRows
 		);
 	}
 	wp.plugins.registerPlugin( 'beacon-when', { render: WhenPanel, icon: 'calendar-alt' } );

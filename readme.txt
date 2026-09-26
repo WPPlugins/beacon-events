@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, event calendar, google calendar, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,10 +14,12 @@ A light, honest events calendar. Recurring events, Google Calendar and ICS impor
 
 Beacon Events is an events calendar that does the basics properly and doesn't charge you for them.
 
-* **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday"), yearly — with an end date or a count, and dates you can skip.
+* **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday"), yearly — with an end date or a count, dates you can skip, and single dates you can cancel or move.
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
 * **Views that look like your site.** List and month views as blocks or shortcodes. Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target.
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
+* **Online events.** Flip "Online event", paste the meeting link, and visitors get a Join button; calendar apps get the link too.
+* **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
 * **Export.** Every event has "Add to calendar (.ics)" and "Add to Google Calendar" links, and your whole calendar has a subscribable feed.
 * **Moving from The Events Calendar?** Events → Import copies your events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; event links keep working.
@@ -64,6 +66,9 @@ No. The stylesheet only does layout. Colours, fonts and spacing inherit from you
 = Can I move my events from The Events Calendar? =
 Yes. Events → Import finds what The Events Calendar stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Event, venue and organizer links keep the same addresses; old category and calendar-view links are redirected.
 
+= Can I cancel or move just one date of a recurring event? =
+Yes. Under the rule in the editor sidebar (or the When box in the classic editor) the next few dates are listed; mark one cancelled and it stays on the calendar as cancelled, or move it to another time. Skipped dates, by contrast, disappear entirely.
+
 = What's in the paid version? =
 Tickets and RSVPs with card payments, attendee export, and priority support. Nothing in the free version moves behind a paywall.
 
@@ -76,6 +81,14 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 5. Import from The Events Calendar: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.4.0 =
+* Change one date of a recurring event: cancel it (it stays listed as cancelled) or move it to another time, from the editor sidebar or the classic When box. Calendar feeds and the RSVP form follow.
+* Online events: an "Online event" switch with a meeting link; a Join button on the event page, "Online" in the views, the link in calendar files.
+* schema.org Event markup on event pages (one entry per upcoming date) so search engines can show your events. Filter `beacon_schema` to change or disable it.
+* Venue, organizer and category pages on block themes: address and map link, description, a subscribe link and that term's upcoming events. Per-venue, per-organizer and per-category .ics feeds.
+* "Duplicate" on the events list.
+* Block and shortcode: `venue` and `organizer` filters next to `category`.
 
 = 0.3.0 =
 * Import from The Events Calendar (Events → Import): events, venues with addresses, organizers, categories with their hierarchy, featured images, timezones and recurring rules (both the current rule-set format and the older serialized one) in one click. Nothing in The Events Calendar is changed or deleted; running it again updates instead of duplicating. Old category and view links are redirected once The Events Calendar is deactivated; event, venue and organizer links keep their addresses.

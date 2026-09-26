@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** One row per occurrence so "what's on this week" is a cheap indexed query, not RRULE math at request time. */
 final class Schema {
-	const VERSION = '1';
+	const VERSION = '2';
 	public static function table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'beacon_occurrences'; }
@@ -36,6 +36,8 @@ final class Schema {
 			start_utc datetime NOT NULL,
 			end_utc datetime NOT NULL,
 			all_day tinyint(1) NOT NULL DEFAULT 0,
+			orig_ymd char(10) NOT NULL DEFAULT '',
+			status varchar(16) NOT NULL DEFAULT 'scheduled',
 			PRIMARY KEY  (id),
 			KEY event_id (event_id),
 			KEY start_utc (start_utc)

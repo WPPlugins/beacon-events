@@ -13,7 +13,7 @@ final class Admin {
 			'enqueue_block_editor_assets',
 			function () {
 				if ( get_current_screen() && get_current_screen()->post_type === Events::CPT ) {
-					wp_enqueue_script( 'beacon-events-panel', BEACON_URL . 'assets/editor-panel.js', array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-i18n' ), BEACON_VERSION, true );
+					wp_enqueue_script( 'beacon-events-panel', BEACON_URL . 'assets/editor-panel.js', array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-i18n', 'wp-api-fetch' ), BEACON_VERSION, true );
 				}
 			}
 		);
@@ -22,6 +22,8 @@ final class Admin {
 		// category is hated for notices). New plugins live or die on early reviews.
 		add_filter( 'admin_footer_text', array( __CLASS__, 'footer_text' ) );
 		add_action( 'save_post_' . Events::CPT, array( __CLASS__, 'save' ), 10, 1 );
+		add_filter( 'post_row_actions', array( __CLASS__, 'row_actions' ), 10, 2 );
+		add_action( 'admin_post_beacon_duplicate', array( __CLASS__, 'duplicate' ) );
 		// Venues carry a street address (Events → Venues). Shown under "Where" with a map link; exported as LOCATION.
 		add_action( 'beacon_venue_add_form_fields', fn() => self::venue_field( '' ) );
 		add_action( 'beacon_venue_edit_form_fields', fn( $term ) => self::venue_field( (string) get_term_meta( $term->term_id, 'beacon_address', true ), true ) );
@@ -76,7 +78,7 @@ final class Admin {
 			return; }
 		wp_register_style( 'beacon-events-admin', false, array(), BEACON_VERSION );
 		wp_enqueue_style( 'beacon-events-admin' );
-		wp_add_inline_style( 'beacon-events-admin', '.beacon-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;max-width:760px}.beacon-grid label{display:block;font-weight:600;margin-bottom:3px}.beacon-grid input,.beacon-grid select{width:100%}.beacon-sentence{margin-top:10px;color:#50575e}.beacon-days label{font-weight:400;display:inline-block;margin-right:10px}.beacon-days>label:first-child{font-weight:600;display:block}.beacon-full{grid-column:1/-1}' );
+		wp_add_inline_style( 'beacon-events-admin', '.beacon-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;max-width:760px}.beacon-grid label{display:block;font-weight:600;margin-bottom:3px}.beacon-grid input,.beacon-grid select{width:100%}.beacon-sentence{margin-top:10px;color:#50575e}.beacon-days label{font-weight:400;display:inline-block;margin-right:10px}.beacon-days>label:first-child{font-weight:600;display:block}.beacon-full{grid-column:1/-1}.beacon-online input[type=url]{margin-top:4px}.beacon-dates-title{margin:16px 0 4px}.beacon-dates{max-width:760px}.beacon-dates input{width:100%}' );
 	}
 
 	public static function box( \WP_Post $post ): void {
@@ -115,7 +117,73 @@ final class Admin {
 		echo '<div><label>' . esc_html__( 'Ends after (times)', 'beacon-events' ) . '</label><input type="number" min="1" name="beacon[count]" value="' . esc_attr( $r['COUNT'] ?? '' ) . '"></div>';
 		echo '<div><label>' . esc_html__( 'Or ends on', 'beacon-events' ) . '</label><input type="date" name="beacon[until]" value="' . esc_attr( $r['UNTIL'] ?? '' ) . '"></div>';
 		echo '<div class="beacon-full"><label>' . esc_html__( 'Skip these dates', 'beacon-events' ) . '</label><input type="text" name="beacon[exdates]" value="' . esc_attr( $e['exdates'] ) . '" placeholder="2026-12-25, 2027-01-01"></div>';
+		echo '<div class="beacon-full beacon-online"><label><input type="checkbox" name="beacon[online]" value="1" ' . checked( $e['online'], true, false ) . '> ' . esc_html__( 'Online event', 'beacon-events' ) . '</label><input type="url" name="beacon[online_url]" value="' . esc_attr( $e['online_url'] ) . '" placeholder="' . esc_attr__( 'Meeting link, e.g. https://zoom.us/j/…', 'beacon-events' ) . '"></div>';
 		echo '</div><p class="beacon-sentence">' . esc_html( Recurrence::describe( $e['rrule'] ) ) . '</p>';
+		// Per-date changes: cancel one date or move it, without touching the rule. Rows come from the last save.
+		$occ = $e['rrule'] ? Events::occurrences_for_edit( $post->ID, 8 ) : array();
+		if ( $occ ) {
+			echo '<h4 class="beacon-dates-title">' . esc_html__( 'Upcoming dates', 'beacon-events' ) . '</h4><p class="description">' . esc_html__( 'Cancel a single date (it stays listed as cancelled) or move it to another time. Dates reflect the last save.', 'beacon-events' ) . '</p>';
+			echo '<table class="widefat striped beacon-dates"><thead><tr><th>' . esc_html__( 'Date', 'beacon-events' ) . '</th><th>' . esc_html__( 'Status', 'beacon-events' ) . '</th><th>' . esc_html__( 'Moved to (start)', 'beacon-events' ) . '</th><th>' . esc_html__( 'Moved to (end)', 'beacon-events' ) . '</th></tr></thead><tbody>';
+			foreach ( $occ as $o ) {
+				$ov  = $e['overrides'][ $o['orig'] ] ?? array();
+				$n   = 'beacon[ov][' . esc_attr( $o['orig'] ) . ']';
+				echo '<tr><td>' . esc_html( $o['orig'] === substr( $o['start'], 0, 10 ) ? $o['label'] : $o['orig'] ) . '</td><td><select name="' . $n . '[status]">'; // phpcs:ignore WordPress.Security.EscapeOutput -- $n escaped above
+				foreach ( array(
+					'scheduled' => __( 'As scheduled', 'beacon-events' ),
+					'cancelled' => __( 'Cancelled', 'beacon-events' ),
+					'moved'     => __( 'Moved', 'beacon-events' ),
+				) as $k => $l ) {
+					echo '<option value="' . esc_attr( $k ) . '" ' . selected( $o['status'], $k, false ) . '>' . esc_html( $l ) . '</option>'; }
+				echo '</select></td><td><input type="datetime-local" name="' . $n . '[start]" value="' . esc_attr( str_replace( ' ', 'T', $ov['start'] ?? $o['start'] ) ) . '"></td><td><input type="datetime-local" name="' . $n . '[end]" value="' . esc_attr( str_replace( ' ', 'T', $ov['end'] ?? $o['end'] ) ) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- $n escaped above
+			}
+			echo '</tbody></table>';
+		}
+	}
+
+	/** "Duplicate" on the events list: a draft copy with the same when/where/rule, terms and image, opened for editing. */
+	public static function row_actions( array $actions, \WP_Post $post ): array {
+		if ( $post->post_type === Events::CPT && current_user_can( 'edit_post', $post->ID ) ) {
+			$url = wp_nonce_url( admin_url( 'admin-post.php?action=beacon_duplicate&post=' . $post->ID ), 'beacon_duplicate_' . $post->ID );
+			$actions['beacon_duplicate'] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Duplicate', 'beacon-events' ) . '</a>'; }
+		return $actions;
+	}
+
+	public static function duplicate(): void {
+		$id = isset( $_GET['post'] ) ? (int) $_GET['post'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified on the next line
+		check_admin_referer( 'beacon_duplicate_' . $id );
+		$src = get_post( $id );
+		if ( ! $src || $src->post_type !== Events::CPT || ! current_user_can( 'edit_post', $id ) ) {
+			wp_die( esc_html__( 'You cannot duplicate this event.', 'beacon-events' ) ); }
+		$new = wp_insert_post(
+			array(
+				'post_type'    => Events::CPT,
+				'post_status'  => 'draft',
+				'post_title'   => $src->post_title,
+				'post_content' => $src->post_content,
+				'post_excerpt' => $src->post_excerpt,
+				'post_author'  => get_current_user_id(),
+			),
+			true
+		);
+		if ( is_wp_error( $new ) ) {
+			wp_die( esc_html( $new->get_error_message() ) ); }
+		$skip = array( '_edit_lock', '_edit_last', '_beacon_uid', '_beacon_feed', '_beacon_tec_id', '_thumbnail_id' );
+		foreach ( (array) get_post_meta( $id ) as $key => $values ) {
+			if ( in_array( $key, $skip, true ) ) {
+				continue; }
+			foreach ( $values as $v ) {
+				add_post_meta( $new, $key, maybe_unserialize( $v ) ); }
+		}
+		foreach ( get_object_taxonomies( Events::CPT ) as $tax ) {
+			$terms = wp_get_object_terms( $id, $tax, array( 'fields' => 'ids' ) );
+			if ( $terms && ! is_wp_error( $terms ) ) {
+				wp_set_object_terms( $new, $terms, $tax ); }
+		}
+		$thumb = get_post_thumbnail_id( $id );
+		if ( $thumb ) {
+			set_post_thumbnail( $new, $thumb ); }
+		wp_safe_redirect( admin_url( 'post.php?post=' . $new . '&action=edit' ) );
+		exit;
 	}
 
 	public static function venue_field( string $value, bool $edit = false ): void {
@@ -165,5 +233,25 @@ final class Admin {
 		update_post_meta( $post_id, Events::META['rrule'], $rule );
 		$ex = implode( ',', array_filter( array_map( fn( $d ) => preg_match( '/^\d{4}-\d{2}-\d{2}$/', trim( $d ) ) ? trim( $d ) : '', explode( ',', (string) ( $in['exdates'] ?? '' ) ) ) ) );
 		update_post_meta( $post_id, Events::META['exdates'], $ex );
+		update_post_meta( $post_id, Events::META['online'], empty( $in['online'] ) ? '0' : '1' );
+		update_post_meta( $post_id, Events::META['online_url'], esc_url_raw( (string) ( $in['online_url'] ?? '' ) ) );
+		// Per-date changes: the box shows the next few dates; overrides for dates it did not show are kept as they were.
+		$ov = Events::get( $post_id )['overrides'];
+		foreach ( (array) ( $in['ov'] ?? array() ) as $ymd => $row ) {
+			$ymd = (string) $ymd;
+			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $ymd ) || ! is_array( $row ) ) {
+				continue; }
+			$status = $row['status'] ?? 'scheduled';
+			if ( $status === 'cancelled' ) {
+				$ov[ $ymd ] = array( 'status' => 'cancelled' );
+			} elseif ( $status === 'moved' && $dt( $row['start'] ?? '' ) ) {
+				$ov[ $ymd ] = array(
+					'start' => $dt( $row['start'] ),
+					'end'   => $dt( $row['end'] ?? '' ),
+				);
+			} else {
+				unset( $ov[ $ymd ] ); }
+		}
+		update_post_meta( $post_id, Events::META['overrides'], Events::sanitize_overrides( $ov ) );
 	}
 }
