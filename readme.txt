@@ -1,18 +1,22 @@
 === Beacon Events – Events Calendar with Recurring Events & Google Calendar Sync ===
 Contributors: beaconevents
-Tags: events calendar, recurring events, event calendar, google calendar, ical
+Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-A light, honest events calendar. Recurring events, Google Calendar and ICS import that stays in sync, and views that look like your site — all free.
+Free events calendar with recurring events, Google Calendar and ICS sync, and one-click import from The Events Calendar or Events Manager.
 
 == Description ==
 
-Beacon Events is an events calendar that does the basics properly and doesn't charge you for them.
+Beacon Events is an events calendar that does the basics properly and doesn't charge you for them. **[See it running](https://store-safety.duckdns.org/demo/)** on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
+
+**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios with a class schedule that repeats every week. Libraries and schools with story times, term dates and board meetings. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
+
+Recurring rules use the iCalendar RRULE standard, the same format Google Calendar and Outlook use, so a rule like "second Tuesday of the month" round-trips with calendar apps.
 
 * **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday"), yearly — with an end date or a count, dates you can skip, and single dates you can cancel or move.
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
@@ -51,7 +55,19 @@ Add the **Events** block and choose list, month or day in the sidebar, or the **
 
 = Tickets and RSVP =
 
-Free covers the calendar. If you need people to sign up or pay — RSVP with capacity, Stripe tickets, attendee export, visitor-submitted events — there is a paid add-on, Beacon Events Pro. Nothing in the free plugin is time-limited, crippled or nagged.
+Free covers the calendar. If you need people to sign up or pay — RSVP with capacity per date, paid tickets through Stripe or your WooCommerce checkout, a waitlist when a date is full, reminder emails the day before, attendee lists with CSV export, visitor-submitted events — there is a paid add-on, Beacon Events Pro. Nothing in the free plugin is time-limited, crippled or nagged.
+
+= Setup in five minutes =
+
+1. Events → Add New Event. Set Starts and Ends in the When panel; pick Repeats if it recurs (weekly on Tuesday, second Tuesday of the month, last Friday…). Add a venue and a category from the sidebar.
+2. Put the **Events** block on a page (or the shortcode below). Choose list, month or day, and switch on the filter bar if you have several categories or venues.
+3. Moving from another plugin? Events → Import / Export. Have a Google Calendar? Events → Settings → paste its iCal address.
+
+That is the whole setup. Everything else — colours, venues with maps, online events, per-date changes — is optional.
+
+= Roadmap =
+
+Next, in this order: a CSV import for attendees, Modern Events Calendar import, per-event reminder settings, and translations. Requests and bug reports on the support forum get answered; the plugin is small enough that most fixes ship within days.
 
 == Frequently Asked Questions ==
 
@@ -88,6 +104,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 5. Import from The Events Calendar or Events Manager, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.6.1 =
+* Readme: a five-minute setup section, the full block and shortcode reference, and the roadmap. The Tickets & RSVP page describes the current add-on (Stripe or WooCommerce, waitlist, reminders).
 
 = 0.6.0 =
 * Import from Events Manager (events, locations with addresses, categories, repeating events with their rule and excluded dates; generated occurrence posts are skipped). Old /events/… and /locations/… links are redirected once Events Manager is deactivated.

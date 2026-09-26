@@ -28,7 +28,8 @@ final class Pro {
 			return; }
 		$features = array(
 			__( 'RSVP — visitors reserve a spot, get a confirmation email with a calendar file, and can cancel themselves. Set a capacity per date and the form shows "3 spots left".', 'beacon-events' ),
-			__( 'Paid tickets through your own Stripe account. Checkout is hosted by Stripe, so card details never touch your site and the money goes straight to you.', 'beacon-events' ),
+			__( 'Paid tickets through your own Stripe account (Stripe hosts the checkout, card details never touch your site) or through your WooCommerce checkout with every gateway the shop already has.', 'beacon-events' ),
+			__( 'Waitlist when a date is full: a cancellation hands the spot to the first person on it. Reminder emails to everyone confirmed the day before.', 'beacon-events' ),
 			__( 'Attendee list per event: filter, cancel, mark someone paid at the door, export CSV.', 'beacon-events' ),
 			__( 'Let visitors submit events from a page on your site. They arrive as drafts for you to approve.', 'beacon-events' ),
 			__( 'Email support, answered by the person who wrote the plugin.', 'beacon-events' ),
