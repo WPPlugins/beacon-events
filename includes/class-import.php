@@ -4,6 +4,7 @@ namespace Beacon;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
+use Beacon\Import\Source_AI1EC;
 use Beacon\Import\Source_CSV;
 use Beacon\Import\Source_EM;
 use Beacon\Import\Source_TEC;
@@ -11,7 +12,7 @@ use Beacon\Import\Source_TEC;
 /**
  * Events → Import: move a site off another events plugin, or bring a spreadsheet in, in one click.
  *
- * Each source (The Events Calendar, Events Manager, CSV) reads its own data and hands back one normalized event;
+ * Each source (The Events Calendar, Events Manager, All-in-One Event Calendar, CSV) reads its own data and hands back one normalized event;
  * this class turns that into Beacon events, venues, organizers and categories, carries images, timezones and
  * recurrence rules across, and never deletes anything of the other plugin's. Re-running updates what it created
  * before (matched on `_beacon_uid`) instead of duplicating. Batches keep big calendars under PHP time limits.
@@ -32,9 +33,10 @@ final class Import {
 	/** key → source class. Each has label(), detect(), ids(), map(). */
 	public static function sources(): array {
 		return array(
-			Source_TEC::KEY => Source_TEC::class,
-			Source_EM::KEY  => Source_EM::class,
-			Source_CSV::KEY => Source_CSV::class,
+			Source_TEC::KEY   => Source_TEC::class,
+			Source_EM::KEY    => Source_EM::class,
+			Source_AI1EC::KEY => Source_AI1EC::class,
+			Source_CSV::KEY   => Source_CSV::class,
 		);
 	}
 
@@ -306,7 +308,7 @@ final class Import {
 	/**
 	 * $n keys: uid (required), src_id, title, content, excerpt, status, author, date, date_gmt, slug, start (Y-m-d H:i),
 	 * end, all_day, tz, rrule, exdates[], online, online_url, venue {name,address,src_id}, organizers [{name,src_id}],
-	 * categories [{name,slug,description,parent{…}|null,src_id}], thumbnail_id, image_url, extra{}, note.
+	 * categories [{name,slug,description,color,parent{…}|null,src_id}], thumbnail_id, image_url, extra{}, note.
 	 */
 	public static function import_event( array $n, array &$state ): void {
 		$n   = array_merge(
@@ -573,6 +575,9 @@ final class Import {
 			$id = (int) $r['term_id'];
 			++$state['categories'];
 		}
+		$hex = ! empty( $c['color'] ) ? sanitize_hex_color( (string) $c['color'] ) : '';
+		if ( $hex && ! get_term_meta( $id, 'beacon_color', true ) ) {
+			update_term_meta( $id, 'beacon_color', $hex ); }
 		if ( ! empty( $c['slug'] ) ) {
 			update_term_meta( $id, '_beacon_' . $state['source'] . '_slug', (string) $c['slug'] );
 			if ( $state['source'] === Source_TEC::KEY ) {
@@ -600,6 +605,8 @@ final class Import {
 	 * Once the other plugin is deactivated its URLs 404; send the ones we can map to ours so bookmarks and search
 	 * results survive. TEC: /event/, /venue/, /organizer/ already match; categories and views are redirected here.
 	 * Events Manager: /events/<slug> → /event/<slug>, /locations/<slug> → /venue/<slug>, /events/categories/<slug>.
+	 * All-in-One Event Calendar: /event/<slug> already matches; /events_categories/<slug>, calendar-view URLs
+	 * (…/action~month/…) and events placed under the calendar page are redirected.
 	 */
 	public static function legacy_redirects(): void {
 		if ( is_admin() || wp_doing_ajax() ) {
@@ -618,6 +625,19 @@ final class Import {
 			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
 			if ( $p && $p->post_status === 'publish' ) {
 				$to = (string) get_permalink( $p ); }
+		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && preg_match( '#^events_categories/([^/]+)#', $path, $m ) ) {
+			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
+		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && is_404() && preg_match( '#^events_tags/#', $path ) ) {
+			$to = (string) get_post_type_archive_link( Events::CPT );
+		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && is_404() && preg_match( '#^(.*?)/?[a-z_]+~[^/]*#', $path, $m ) ) {
+			// All-in-One Event Calendar view URLs: /calendar/action~month/exact_date~1-10-2026/ → the page itself
+			$page = $m[1] !== '' ? get_page_by_path( $m[1] ) : null;
+			$to   = $page ? (string) get_permalink( $page ) : (string) get_post_type_archive_link( Events::CPT );
+		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && is_404() && get_option( Source_AI1EC::OPT_LINKS ) && preg_match( '#([^/]+)/?$#', $path, $m ) ) {
+			// its single events can live under the calendar page (/calendar/<slug>/) instead of /event/<slug>/
+			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
+			if ( $p && $p->post_status === 'publish' && get_post_meta( $p->ID, '_beacon_import', true ) === Source_AI1EC::KEY ) {
+				$to = (string) get_permalink( $p ); }
 		}
 		if ( $to ) {
 			wp_safe_redirect( $to, 301 );
@@ -628,7 +648,7 @@ final class Import {
 	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
 		$term = get_term_by( 'slug', $slug, $taxonomy );
 		if ( ! $term ) {
-			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_csv_slug' ) as $key ) {
+			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_csv_slug' ) as $key ) {
 				$found = get_terms(
 					array(
 						'taxonomy'   => $taxonomy,

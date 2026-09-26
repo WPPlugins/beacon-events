@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 * **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
 * **Export.** Every event has "Add to calendar (.ics)" and "Add to Google Calendar" links, and your whole calendar has a subscribable feed.
-* **Moving from The Events Calendar or Events Manager?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
+* **Moving from The Events Calendar, Events Manager or All-in-One Event Calendar?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
 * **Uninstalls clean.** Turn on "delete all data on uninstall" and the plugin removes everything it created — events, venues, categories, settings, its table.
 
 = External services =
@@ -88,6 +88,9 @@ No. The stylesheet only does layout. Colours, fonts and spacing inherit from you
 = Can I move my events from The Events Calendar or Events Manager? =
 Yes. Events → Import / Export finds what either plugin stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Old event, venue and category links are redirected to the imported items.
 
+= All-in-One Event Calendar (Time.ly) was removed from wordpress.org. Can I move my events? =
+Yes. Its events stay in your database, and Events → Import / Export reads them directly, even with All-in-One Event Calendar still active or already deactivated. Events, categories with their colours, venues with addresses, contacts, featured images, timezones, recurring rules and skipped dates come across; "every weekday" rules become a weekly rule on those days. Events it pulled in from calendar feeds keep their feed IDs, so adding the same feed under Events → Settings adopts them instead of duplicating them. Its old category and calendar-view links are redirected, and the report tells you which page used to show the calendar.
+
 = What about my tickets and attendees from Event Tickets? =
 The free importer moves events, venues, organizers and categories, and shows how many tickets and confirmed attendees it found. Beacon Events Pro, the paid add-on, imports those too: each event's ticket price and capacity, every RSVP "yes" and every attendee of a completed order. Unpaid orders are left behind and no emails are sent.
 
@@ -106,9 +109,15 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 2. The list view, grouped by day.
 3. Editing an event: when, how often, where — in one box.
 4. Feeds and the sync log.
-5. Import from The Events Calendar or Events Manager, or a CSV file: one click, nothing deleted.
+5. Import from The Events Calendar, Events Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.8.0 =
+* Import from All-in-One Event Calendar by Time.ly (closed on wordpress.org in 2025): events, recurring rules and skipped dates, categories with their colours, venues and addresses, contacts, featured images and timezones. "Every day except weekends" rules become a weekly rule on the remaining days. Events that came from calendar feeds keep their feed IDs. Old category, calendar-view and event links are redirected once it is deactivated.
+* Calendar navigation no longer hands search engines an endless set of dates: previous/next and day links are nofollow, date and filter pages are marked noindex, and the robots.txt WordPress generates asks crawlers to skip them (filter `beacon_robots_txt` to turn that off).
+* Fixed: on a standalone day view, the previous/next arrows did not change the date.
+* Fixed: "delete all data on uninstall" now also removes the import log and any unfinished import.
 
 = 0.7.0 =
 * Import from The Events Calendar now counts your Event Tickets data (tickets, RSVPs and confirmed attendees) and says what happens to it. Beacon Events Pro 0.3.0 imports it along with the events.

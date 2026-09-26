@@ -22,6 +22,8 @@ final class Views {
 		add_filter( 'get_the_date', array( __CLASS__, 'event_date' ), 10, 3 );
 		add_filter( 'get_the_time', array( __CLASS__, 'event_time' ), 10, 3 );
 		add_action( 'wp_head', array( __CLASS__, 'schema' ) );
+		add_filter( 'wp_robots', array( __CLASS__, 'robots_meta' ) );
+		add_filter( 'robots_txt', array( __CLASS__, 'robots_txt' ), 10, 2 );
 		add_filter( 'get_the_archive_description', array( __CLASS__, 'archive_description' ) );
 	}
 
@@ -312,10 +314,14 @@ final class Views {
 		}
 		// a month grid's day numbers link to that day; ?beacon_day=YYYY-MM-DD switches the same block to the day view
 		$bd = isset( $_GET['beacon_day'] ) ? sanitize_text_field( wp_unslash( $_GET['beacon_day'] ) ) : '';
-		if ( $view === 'month' && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $bd ) ) {
-			$view            = 'day';
-			$a['day']        = $bd;
-			$a['from_month'] = true;
+		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $bd ) ) {
+			if ( $view === 'month' ) {
+				$view            = 'day';
+				$a['from_month'] = true;
+			}
+			if ( $view === 'day' ) { // a standalone day view's prev/next links use the same arg
+				$a['day'] = $bd;
+			}
 		}
 		// phpcs:enable
 		if ( $view === 'month' ) {
@@ -553,6 +559,39 @@ final class Views {
 		return $out . '</ul></section></div>';
 	}
 
+	/** Query args that only re-slice the calendar page: every date and filter combination would otherwise be a new URL for crawlers. */
+	const NAV_ARGS = array( 'beacon_day', 'beacon_month', 'bf_cat', 'bf_venue', 'bf_q', 'bf_view' );
+
+	/** Calendar navigation and filter pages: noindex, but keep following links to the events themselves. */
+	public static function robots_meta( array $robots ): array {
+		foreach ( self::NAV_ARGS as $arg ) {
+			if ( isset( $_GET[ $arg ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only presence check.
+				$robots['noindex'] = true;
+				$robots['follow']  = true;
+				break;
+			}
+		}
+		return $robots;
+	}
+
+	/** Adds Disallow lines for the navigation args to the robots.txt WordPress generates (not to a physical file). Filter beacon_robots_txt to false to skip. */
+	public static function robots_txt( $output, $is_public ) {
+		if ( ! $is_public || ! apply_filters( 'beacon_robots_txt', true ) ) {
+			return $output;
+		}
+		$lines = '';
+		foreach ( self::NAV_ARGS as $arg ) {
+			$lines .= 'Disallow: /*?*' . $arg . "=\n";
+		}
+		$group = "User-agent: *\n";
+		$pos   = strpos( (string) $output, $group );
+		if ( false !== $pos ) {
+			$at = $pos + strlen( $group );
+			return substr( $output, 0, $at ) . $lines . substr( $output, $at );
+		}
+		return rtrim( (string) $output ) . "\n\n" . $group . $lines;
+	}
+
 	/** One day. ?beacon_day=YYYY-MM-DD navigates; reached from a month grid's day numbers or view="day". */
 	public static function day( array $a ): string {
 		$req   = (string) ( $a['day'] ?? '' );
@@ -561,9 +600,9 @@ final class Views {
 		$end   = $start->modify( '+1 day' );
 		$rows  = self::filter_all( Events::upcoming( self::utc( $start ), self::utc( $end ), 200 ), $a );
 		$nav   = fn( $d ) => esc_url( add_query_arg( 'beacon_day', $d->format( 'Y-m-d' ) ) );
-		$out   = '<div class="beacon-dayview"><header class="beacon-month-nav"><a class="beacon-prev" href="' . $nav( $start->modify( '-1 day' ) ) . '" aria-label="' . esc_attr__( 'Previous day', 'beacon-events' ) . '">‹</a><h3 class="beacon-month-title">' . esc_html( wp_date( 'l, F j, Y', $start->getTimestamp() ) ) . '</h3><a class="beacon-next" href="' . $nav( $end ) . '" aria-label="' . esc_attr__( 'Next day', 'beacon-events' ) . '">›</a></header>';
+		$out   = '<div class="beacon-dayview"><header class="beacon-month-nav"><a class="beacon-prev" rel="nofollow" href="' . $nav( $start->modify( '-1 day' ) ) . '" aria-label="' . esc_attr__( 'Previous day', 'beacon-events' ) . '">‹</a><h3 class="beacon-month-title">' . esc_html( wp_date( 'l, F j, Y', $start->getTimestamp() ) ) . '</h3><a class="beacon-next" rel="nofollow" href="' . $nav( $end ) . '" aria-label="' . esc_attr__( 'Next day', 'beacon-events' ) . '">›</a></header>';
 		if ( ! empty( $a['from_month'] ) ) {
-			$out .= '<p class="beacon-back"><a href="' . esc_url( add_query_arg( 'beacon_month', $start->format( 'Y-m' ), remove_query_arg( 'beacon_day' ) ) ) . '">' . esc_html__( '← Back to month', 'beacon-events' ) . '</a></p>'; }
+			$out .= '<p class="beacon-back"><a rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_month', $start->format( 'Y-m' ), remove_query_arg( 'beacon_day' ) ) ) . '">' . esc_html__( '← Back to month', 'beacon-events' ) . '</a></p>'; }
 		if ( ! $rows ) {
 			return $out . '<p class="beacon-empty">' . esc_html__( 'No events on this day.', 'beacon-events' ) . '</p></div>'; }
 		$out .= '<ul class="beacon-day-events">';
@@ -591,7 +630,7 @@ final class Views {
 		$start_dow  = (int) get_option( 'start_of_week', 0 );
 		$grid_start = $first->modify( '-' . ( ( (int) $first->format( 'w' ) - $start_dow + 7 ) % 7 ) . ' days' );
 		$nav        = fn( $d ) => esc_url( add_query_arg( 'beacon_month', $d->format( 'Y-m' ) ) );
-		$out        = '<div class="beacon-month"><header class="beacon-month-nav"><a class="beacon-prev" href="' . $nav( $prev ) . '" aria-label="' . esc_attr__( 'Previous month', 'beacon-events' ) . '">‹</a><h3 class="beacon-month-title">' . esc_html( wp_date( 'F Y', $first->getTimestamp() ) ) . '</h3><a class="beacon-next" href="' . $nav( $next ) . '" aria-label="' . esc_attr__( 'Next month', 'beacon-events' ) . '">›</a></header>';
+		$out        = '<div class="beacon-month"><header class="beacon-month-nav"><a class="beacon-prev" rel="nofollow" href="' . $nav( $prev ) . '" aria-label="' . esc_attr__( 'Previous month', 'beacon-events' ) . '">‹</a><h3 class="beacon-month-title">' . esc_html( wp_date( 'F Y', $first->getTimestamp() ) ) . '</h3><a class="beacon-next" rel="nofollow" href="' . $nav( $next ) . '" aria-label="' . esc_attr__( 'Next month', 'beacon-events' ) . '">›</a></header>';
 		$out       .= '<table class="beacon-grid"><thead><tr>';
 		for ( $i = 0; $i < 7; $i++ ) {
 			$out .= '<th scope="col">' . esc_html( wp_date( 'D', $grid_start->modify( "+$i days" )->getTimestamp() ) ) . '</th>'; }
@@ -605,7 +644,7 @@ final class Views {
 			for ( $i = 0; $i < 7; $i++ ) {
 				$ymd  = $d->format( 'Y-m-d' );
 				$cls  = 'beacon-cell' . ( $d < $first || $d >= $next ? ' beacon-other-month' : '' ) . ( $ymd === $today ? ' beacon-today' : '' );
-				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '">' . esc_html( $d->format( 'j' ) ) . '</a>';
+				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '">' . esc_html( $d->format( 'j' ) ) . '</a>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
 					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '"><span class="beacon-cell-title">' . self::title( $r ) . '</span>' . ( (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . esc_html( wp_date( get_option( 'time_format' ), self::local( $r['start_utc'] )->getTimestamp() ) ) . '</span>' ) . self::badge( $r ) . '</a>'; }
 				$out .= '</td>';
