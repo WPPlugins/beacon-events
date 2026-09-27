@@ -9,7 +9,7 @@
 namespace Beacon;
 
 final class Recurrence {
-	const MAX_OCCURRENCES = 730;          // hard cap: two years of daily events; we never expand past this
+	const MAX_OCCURRENCES = 1100;         // hard cap on dates returned: three years of daily events (one back, two ahead)
 	private static $days  = array(
 		'SU' => 0,
 		'MO' => 1,
@@ -70,8 +70,11 @@ final class Recurrence {
 	/**
 	 * Expand a rule from $start (Y-m-d) into occurrence dates (Y-m-d), inclusive of $start when it matches.
 	 * $windowEnd bounds the expansion regardless of COUNT/UNTIL so an open-ended rule can't run away.
+	 * $windowStart (optional) keeps only dates on or after it. COUNT still counts from the series' first date, and
+	 * a rule without COUNT jumps straight to the window, so a weekly event that began years ago gets its upcoming
+	 * dates without walking every week since.
 	 */
-	public static function expand( string $rrule, string $start, string $windowEnd, ?\DateTimeZone $tz = null ): array {
+	public static function expand( string $rrule, string $start, string $windowEnd, ?\DateTimeZone $tz = null, ?string $windowStart = null ): array {
 		$r = self::parse( $rrule );
 		if ( ! $r['FREQ'] ) {
 			return array( $start );
@@ -85,9 +88,14 @@ final class Recurrence {
 				$end = $until;
 			}
 		}
+		$from = $windowStart ? new \DateTimeImmutable( $windowStart, $tz ) : $cur;
+		if ( $from < $cur ) {
+			$from = $cur;
+		}
+		$jump  = ! $r['COUNT'] && $from > $cur;   // without COUNT nothing before the window matters
 		$ex    = array_flip( $r['EXDATE'] );
 		$out   = array();
-		$count = 0;
+		$count = 0;   // every date the rule produces from $start on: what COUNT limits
 		$guard = 0;
 
 		if ( $r['FREQ'] === 'WEEKLY' && $r['BYDAY'] ) {
@@ -96,6 +104,10 @@ final class Recurrence {
 			$weekStart = $cur->modify( 'sunday last week' )->modify( '+0 days' ); // Sunday of start's week
 			if ( (int) $cur->format( 'w' ) === 0 ) {
 				$weekStart = $cur;
+			}
+			if ( $jump ) {
+				$weeks = intdiv( intdiv( (int) $weekStart->diff( $from )->days, 7 ), $r['INTERVAL'] ) * $r['INTERVAL'];
+				$weekStart = $weekStart->modify( '+' . ( 7 * $weeks ) . ' days' );
 			}
 			while ( $guard++ < 5000 ) {
 				foreach ( $wanted as $dow ) {
@@ -108,10 +120,10 @@ final class Recurrence {
 					}
 					$ymd = $d->format( 'Y-m-d' );
 					++$count;
-					if ( ! isset( $ex[ $ymd ] ) ) {
+					if ( $d >= $from && ! isset( $ex[ $ymd ] ) ) {
 						$out[] = $ymd;
 					}
-					if ( $count >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
+					if ( count( $out ) >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
 						break 2;
 					}
 				}
@@ -130,16 +142,20 @@ final class Recurrence {
 			$names = array( 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday' );
 			$ord   = array( 'first', 'second', 'third', 'fourth', 'fifth' );
 			$month = $cur->modify( 'first day of this month' );
+			if ( $jump ) {
+				$gap   = $month->diff( $from->modify( 'first day of this month' ) );
+				$month = $month->modify( '+' . ( intdiv( $gap->y * 12 + $gap->m, $r['INTERVAL'] ) * $r['INTERVAL'] ) . ' months' );
+			}
 			while ( $guard++ < 1200 ) {
 				$d = $pos > 0 ? $month->modify( $ord[ $pos - 1 ] . ' ' . $names[ $dow ] . ' of this month' )
 								: $month->modify( 'last ' . $names[ $dow ] . ' of this month' );
 				if ( $d >= $cur && $d <= $end ) {
 					$ymd = $d->format( 'Y-m-d' );
 					++$count;
-					if ( ! isset( $ex[ $ymd ] ) ) {
+					if ( $d >= $from && ! isset( $ex[ $ymd ] ) ) {
 						$out[] = $ymd;
 					}
-					if ( $count >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
+					if ( count( $out ) >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
 						break;
 					}
 				}
@@ -161,6 +177,18 @@ final class Recurrence {
 		$mday  = $r['BYMONTHDAY'] ?: (int) $cur->format( 'j' );
 		$first = $cur->modify( 'first day of this month' );
 		$i     = 0;
+		if ( $jump ) {
+			$gap = $cur->diff( $from );
+			$i   = intdiv(
+				array(
+					'DAILY'   => (int) $gap->days,
+					'WEEKLY'  => intdiv( (int) $gap->days, 7 ),
+					'MONTHLY' => $gap->y * 12 + $gap->m,
+					'YEARLY'  => $gap->y,
+				)[ $r['FREQ'] ],
+				$r['INTERVAL']
+			);
+		}
 		while ( $guard++ < 5000 ) {
 			if ( $r['FREQ'] === 'MONTHLY' ) {
 				// step from the 1st so "+N months" can never overflow; keep the intended day; skip months without it
@@ -179,10 +207,10 @@ final class Recurrence {
 			}
 			$ymd = $d->format( 'Y-m-d' );
 			++$count;
-			if ( ! isset( $ex[ $ymd ] ) ) {
+			if ( $d >= $from && ! isset( $ex[ $ymd ] ) ) {
 				$out[] = $ymd;
 			}
-			if ( $count >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
+			if ( count( $out ) >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
 				break;
 			}
 			++$i;

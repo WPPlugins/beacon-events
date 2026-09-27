@@ -3,6 +3,7 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit; }
 wp_clear_scheduled_hook( 'beacon_sync_feeds' );
+wp_clear_scheduled_hook( 'beacon_refresh_occurrences' );
 if ( get_option( 'beacon_delete_on_uninstall' ) !== '1' ) {
 	return; }
 global $wpdb;

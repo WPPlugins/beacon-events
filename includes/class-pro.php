@@ -32,7 +32,7 @@ final class Pro {
 			__( 'Paid tickets through your own Stripe account (Stripe hosts the checkout, card details never touch your site) or through your WooCommerce checkout with every gateway the shop already has. No per-ticket fee on top: you pay your payment provider\'s card fee and nothing else, unlike ticketing sites that add a service fee to every ticket.', 'beacon-events' ),
 			__( 'Several ticket types per event, such as early bird, general and VIP, each with its own price and capacity.', 'beacon-events' ),
 			__( 'Waitlist when a date is full: a cancellation hands the spot to the first person on it. Reminder emails to everyone confirmed the day before.', 'beacon-events' ),
-			__( 'Attendee list per event: filter, cancel, mark someone paid at the door, export CSV.', 'beacon-events' ),
+			__( 'Attendee list per event: filter, cancel, mark someone paid, export CSV. Check people in at the door, or print a door list for each date.', 'beacon-events' ),
 			__( 'Moving from The Events Calendar? Pro imports your Event Tickets data along with the events: ticket price and capacity, every RSVP and every paid attendee, including Event Tickets Plus orders paid through WooCommerce.', 'beacon-events' ),
 			__( 'Let visitors submit events from a page on your site. They arrive as drafts for you to approve.', 'beacon-events' ),
 			__( 'Email support, answered by the person who wrote the plugin.', 'beacon-events' ),

@@ -18,6 +18,8 @@ final class Events {
 		'online_url' => '_beacon_online_url',
 		'overrides'  => '_beacon_overrides',
 	);
+	const HORIZON = '_beacon_horizon';              // last date a series was materialised to (Y-m-d)
+	const REFRESH = 'beacon_refresh_occurrences';   // daily: keeps every open-ended series two years ahead
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
@@ -26,6 +28,14 @@ final class Events {
 		add_action( 'rest_after_insert_' . self::CPT, fn( $post ) => self::on_save( $post->ID, $post ), 20, 1 );
 		add_action( 'before_delete_post', array( __CLASS__, 'on_delete' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'rest' ) );
+		add_action( self::REFRESH, array( __CLASS__, 'refresh_series' ) );
+		add_action(
+			'init',
+			function () {
+				if ( ! wp_next_scheduled( self::REFRESH ) ) {
+					wp_schedule_event( time() + 600, 'daily', self::REFRESH );
+				} }
+		);
 	}
 
 	public static function register(): void {
@@ -230,7 +240,20 @@ final class Events {
 		$rule     = $e['rrule'];
 		if ( $e['exdates'] ) {
 			$rule .= ( $rule ? ';' : 'FREQ=;' ) . 'EXDATE=' . str_replace( '-', '', $e['exdates'] ); }
-		$dates = Recurrence::expand( $rule, $start->format( 'Y-m-d' ), $start->modify( '+2 years' )->format( 'Y-m-d' ), $tz );
+		// A series keeps a year of history and always reaches two years past today (the daily refresh keeps it there),
+		// so one that began years ago, imported or synced, still shows its upcoming dates.
+		$from  = null;
+		$until = $start->modify( '+2 years' );
+		if ( $e['rrule'] ) {
+			$today = new \DateTimeImmutable( 'today', $tz );
+			$back  = $today->modify( '-1 year' );
+			$from  = ( $start > $back ? $start : $back )->format( 'Y-m-d' );
+			$until = ( $start > $today ? $start : $today )->modify( '+2 years' );
+			update_post_meta( $event_id, self::HORIZON, $until->format( 'Y-m-d' ) );
+		} else {
+			delete_post_meta( $event_id, self::HORIZON );
+		}
+		$dates = Recurrence::expand( $rule, $start->format( 'Y-m-d' ), $until->format( 'Y-m-d' ), $tz, $from );
 		$n     = 0;
 		foreach ( $dates as $ymd ) {
 			$s      = new \DateTimeImmutable( $ymd . ' ' . $start->format( 'H:i:s' ), $tz );   // same local wall-clock time each occurrence (DST-safe)
@@ -263,6 +286,67 @@ final class Events {
 			++$n;
 		}
 		return $n;
+	}
+
+	/**
+	 * Daily: rebuild series whose dates run out within 18 months, so an open-ended event never quietly stops showing.
+	 * A series with nothing left after its horizon is marked finished until the event is saved again.
+	 */
+	public static function refresh_series(): int {
+		$soon = ( new \DateTimeImmutable( '+18 months', wp_timezone() ) )->format( 'Y-m-d' );
+		// phpcs:disable WordPress.DB.SlowDBQuery -- daily cron over recurring events only, 200 at a time
+		$ids = get_posts(
+			array(
+				'post_type'      => self::CPT,
+				'post_status'    => 'publish',
+				'fields'         => 'ids',
+				'posts_per_page' => 200,
+				'no_found_rows'  => true,
+				'meta_query'     => array(
+					array(
+						'key'     => self::META['rrule'],
+						'value'   => '',
+						'compare' => '!=',
+					),
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => self::HORIZON,
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => self::HORIZON,
+							'value'   => $soon,
+							'compare' => '<',
+						),
+					),
+				),
+			)
+		);
+		// phpcs:enable
+		$n = 0;
+		foreach ( $ids as $id ) {
+			$id = (int) $id;
+			$h  = (string) get_post_meta( $id, self::HORIZON, true );
+			if ( $h !== '' && ! self::continues_after( self::get( $id ), $h ) ) {
+				update_post_meta( $id, self::HORIZON, '9999-12-31' );
+				continue; }
+			self::materialize( $id );
+			++$n;
+		}
+		return $n;
+	}
+
+	/** Does the event's rule produce any date after $ymd? */
+	private static function continues_after( array $e, string $ymd ): bool {
+		if ( ! $e['start'] || ! $e['rrule'] ) {
+			return false; }
+		try {
+			$tz = new \DateTimeZone( $e['tz'] );
+		} catch ( \Exception $x ) {
+			$tz = new \DateTimeZone( 'UTC' ); }
+		$after = ( new \DateTimeImmutable( $ymd, $tz ) )->modify( '+1 day' );
+		return (bool) Recurrence::expand( $e['rrule'], substr( $e['start'], 0, 10 ), $after->modify( '+400 days' )->format( 'Y-m-d' ), $tz, $after->format( 'Y-m-d' ) );
 	}
 
 	public static function on_save( int $post_id, \WP_Post $post ): void {

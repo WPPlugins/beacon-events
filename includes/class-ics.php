@@ -60,7 +60,10 @@ final class Ics {
 				if ( $prop === 'X-WR-TIMEZONE' ) {
 					$cal_tz = $value;
 				} continue; }
-			$cur[ $prop ] = array(
+			$key = $prop;   // a property can repeat (Google sends one EXDATE line per skipped date): keep them all
+			for ( $n = 2; isset( $cur[ $key ] ); ++$n ) {
+				$key = $prop . '#' . $n; }
+			$cur[ $key ] = array(
 				'params' => $params,
 				'value'  => $value,
 			);
@@ -123,29 +126,43 @@ final class Ics {
 			$entry['errors'][] = is_wp_error( $res ) ? $res->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code( $res );
 			return self::log( $entry ); }
 		$parsed = self::parse( wp_remote_retrieve_body( $res ) );
-		$seen   = array();
+		// One post per series. A changed date of a repeating event (RECURRENCE-ID) shares the series' UID: it becomes a
+		// per-date change on the series instead of overwriting it. A changed date whose series isn't in the feed stands alone.
+		$series  = array();
+		$changed = array();
 		foreach ( $parsed['events'] as $ev ) {
 			$uid = $ev['UID']['value'] ?? '';
 			if ( ! $uid || empty( $ev['DTSTART'] ) ) {
 				continue; }
+			if ( empty( $ev['RECURRENCE-ID'] ) ) {
+				$series[ $uid ] = $ev;
+			} else {
+				$changed[ $uid ][] = $ev; }
+		}
+		foreach ( $changed as $uid => $list ) {
+			if ( ! isset( $series[ $uid ] ) ) {
+				foreach ( $list as $ev ) {
+					$series[ $uid . '/' . $ev['RECURRENCE-ID']['value'] ] = $ev; }
+				unset( $changed[ $uid ] );
+			}
+		}
+		$seen = array();
+		foreach ( $series as $uid => $ev ) {
+			$uid = (string) $uid;
+			if ( strtoupper( $ev['STATUS']['value'] ?? '' ) === 'CANCELLED' ) {
+				continue; }   // counts as gone: drafted below if we had it
 			$start = self::dt( $ev['DTSTART'], $parsed['tz'] );
 			if ( ! $start ) {
 				continue; }
 			$end = ! empty( $ev['DTEND'] ) ? self::dt( $ev['DTEND'], $parsed['tz'] ) : null;
 			if ( $start[2] && $end ) {
 				$end[0] = ( new \DateTimeImmutable( $end[0] ) )->modify( '-1 day' )->format( 'Y-m-d 23:59' ); }   // ICS all-day DTEND is exclusive
+			$tz    = in_array( $start[1], timezone_identifiers_list(), true ) ? $start[1] : wp_timezone_string();
 			$title = self::unescape( $ev['SUMMARY']['value'] ?? __( '(untitled)', 'beacon-events' ) );
 			$desc  = self::unescape( $ev['DESCRIPTION']['value'] ?? '' );
-			$rrule = $ev['RRULE']['value'] ?? '';
-			$ex    = array();
-			foreach ( $ev as $k => $p ) {
-				if ( strpos( $k, 'EXDATE' ) === 0 ) {
-					foreach ( explode( ',', $p['value'] ) as $x ) {
-						if ( preg_match( '/^(\d{4})(\d{2})(\d{2})/', $x, $m ) ) {
-									$ex[] = "$m[1]-$m[2]-$m[3]"; }
-					}
-				}
-			}
+			$rrule = self::rule( $ev['RRULE']['value'] ?? '', $start, $tz, self::utc_shift( $ev['DTSTART']['value'], $start[0] ) );
+			$ex    = $rrule ? self::exdates( $ev, $tz ) : array();
+			$ov    = $rrule ? self::changes( $changed[ $uid ] ?? array(), $start, $end, $tz, $parsed['tz'] ) : array();
 			$seen[ $uid ] = true;
 			// phpcs:disable WordPress.DB.SlowDBQuery -- UID lookup; feeds are small and this runs hourly
 			$existing = get_posts(
@@ -179,10 +196,11 @@ final class Ics {
 			update_post_meta( $id, '_beacon_feed', $index );
 			update_post_meta( $id, Events::META['start'], $start[0] );
 			update_post_meta( $id, Events::META['end'], $end ? $end[0] : '' );
-			update_post_meta( $id, Events::META['tz'], in_array( $start[1], timezone_identifiers_list(), true ) ? $start[1] : wp_timezone_string() );
+			update_post_meta( $id, Events::META['tz'], $tz );
 			update_post_meta( $id, Events::META['all_day'], $start[2] ? '1' : '0' );
 			update_post_meta( $id, Events::META['rrule'], $rrule );
 			update_post_meta( $id, Events::META['exdates'], implode( ',', $ex ) );
+			update_post_meta( $id, Events::META['overrides'], $ov ? wp_json_encode( $ov ) : '' );
 			if ( ! empty( $ev['LOCATION']['value'] ) ) {
 				// "Community Hall, 410 Oak St, Springfield" → venue "Community Hall" with the rest as its address.
 				$parts = array_map( 'trim', explode( ',', self::unescape( $ev['LOCATION']['value'] ), 2 ) );
@@ -222,6 +240,132 @@ final class Ics {
 
 	private static function unescape( string $s ): string {
 		return str_replace( array( '\\n', '\\N', '\\,', '\\;', '\\\\' ), array( "\n", "\n", ',', ';', '\\' ), $s ); }
+
+	/** A feed's RRULE reduced to what Beacon repeats: UNTIL as the event's last local date, BYSETPOS folded into BYDAY. */
+	private static function rule( string $rrule, array $start, string $tz, int $shift = 0 ): string {
+		if ( trim( $rrule ) === '' ) {
+			return ''; }
+		$kv = array();
+		foreach ( explode( ';', strtoupper( trim( $rrule ) ) ) as $p ) {
+			if ( strpos( $p, '=' ) !== false ) {
+				[ $k, $v ]  = explode( '=', $p, 2 );
+				$kv[ $k ] = $v; }
+		}
+		// "second Tuesday" written as BYDAY=TU;BYSETPOS=2 (Outlook) is Beacon's BYDAY=2TU
+		if ( isset( $kv['BYSETPOS'], $kv['BYDAY'] ) && preg_match( '/^-?[1-5]$/', $kv['BYSETPOS'] ) && preg_match( '/^[A-Z]{2}$/', $kv['BYDAY'] ) ) {
+			$kv['BYDAY'] = $kv['BYSETPOS'] . $kv['BYDAY'];
+			unset( $kv['BYSETPOS'] );
+		}
+		// a UTC start that lands on another local day moves its weekdays with it (Wednesday 00:30Z is Tuesday evening in Chicago)
+		if ( $shift && ( $kv['FREQ'] ?? '' ) === 'WEEKLY' && isset( $kv['BYDAY'] ) && preg_match( '/^[A-Z]{2}(,[A-Z]{2})*$/', $kv['BYDAY'] ) ) {
+			$week        = array( 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' );
+			$kv['BYDAY'] = implode( ',', array_map( fn( $d ) => in_array( $d, $week, true ) ? $week[ ( array_search( $d, $week, true ) + $shift + 7 ) % 7 ] : $d, explode( ',', $kv['BYDAY'] ) ) );
+		}
+		// UNTIL=…T…Z is an instant; Beacon takes a date: the last day whose start time is still on or before it
+		if ( isset( $kv['UNTIL'] ) && preg_match( '/^(\d{8})T(\d{6})Z$/', $kv['UNTIL'], $m ) ) {
+			$u = \DateTimeImmutable::createFromFormat( 'Ymd His', $m[1] . ' ' . $m[2], new \DateTimeZone( 'UTC' ) );
+			if ( $u ) {
+				$u = $u->setTimezone( new \DateTimeZone( $tz ) );
+				if ( $u->format( 'H:i' ) < substr( $start[0], 11, 5 ) ) {
+					$u = $u->modify( '-1 day' ); }
+				$kv['UNTIL'] = $u->format( 'Ymd' );
+			}
+		}
+		$parts = array();
+		foreach ( $kv as $k => $v ) {
+			$parts[] = $k . '=' . $v; }
+		$note = null;
+		return Import::normalize_rrule( implode( ';', $parts ), $note );
+	}
+
+	/** Days between a UTC DTSTART's own date and the local date it was stored as (-1, 0 or 1); 0 for non-UTC values. */
+	private static function utc_shift( string $v, string $local ): int {
+		if ( ! preg_match( '/^(\d{8})T\d{4,6}Z$/', $v, $m ) ) {
+			return 0; }
+		$utc = \DateTimeImmutable::createFromFormat( '!Ymd', $m[1] );
+		$loc = \DateTimeImmutable::createFromFormat( '!Y-m-d', substr( $local, 0, 10 ) );
+		return ( $utc && $loc ) ? (int) $utc->diff( $loc )->format( '%r%a' ) : 0;
+	}
+
+	/** Every EXDATE value (a feed may send several lines, each with several dates) as Y-m-d in the event's zone. */
+	private static function exdates( array $ev, string $tz ): array {
+		$out = array();
+		foreach ( $ev as $k => $p ) {
+			if ( strpos( (string) $k, 'EXDATE' ) !== 0 ) {
+				continue; }
+			foreach ( explode( ',', $p['value'] ) as $x ) {
+				$d = self::local_date( trim( $x ), $p['params']['TZID'] ?? null, $tz );
+				if ( $d !== '' ) {
+					$out[] = $d; }
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Changed dates of a repeating event (VEVENTs with RECURRENCE-ID) as Beacon's per-date overrides, keyed by the date
+	 * the rule gave: cancelled → {status:cancelled}; moved → {start,end} in the event's zone. A change that keeps the
+	 * slot (only the title or text differ) has nothing to show per date and is left out.
+	 */
+	private static function changes( array $list, array $start, ?array $end, string $tz, ?string $cal_tz ): array {
+		$out  = array();
+		$zone = new \DateTimeZone( $tz );
+		$s0   = new \DateTimeImmutable( $start[0], $zone );
+		$len  = $end ? max( 0, ( new \DateTimeImmutable( $end[0], $zone ) )->getTimestamp() - $s0->getTimestamp() ) : 3600;
+		foreach ( $list as $ev ) {
+			$rid  = $ev['RECURRENCE-ID'];
+			$orig = self::local_date( $rid['value'], $rid['params']['TZID'] ?? null, $tz );
+			if ( $orig === '' ) {
+				continue; }
+			if ( strtoupper( $ev['STATUS']['value'] ?? '' ) === 'CANCELLED' ) {
+				$out[ $orig ] = array( 'status' => 'cancelled' );
+				continue; }
+			$s = self::dt( $ev['DTSTART'], $cal_tz );
+			if ( ! $s ) {
+				continue; }
+			$f  = ! empty( $ev['DTEND'] ) ? self::dt( $ev['DTEND'], $cal_tz ) : null;
+			$ns = self::in_zone( $s, $tz );
+			if ( $f && $s[2] ) {   // all-day DTEND is exclusive
+				$nf = ( new \DateTimeImmutable( substr( $f[0], 0, 10 ) ) )->modify( '-1 day' )->format( 'Y-m-d' ) . ' 23:59';
+			} else {
+				$nf = $f ? self::in_zone( $f, $tz ) : ( new \DateTimeImmutable( $ns, $zone ) )->modify( "+$len seconds" )->format( 'Y-m-d H:i' ); }
+			$was = new \DateTimeImmutable( $orig . ' ' . $s0->format( 'H:i' ), $zone );
+			if ( $ns === $was->format( 'Y-m-d H:i' ) && $nf === $was->modify( "+$len seconds" )->format( 'Y-m-d H:i' ) ) {
+				continue; }
+			$out[ $orig ] = array(
+				'start' => $ns,
+				'end'   => $nf,
+			);
+		}
+		ksort( $out );
+		return $out;
+	}
+
+	/** dt()'s [local, zone, all_day] as "Y-m-d H:i" in $tz. */
+	private static function in_zone( array $d, string $tz ): string {
+		if ( $d[2] || $d[1] === $tz ) {
+			return $d[0]; }
+		try {
+			return ( new \DateTimeImmutable( $d[0], new \DateTimeZone( $d[1] ) ) )->setTimezone( new \DateTimeZone( $tz ) )->format( 'Y-m-d H:i' );
+		} catch ( \Exception $x ) {
+			return $d[0]; }
+	}
+
+	/** An ICS DATE or DATE-TIME as the Y-m-d it falls on in $tz (UTC "Z" values and other zones are converted). */
+	private static function local_date( string $v, ?string $from_tz, string $tz ): string {
+		if ( ! preg_match( '/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{0,2}(Z?))?$/', $v, $m ) ) {
+			return ''; }
+		$ymd = "$m[1]-$m[2]-$m[3]";
+		if ( ! isset( $m[4] ) ) {
+			return $ymd; }
+		$src = ( $m[6] ?? '' ) === 'Z' ? 'UTC' : ( ( $from_tz && in_array( $from_tz, timezone_identifiers_list(), true ) ) ? $from_tz : $tz );
+		if ( $src === $tz ) {
+			return $ymd; }
+		try {
+			return ( new \DateTimeImmutable( "$ymd $m[4]:$m[5]", new \DateTimeZone( $src ) ) )->setTimezone( new \DateTimeZone( $tz ) )->format( 'Y-m-d' );
+		} catch ( \Exception $x ) {
+			return $ymd; }
+	}
 
 	private static function log( array $entry ): array {
 		$log = get_option( self::OPT_LOG, array() );
