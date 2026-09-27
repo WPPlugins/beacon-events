@@ -9,7 +9,7 @@
 namespace Beacon;
 
 final class Recurrence {
-	const MAX_OCCURRENCES = 1100;         // hard cap on dates returned: three years of daily events (one back, two ahead)
+	const MAX_OCCURRENCES = 730;          // hard cap: two years of daily events; we never expand past this
 	private static $days  = array(
 		'SU' => 0,
 		'MO' => 1,
@@ -70,11 +70,8 @@ final class Recurrence {
 	/**
 	 * Expand a rule from $start (Y-m-d) into occurrence dates (Y-m-d), inclusive of $start when it matches.
 	 * $windowEnd bounds the expansion regardless of COUNT/UNTIL so an open-ended rule can't run away.
-	 * $windowStart (optional) keeps only dates on or after it. COUNT still counts from the series' first date, and
-	 * a rule without COUNT jumps straight to the window, so a weekly event that began years ago gets its upcoming
-	 * dates without walking every week since.
 	 */
-	public static function expand( string $rrule, string $start, string $windowEnd, ?\DateTimeZone $tz = null, ?string $windowStart = null ): array {
+	public static function expand( string $rrule, string $start, string $windowEnd, ?\DateTimeZone $tz = null ): array {
 		$r = self::parse( $rrule );
 		if ( ! $r['FREQ'] ) {
 			return array( $start );
@@ -88,26 +85,17 @@ final class Recurrence {
 				$end = $until;
 			}
 		}
-		$from = $windowStart ? new \DateTimeImmutable( $windowStart, $tz ) : $cur;
-		if ( $from < $cur ) {
-			$from = $cur;
-		}
-		$jump  = ! $r['COUNT'] && $from > $cur;   // without COUNT nothing before the window matters
 		$ex    = array_flip( $r['EXDATE'] );
 		$out   = array();
-		$count = 0;   // every date the rule produces from $start on: what COUNT limits
+		$count = 0;
 		$guard = 0;
 
 		if ( $r['FREQ'] === 'WEEKLY' && $r['BYDAY'] ) {
 			$wanted = array_values( array_filter( array_map( fn( $d ) => self::$days[ $d ] ?? null, $r['BYDAY'] ), fn( $v ) => $v !== null ) );
 			sort( $wanted );
-			$weekStart = $cur->modify( 'sunday last week' ); // Sunday of start's week
+			$weekStart = $cur->modify( 'sunday last week' )->modify( '+0 days' ); // Sunday of start's week
 			if ( (int) $cur->format( 'w' ) === 0 ) {
 				$weekStart = $cur;
-			}
-			if ( $jump ) {
-				$weeks = intdiv( intdiv( (int) $weekStart->diff( $from )->days, 7 ), $r['INTERVAL'] ) * $r['INTERVAL'];
-				$weekStart = $weekStart->modify( '+' . ( 7 * $weeks ) . ' days' );
 			}
 			while ( $guard++ < 5000 ) {
 				foreach ( $wanted as $dow ) {
@@ -120,10 +108,10 @@ final class Recurrence {
 					}
 					$ymd = $d->format( 'Y-m-d' );
 					++$count;
-					if ( $d >= $from && ! isset( $ex[ $ymd ] ) ) {
+					if ( ! isset( $ex[ $ymd ] ) ) {
 						$out[] = $ymd;
 					}
-					if ( count( $out ) >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
+					if ( $count >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
 						break 2;
 					}
 				}
@@ -132,44 +120,31 @@ final class Recurrence {
 			return $out;
 		}
 
-		if ( $r['FREQ'] === 'MONTHLY' && $r['BYDAY'] && preg_match( '/^-?\d[A-Z]{2}$/', $r['BYDAY'][0] ) ) {
-			// By position in the month: 2TU = second Tuesday, -1FR = last Friday; several at once ("2TU,4TU" = second
-			// and fourth Tuesday) all count. A month without a fifth Tuesday has no 5TU date (PHP's "fifth tuesday of
-			// this month" would roll into the next month, so it is checked).
-			$names = array( 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday' );
-			$ord   = array( 'first', 'second', 'third', 'fourth', 'fifth' );
-			$specs = array();
-			foreach ( $r['BYDAY'] as $b ) {
-				if ( preg_match( '/^(-?\d)([A-Z]{2})$/', $b, $m ) && isset( self::$days[ $m[2] ] ) && ( (int) $m[1] === -1 || ( (int) $m[1] >= 1 && (int) $m[1] <= 5 ) ) ) {
-					$specs[] = array( (int) $m[1], self::$days[ $m[2] ] ); }
-			}
-			if ( ! $specs ) {
+		if ( $r['FREQ'] === 'MONTHLY' && $r['BYDAY'] && preg_match( '/^(-?\d)([A-Z]{2})$/', $r['BYDAY'][0], $m ) ) {
+			// e.g. 2TU = second Tuesday, -1FR = last Friday
+			$pos = (int) $m[1];
+			$dow = self::$days[ $m[2] ] ?? null;
+			if ( $dow === null ) {
 				return array( $start );
 			}
+			$names = array( 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday' );
+			$ord   = array( 'first', 'second', 'third', 'fourth', 'fifth' );
 			$month = $cur->modify( 'first day of this month' );
-			if ( $jump ) {
-				$gap   = $month->diff( $from->modify( 'first day of this month' ) );
-				$month = $month->modify( '+' . ( intdiv( $gap->y * 12 + $gap->m, $r['INTERVAL'] ) * $r['INTERVAL'] ) . ' months' );
-			}
-			while ( $guard++ < 1200 && $month <= $end ) {
-				$in = array();
-				foreach ( $specs as list( $pos, $dow ) ) {
-					$d = $pos > 0 ? $month->modify( $ord[ $pos - 1 ] . ' ' . $names[ $dow ] . ' of this month' )
-									: $month->modify( 'last ' . $names[ $dow ] . ' of this month' );
-					if ( $d->format( 'Y-m' ) === $month->format( 'Y-m' ) ) {
-						$in[ $d->format( 'Y-m-d' ) ] = $d; }
-				}
-				ksort( $in );
-				foreach ( $in as $ymd => $d ) {
-					if ( $d < $cur || $d > $end ) {
-						continue; }
+			while ( $guard++ < 1200 ) {
+				$d = $pos > 0 ? $month->modify( $ord[ $pos - 1 ] . ' ' . $names[ $dow ] . ' of this month' )
+								: $month->modify( 'last ' . $names[ $dow ] . ' of this month' );
+				if ( $d >= $cur && $d <= $end ) {
+					$ymd = $d->format( 'Y-m-d' );
 					++$count;
-					if ( $d >= $from && ! isset( $ex[ $ymd ] ) ) {
+					if ( ! isset( $ex[ $ymd ] ) ) {
 						$out[] = $ymd;
 					}
-					if ( count( $out ) >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
-						return $out;
+					if ( $count >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
+						break;
 					}
+				}
+				if ( $d > $end ) {
+					break;
 				}
 				$month = $month->modify( '+' . $r['INTERVAL'] . ' months' );
 			}
@@ -186,18 +161,6 @@ final class Recurrence {
 		$mday  = $r['BYMONTHDAY'] ?: (int) $cur->format( 'j' );
 		$first = $cur->modify( 'first day of this month' );
 		$i     = 0;
-		if ( $jump ) {
-			$gap = $cur->diff( $from );
-			$i   = intdiv(
-				array(
-					'DAILY'   => (int) $gap->days,
-					'WEEKLY'  => intdiv( (int) $gap->days, 7 ),
-					'MONTHLY' => $gap->y * 12 + $gap->m,
-					'YEARLY'  => $gap->y,
-				)[ $r['FREQ'] ],
-				$r['INTERVAL']
-			);
-		}
 		while ( $guard++ < 5000 ) {
 			if ( $r['FREQ'] === 'MONTHLY' ) {
 				// step from the 1st so "+N months" can never overflow; keep the intended day; skip months without it
@@ -208,15 +171,6 @@ final class Recurrence {
 						break;
 					} continue; }
 				$d = $d->setDate( (int) $d->format( 'Y' ), (int) $d->format( 'n' ), $mday );
-			} elseif ( $r['FREQ'] === 'YEARLY' ) {
-				// RFC 5545 skips a year that has no such date (Feb 29); "+1 year" would roll it to Mar 1
-				$y = (int) $cur->format( 'Y' ) + $i * $r['INTERVAL'];
-				if ( ! checkdate( (int) $cur->format( 'n' ), (int) $cur->format( 'j' ), $y ) ) {
-					++$i;
-					if ( $y > (int) $end->format( 'Y' ) ) {
-						break;
-					} continue; }
-				$d = $cur->setDate( $y, (int) $cur->format( 'n' ), (int) $cur->format( 'j' ) );
 			} else {
 				$d = $cur->modify( '+' . ( $i * $r['INTERVAL'] ) . " $step" );
 			}
@@ -225,10 +179,10 @@ final class Recurrence {
 			}
 			$ymd = $d->format( 'Y-m-d' );
 			++$count;
-			if ( $d >= $from && ! isset( $ex[ $ymd ] ) ) {
+			if ( ! isset( $ex[ $ymd ] ) ) {
 				$out[] = $ymd;
 			}
-			if ( count( $out ) >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
+			if ( $count >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
 				break;
 			}
 			++$i;
@@ -240,106 +194,52 @@ final class Recurrence {
 	public static function describe( string $rrule ): string {
 		$r = self::parse( $rrule );
 		if ( ! $r['FREQ'] ) {
-			return __( 'Does not repeat', 'beacon-events' );
+			return 'Does not repeat';
 		}
-		// Whole phrases per unit (German: "Jeden Tag", "Jede Woche", "Jeden Monat", "Jedes Jahr"), never "Every %s".
-		$n = $r['INTERVAL'];
-		switch ( $r['FREQ'] ) {
-			case 'DAILY':
-				/* translators: %d: number of days, 2 or more */
-				$s = 1 === $n ? __( 'Every day', 'beacon-events' ) : sprintf( _n( 'Every %d day', 'Every %d days', $n, 'beacon-events' ), $n );
-				break;
-			case 'WEEKLY':
-				/* translators: %d: number of weeks, 2 or more */
-				$s = 1 === $n ? __( 'Every week', 'beacon-events' ) : sprintf( _n( 'Every %d week', 'Every %d weeks', $n, 'beacon-events' ), $n );
-				break;
-			case 'MONTHLY':
-				/* translators: %d: number of months, 2 or more */
-				$s = 1 === $n ? __( 'Every month', 'beacon-events' ) : sprintf( _n( 'Every %d month', 'Every %d months', $n, 'beacon-events' ), $n );
-				break;
-			default:
-				/* translators: %d: number of years, 2 or more */
-				$s = 1 === $n ? __( 'Every year', 'beacon-events' ) : sprintf( _n( 'Every %d year', 'Every %d years', $n, 'beacon-events' ), $n );
-		}
-		$names = self::weekday_names();
-		$ord   = self::ordinals();
-		$and   = function ( array $l ): string {
-			if ( count( $l ) < 2 ) {
-				return (string) reset( $l ); }
-			$last = array_pop( $l );
-			/* translators: a list: 1: "Monday, Tuesday", 2: "Friday" → "Monday, Tuesday and Friday" */
-			return sprintf( __( '%1$s and %2$s', 'beacon-events' ), implode( ', ', $l ), $last );
-		};
-		$on    = function ( string $what, string $days ): string {
-			/* translators: 1: "Every week", "Every month"…, 2: the days ("Monday and Thursday", "the second Tuesday") */
-			return sprintf( __( '%1$s on %2$s', 'beacon-events' ), $what, $days );
-		};
-		if ( $r['FREQ'] === 'MONTHLY' && $r['BYDAY'] && preg_match( '/^-?\d[A-Z]{2}$/', $r['BYDAY'][0] ) ) {
-			// "the second and fourth Tuesday", "the first Monday and the third Wednesday"
-			$by = array();
+		$n     = $r['INTERVAL'];
+		$unit  = array(
+			'DAILY'   => 'day',
+			'WEEKLY'  => 'week',
+			'MONTHLY' => 'month',
+			'YEARLY'  => 'year',
+		)[ $r['FREQ'] ];
+		$s     = $n === 1 ? "Every $unit" : "Every $n {$unit}s";
+		$names = array(
+			'SU' => 'Sunday',
+			'MO' => 'Monday',
+			'TU' => 'Tuesday',
+			'WE' => 'Wednesday',
+			'TH' => 'Thursday',
+			'FR' => 'Friday',
+			'SA' => 'Saturday',
+		);
+		if ( $r['BYDAY'] ) {
+			$parts = array();
 			foreach ( $r['BYDAY'] as $d ) {
 				if ( preg_match( '/^(-?\d)([A-Z]{2})$/', $d, $m ) ) {
-					$by[ $names[ $m[2] ] ?? $m[2] ][] = $ord[ $m[1] ] ?? $m[1]; }
-			}
-			$bits = array();
-			foreach ( $by as $day => $ords ) {
-				/* translators: 1: ordinals ("second and fourth"), 2: weekday → "the second and fourth Tuesday" */
-				$bits[] = sprintf( __( 'the %1$s %2$s', 'beacon-events' ), $and( $ords ), $day ); }
-			$s = $on( $s, $and( $bits ) );
-		} elseif ( $r['BYDAY'] ) {
-			$parts = array();
-			$byday = $r['BYDAY'];
-			if ( ! preg_grep( '/\d/', $byday ) ) {
-				// plain weekdays in the site's week order: "Saturday and Sunday", not RRULE's "Sunday and Saturday"
-				$first = function_exists( 'get_option' ) ? (int) get_option( 'start_of_week', 1 ) : 1;
-				$pos   = array_flip( array_keys( $names ) );
-				usort( $byday, fn( $a, $b ) => ( ( ( $pos[ $a ] ?? 0 ) - $first + 7 ) % 7 ) <=> ( ( ( $pos[ $b ] ?? 0 ) - $first + 7 ) % 7 ) );
-			}
-			foreach ( $byday as $d ) {
-				if ( preg_match( '/^(-?\d)([A-Z]{2})$/', $d, $m ) ) {
-					/* translators: 1: ordinal ("first"), 2: weekday → "first Monday" */
-					$parts[] = sprintf( _x( '%1$s %2$s', 'ordinal weekday', 'beacon-events' ), $ord[ $m[1] ] ?? $m[1], $names[ $m[2] ] ?? $m[2] );
+					$ord     = array(
+						'1'  => 'first',
+						'2'  => 'second',
+						'3'  => 'third',
+						'4'  => 'fourth',
+						'5'  => 'fifth',
+						'-1' => 'last',
+					);
+					$parts[] = ( $ord[ $m[1] ] ?? $m[1] ) . ' ' . ( $names[ $m[2] ] ?? $m[2] );
 				} else {
 					$parts[] = $names[ $d ] ?? $d;
 				}
 			}
-			$s = $on( $s, $and( $parts ) );
+			$s .= ' on ' . ( count( $parts ) > 1 ? implode( ', ', array_slice( $parts, 0, -1 ) ) . ' and ' . end( $parts ) : $parts[0] );
 		} elseif ( $r['BYMONTHDAY'] ) {
-			/* translators: 1: "Every month", 2: day of the month → "Every month on day 15" */
-			$s = sprintf( __( '%1$s on day %2$d', 'beacon-events' ), $s, (int) $r['BYMONTHDAY'] );
+			$s .= ' on day ' . $r['BYMONTHDAY'];
 		}
 		if ( $r['COUNT'] ) {
-			/* translators: %d: how many dates the series has */
-			$s .= ', ' . sprintf( _n( '%d time', '%d times', (int) $r['COUNT'], 'beacon-events' ), (int) $r['COUNT'] );
+			$s .= ", {$r['COUNT']} times";
 		}
 		if ( $r['UNTIL'] ) {
-			// visitors read this on the event page: the site's date format, not "2026-10-25"
-			$until = function_exists( 'wp_date' ) ? wp_date( (string) get_option( 'date_format', 'F j, Y' ), (int) strtotime( $r['UNTIL'] . ' 12:00 UTC' ), new \DateTimeZone( 'UTC' ) ) : $r['UNTIL'];
-			/* translators: %s: last date of the series */
-			$s .= ', ' . sprintf( __( 'until %s', 'beacon-events' ), $until );
+			$s .= ', until ' . $r['UNTIL'];
 		}
 		return $s;
-	}
-
-	/** Weekday names by RRULE code, in the site's language when WordPress has loaded its locale. */
-	private static function weekday_names(): array {
-		$codes = array( 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' );
-		$en    = array( 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday' );
-		$out   = array();
-		foreach ( $codes as $i => $c ) {
-			$out[ $c ] = ( isset( $GLOBALS['wp_locale'] ) && is_object( $GLOBALS['wp_locale'] ) ) ? (string) $GLOBALS['wp_locale']->get_weekday( $i ) : $en[ $i ]; }
-		return $out;
-	}
-
-	/** "first" … "last" as in "the first Monday of the month". */
-	private static function ordinals(): array {
-		return array(
-			'1'  => _x( 'first', 'the first Monday of the month', 'beacon-events' ),
-			'2'  => _x( 'second', 'the second Monday of the month', 'beacon-events' ),
-			'3'  => _x( 'third', 'the third Monday of the month', 'beacon-events' ),
-			'4'  => _x( 'fourth', 'the fourth Monday of the month', 'beacon-events' ),
-			'5'  => _x( 'fifth', 'the fifth Monday of the month', 'beacon-events' ),
-			'-1' => _x( 'last', 'the last Monday of the month', 'beacon-events' ),
-		);
 	}
 }
