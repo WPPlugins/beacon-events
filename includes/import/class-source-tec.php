@@ -29,15 +29,32 @@ final class Source_TEC {
 			'categories' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'tribe_events_cat'" ),
 			'imported'   => Import::imported_count( self::KEY ),
 			'active'     => class_exists( 'Tribe__Events__Main' ),
-			// Event Tickets (RSVP + Tickets Commerce): what Pro would bring over — RSVP "yes" answers and paid, completed orders.
-			'tickets'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type IN ('tribe_rsvp_tickets','tec_tc_ticket') AND post_status NOT IN ('trash','auto-draft')" ),
+			// Event Tickets (RSVP + Tickets Commerce) and Event Tickets Plus (WooCommerce): what Pro would bring over — RSVP
+			// "yes" answers and paid orders.
+			'tickets'    => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type IN ('tribe_rsvp_tickets','tec_tc_ticket') AND post_status NOT IN ('trash','auto-draft')" )
+				+ (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_tribe_wooticket_for_event' WHERE p.post_type = 'product' AND p.post_status NOT IN ('trash','auto-draft')" ),
 			'attendees'  => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} a JOIN {$wpdb->postmeta} m ON m.post_id = a.ID AND m.meta_key = '_tribe_rsvp_status' AND m.meta_value = 'yes' WHERE a.post_type = 'tribe_rsvp_attendees' AND a.post_status <> 'trash'" )
-				+ (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} a JOIN {$wpdb->posts} o ON o.ID = a.post_parent WHERE a.post_type = 'tec_tc_attendee' AND a.post_status <> 'trash' AND o.post_status = 'tec-tc-completed'" ),
+				+ (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} a JOIN {$wpdb->posts} o ON o.ID = a.post_parent WHERE a.post_type = 'tec_tc_attendee' AND a.post_status <> 'trash' AND o.post_status = 'tec-tc-completed'" )
+				+ self::woo_paid_attendees(),
 		);
 		// phpcs:enable
 		$out['found'] = $out['events'] + $out['venues'] + $out['organizers'] > 0;
 		$out['total'] = $out['events'];
 		return $out;
+	}
+
+	/** Event Tickets Plus attendees whose WooCommerce order is completed or processing (orders table or order posts). */
+	private static function woo_paid_attendees(): int {
+		global $wpdb;
+		$t = $wpdb->prefix . 'wc_orders';
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- counting another plugin's rows
+		if ( get_option( 'woocommerce_custom_orders_table_enabled' ) === 'yes' && $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t ) ) === $t ) {
+			$n = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} a JOIN {$wpdb->postmeta} m ON m.post_id = a.ID AND m.meta_key = '_tribe_wooticket_order' JOIN %i o ON o.id = m.meta_value AND o.status IN ('wc-completed','wc-processing') WHERE a.post_type = 'tribe_wooticket' AND a.post_status <> 'trash'", $t ) );
+		} else {
+			$n = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} a JOIN {$wpdb->postmeta} m ON m.post_id = a.ID AND m.meta_key = '_tribe_wooticket_order' JOIN {$wpdb->posts} o ON o.ID = m.meta_value AND o.post_status IN ('wc-completed','wc-processing') WHERE a.post_type = 'tribe_wooticket' AND a.post_status <> 'trash'" );
+		}
+		// phpcs:enable
+		return $n;
 	}
 
 	public static function ids( array $state, int $offset, int $limit ): array {
