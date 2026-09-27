@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.8.1
+Stable tag: 0.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,9 @@ Yes. Save it as CSV with a header row (title and start are the only required col
 = Can I cancel or move just one date of a recurring event? =
 Yes. Under the rule in the editor sidebar (or the When box in the classic editor) the next few dates are listed; mark one cancelled and it stays on the calendar as cancelled, or move it to another time. Skipped dates, by contrast, disappear entirely.
 
+= Can I sell tickets without Eventbrite's per-ticket fees? =
+Yes, with Beacon Events Pro, as an Eventbrite alternative for tickets you sell from your own site. Buyers pay through your own Stripe account or your WooCommerce checkout, so the only fee is your payment provider's card fee. Eventbrite's US pricing adds a service fee of 3.7% + $1.79 to every paid ticket. Pro is $49 a year for one site and includes a capacity per date, a waitlist, reminder emails and an attendee list. It has one price per event and no reserved seating, so it suits classes, workshops and small events.
+
 = What's in the paid version? =
 Tickets and RSVPs with card payments, attendee export, and priority support. Nothing in the free version moves behind a paywall.
 
@@ -115,6 +118,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 5. Import from The Events Calendar, Events Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.8.2 =
+* The block editor shows a collapsed "Tickets & RSVP" panel on events, saying what the paid add-on does and linking to its page. It only appears while the add-on isn't installed. There are still no notices anywhere in WordPress admin.
 
 = 0.8.1 =
 * One database query less on every page load: the "flush rewrite rules" flag is now kept (set to 0) after activation instead of deleted, since WordPress looks a missing option up again on each request unless a persistent object cache is installed.

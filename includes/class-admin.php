@@ -14,6 +14,16 @@ final class Admin {
 			function () {
 				if ( get_current_screen() && get_current_screen()->post_type === Events::CPT ) {
 					wp_enqueue_script( 'beacon-events-panel', BEACON_URL . 'assets/editor-panel.js', array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-i18n', 'wp-api-fetch' ), BEACON_VERSION, true );
+					wp_add_inline_script(
+						'beacon-events-panel',
+						'window.beaconPanel = ' . wp_json_encode(
+							array(
+								'pro'    => defined( 'BEACON_PRO_VERSION' ),
+								'proUrl' => admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' ),
+							)
+						) . ';',
+						'before'
+					);
 				}
 			}
 		);

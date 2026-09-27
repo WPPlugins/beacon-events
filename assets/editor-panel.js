@@ -103,6 +103,19 @@
 		);
 	}
 	wp.plugins.registerPlugin( 'beacon-when', { render: WhenPanel, icon: 'calendar-alt' } );
+	// Without Pro: a collapsed panel where Pro's own ticket settings would sit. Closed by default, no notice anywhere.
+	var cfg = window.beaconPanel || {};
+	if ( ! cfg.pro && cfg.proUrl ) {
+		wp.plugins.registerPlugin( 'beacon-tickets-info', {
+			icon: 'tickets-alt',
+			render: function () {
+				return el( Panel, { name: 'beacon-tickets-info', title: __( 'Tickets & RSVP', 'beacon-events' ), initialOpen: false },
+					el( 'p', { style: { margin: '0 0 8px' } }, __( 'Let people sign up for this event or buy tickets with Beacon Events Pro. Payments go through your own Stripe account or WooCommerce, with no per-ticket fee on top.', 'beacon-events' ) ),
+					el( 'a', { href: cfg.proUrl }, __( 'See what Pro adds', 'beacon-events' ) )
+				);
+			}
+		} );
+	}
 	// Open the panel by default the first time; after that, respect whatever the user leaves it as.
 	try {
 		var sel = wp.data.select( 'core/edit-post' ), disp = wp.data.dispatch( 'core/edit-post' ), key = 'beacon-when/beacon-when';

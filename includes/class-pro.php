@@ -5,7 +5,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
 /**
- * One "Tickets & RSVP" page under Events describing the paid add-on, and nothing else. No banners on other screens,
+ * One "Tickets & RSVP" page under Events describing the paid add-on, plus a collapsed "Tickets & RSVP" panel in the
+ * event editor that links to it (where Pro's own ticket settings appear once installed). No banners on other screens,
  * no dashboard notices, no counters — the wordpress.org rule and, more to the point, the thing every one-star review
  * in this category complains about. The page hides itself entirely once Pro is installed.
  */
@@ -28,7 +29,7 @@ final class Pro {
 			return; }
 		$features = array(
 			__( 'RSVP — visitors reserve a spot, get a confirmation email with a calendar file, and can cancel themselves. Set a capacity per date and the form shows "3 spots left".', 'beacon-events' ),
-			__( 'Paid tickets through your own Stripe account (Stripe hosts the checkout, card details never touch your site) or through your WooCommerce checkout with every gateway the shop already has.', 'beacon-events' ),
+			__( 'Paid tickets through your own Stripe account (Stripe hosts the checkout, card details never touch your site) or through your WooCommerce checkout with every gateway the shop already has. No per-ticket fee on top: you pay your payment provider\'s card fee and nothing else, unlike ticketing sites that add a service fee to every ticket.', 'beacon-events' ),
 			__( 'Waitlist when a date is full: a cancellation hands the spot to the first person on it. Reminder emails to everyone confirmed the day before.', 'beacon-events' ),
 			__( 'Attendee list per event: filter, cancel, mark someone paid at the door, export CSV.', 'beacon-events' ),
 			__( 'Moving from The Events Calendar? Pro imports your Event Tickets data along with the events: ticket price and capacity, every RSVP and every paid attendee.', 'beacon-events' ),
