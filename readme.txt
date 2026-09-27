@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,9 @@ Next, in this order: a CSV import for attendees, Modern Events Calendar import, 
 = Are recurring events really free? =
 Yes. That's the point.
 
+= Does it work as a church calendar? =
+Yes. Enter the weekly service once as a recurring event, add special services and holidays as single events, and cancel or move one date when plans change. The month view and the upcoming list go on any page, and members can add the whole calendar to their phone with the subscribe link.
+
 = How do I connect Google Calendar? =
 In Google Calendar, open the calendar's settings and copy the "Public address in iCal format". Paste it under Events → Settings → Calendar feeds. It syncs hourly, and you can press "Sync feeds now" any time.
 
@@ -112,6 +115,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 5. Import from The Events Calendar, Events Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.8.1 =
+* One database query less on every page load: the "flush rewrite rules" flag is now kept (set to 0) after activation instead of deleted, since WordPress looks a missing option up again on each request unless a persistent object cache is installed.
 
 = 0.8.0 =
 * Import from All-in-One Event Calendar by Time.ly (closed on wordpress.org in 2025): events, recurring rules and skipped dates, categories with their colours, venues and addresses, contacts, featured images and timezones. "Every day except weekends" rules become a weekly rule on the remaining days. Events that came from calendar feeds keep their feed IDs. Old category, calendar-view and event links are redirected once it is deactivated.
