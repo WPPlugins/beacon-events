@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Pro {
 	const CHECKOUT = 'https://checkout.freemius.com/plugin/39970/plan/68746/';
-	const LEARN    = 'https://checkout.freemius.com/plugin/39970/plan/68746/?trial=paid';
+	const TRIAL    = 'https://checkout.freemius.com/plugin/39970/plan/68746/?trial=free'; // 14 days, no card
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
@@ -50,7 +50,7 @@ final class Pro {
 		) as $label => $price ) {
 			echo '<tr><td>' . esc_html( $label ) . '</td><td>' . esc_html( $price ) . '</td></tr>'; }
 		echo '</tbody></table>';
-		echo '<p><a class="button button-primary button-hero" href="' . esc_url( self::CHECKOUT ) . '" target="_blank" rel="noopener">' . esc_html__( 'See Tickets & RSVP', 'beacon-events' ) . '</a></p>';
+		echo '<p><a class="button button-primary button-hero" href="' . esc_url( self::TRIAL ) . '" target="_blank" rel="noopener">' . esc_html__( 'Start a 14-day free trial', 'beacon-events' ) . '</a> <a style="margin-left:1em;vertical-align:middle" href="' . esc_url( self::CHECKOUT ) . '" target="_blank" rel="noopener">' . esc_html__( 'or buy now', 'beacon-events' ) . '</a></p><p class="description" style="max-width:46em">' . esc_html__( 'The trial needs only your email, no card. When it ends, Pro stops unless you buy a licence; your events and the free plugin keep working.', 'beacon-events' ) . '</p>';
 		echo '<p class="description" style="max-width:46em">' . esc_html__( '14-day money-back guarantee. If your licence lapses, your events and tickets keep working — you just stop getting updates and support.', 'beacon-events' ) . '</p>';
 		echo '</div>';
 	}

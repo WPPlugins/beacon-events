@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.8.2
+Stable tag: 0.8.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,7 +57,7 @@ Add the **Events** block and choose list, month or day in the sidebar, or the **
 
 = Tickets and RSVP =
 
-Free covers the calendar. If you need people to sign up or pay — RSVP with capacity per date, paid tickets through Stripe or your WooCommerce checkout, a waitlist when a date is full, reminder emails the day before, attendee lists with CSV export, visitor-submitted events — there is a paid add-on, Beacon Events Pro. Nothing in the free plugin is time-limited, crippled or nagged.
+Free covers the calendar. If you need people to sign up or pay — RSVP with capacity per date, paid tickets through Stripe or your WooCommerce checkout, a waitlist when a date is full, reminder emails the day before, attendee lists with CSV export, visitor-submitted events — there is a paid add-on, Beacon Events Pro, with a 14-day free trial that needs no card. Nothing in the free plugin is time-limited, crippled or nagged.
 
 = Setup in five minutes =
 
@@ -107,7 +107,7 @@ Yes. Under the rule in the editor sidebar (or the When box in the classic editor
 Yes, with Beacon Events Pro, as an Eventbrite alternative for tickets you sell from your own site. Buyers pay through your own Stripe account or your WooCommerce checkout, so the only fee is your payment provider's card fee. Eventbrite's US pricing adds a service fee of 3.7% + $1.79 to every paid ticket. Pro is $49 a year for one site and includes a capacity per date, a waitlist, reminder emails and an attendee list. It has one price per event and no reserved seating, so it suits classes, workshops and small events.
 
 = What's in the paid version? =
-Tickets and RSVPs with card payments, attendee export, and priority support. Nothing in the free version moves behind a paywall.
+Tickets and RSVPs with card payments, attendee export, and priority support. You can try it free for 14 days without a card. Nothing in the free version moves behind a paywall.
 
 == Screenshots ==
 
@@ -118,6 +118,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. Not
 5. Import from The Events Calendar, Events Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.8.3 =
+* The paid add-on can now be tried free for 14 days with just an email, no card. The Tickets & RSVP page and the editor panel link to the trial.
 
 = 0.8.2 =
 * The block editor shows a collapsed "Tickets & RSVP" panel on events, saying what the paid add-on does and linking to its page. It only appears while the add-on isn't installed. There are still no notices anywhere in WordPress admin.

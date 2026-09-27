@@ -110,7 +110,7 @@
 			icon: 'tickets-alt',
 			render: function () {
 				return el( Panel, { name: 'beacon-tickets-info', title: __( 'Tickets & RSVP', 'beacon-events' ), initialOpen: false },
-					el( 'p', { style: { margin: '0 0 8px' } }, __( 'Let people sign up for this event or buy tickets with Beacon Events Pro. Payments go through your own Stripe account or WooCommerce, with no per-ticket fee on top.', 'beacon-events' ) ),
+					el( 'p', { style: { margin: '0 0 8px' } }, __( 'Let people sign up for this event or buy tickets with Beacon Events Pro. Payments go through your own Stripe account or WooCommerce, with no per-ticket fee on top. Try it free for 14 days, no card needed.', 'beacon-events' ) ),
 					el( 'a', { href: cfg.proUrl }, __( 'See what Pro adds', 'beacon-events' ) )
 				);
 			}
