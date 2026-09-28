@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.1
+Stable tag: 0.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,10 @@ No. The stylesheet only does layout. Colours, fonts and spacing inherit from you
 = Can I move my events from The Events Calendar or Events Manager? =
 Yes. Events → Import / Export finds what either plugin stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Old event, venue and category links are redirected to the imported items.
 
+Watch the import from The Events Calendar, tickets and attendees included:
+
+https://www.youtube.com/watch?v=_4tAJjVqA-Y
+
 = All-in-One Event Calendar (Time.ly) was removed from wordpress.org. Can I move my events? =
 Yes. Its events stay in your database, and Events → Import / Export reads them directly, even with All-in-One Event Calendar still active or already deactivated. Events, categories with their colours, venues with addresses, contacts, featured images, timezones, recurring rules and skipped dates come across; "every weekday" rules become a weekly rule on those days. Events it pulled in from calendar feeds keep their feed IDs, so adding the same feed under Events → Settings adopts them instead of duplicating them. Its old category and calendar-view links are redirected, and the report tells you which page used to show the calendar.
 
@@ -118,6 +122,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.9.2 =
+* FAQ: a short video of the import from The Events Calendar.
 
 = 0.9.1 =
 * The Tickets & RSVP page and FAQ mention QR tickets with phone check-in (Beacon Events Pro 0.7.0).
