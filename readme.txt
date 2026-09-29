@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.10.1
+Stable tag: 0.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 * **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
 * **Export.** Every event has "Add to calendar (.ics)" and "Add to Google Calendar" links, and your whole calendar has a subscribable feed.
-* **Moving from The Events Calendar, Events Manager, Modern Events Calendar or All-in-One Event Calendar?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
+* **Moving from The Events Calendar, Events Manager, Modern Events Calendar, WP Event Manager or All-in-One Event Calendar?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
 * **Uninstalls clean.** Turn on "delete all data on uninstall" and the plugin removes everything it created — events, venues, categories, settings, its table.
 
 = External services =
@@ -95,6 +95,9 @@ Watch the import from The Events Calendar, tickets and attendees included:
 
 https://www.youtube.com/watch?v=_4tAJjVqA-Y
 
+= Can I move my events from WP Event Manager? =
+Yes, with WP Event Manager still active or already deactivated. Events → Import / Export copies events (past "expired" ones come across as past events), venues with the address you entered on each event, organizers, categories and event types (types become categories), featured images or banners, per-event timezones and the online flag. Its /event/… and /event-category/… links already match Beacon's, and /event-type/… links are redirected to the category they became. Anything its paid add-ons created, like ticket sales and registrations, is not imported; the ticket type and price are kept on each event for reference.
+
 = Can I move my events from Modern Events Calendar (MEC)? =
 Yes, from MEC Lite or Pro, with MEC still active or already deactivated. Events → Import / Export copies events, venues with their addresses, organizers, categories with their colours, featured images, timezones and repeat rules: daily, weekly or every few weeks, weekdays, weekends, chosen weekdays, monthly, yearly and "first/last weekday of the month", with the end date or number of repeats and the dates you skipped. Events marked "moved online" keep their join link. Two things don't carry over fully, and the report tells you which events they affect: repeats on a hand-picked list of dates import their first date, and a month rule with several weekdays keeps the first one. MEC bookings and tickets are not imported. Once MEC is deactivated, its event and category links are redirected to the imported ones, including custom slugs you set in MEC's settings.
 
@@ -128,9 +131,12 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 2. The list view, grouped by day.
 3. Editing an event: when, how often, where — in one box.
 4. Feeds and the sync log.
-5. Import from The Events Calendar, Events Manager, Modern Events Calendar or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
+5. Import from The Events Calendar, Events Manager, Modern Events Calendar, WP Event Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.11.0 =
+* Import from WP Event Manager: events (including past "expired" ones), venues with the address from each event, organizers, categories and event types, featured images or banners, per-event timezones and the online flag. /event-type/… links are redirected once WP Event Manager is deactivated.
 
 = 0.10.1 =
 * Modern Events Calendar import: old event and category links are also redirected when the site used custom slugs in MEC's settings (for example /classes/… instead of /events/…).
