@@ -336,6 +336,8 @@ final class Import {
 				'exdates'    => array(),
 				'online'     => false,
 				'online_url' => '',
+				'link'       => '',
+				'link_label' => '',
 				'venue'      => null,
 				'organizers' => array(),
 				'categories' => array(),
@@ -397,6 +399,9 @@ final class Import {
 		update_post_meta( $id, Events::META['exdates'], implode( ',', array_unique( (array) $n['exdates'] ) ) );
 		update_post_meta( $id, Events::META['online'], $n['online'] ? '1' : '0' );
 		update_post_meta( $id, Events::META['online_url'], (string) $n['online_url'] );
+		[ $link, $label ] = self::link_from( $n );
+		update_post_meta( $id, Events::META['link'], $link );
+		update_post_meta( $id, Events::META['link_label'], $label );
 		if ( $n['thumbnail_id'] ) {
 			set_post_thumbnail( $id, (int) $n['thumbnail_id'] );
 		} elseif ( $n['image_url'] && ! has_post_thumbnail( $id ) ) {
@@ -443,6 +448,29 @@ final class Import {
 	}
 
 	/* ---------------- shared helpers ---------------- */
+
+	/**
+	 * The event's outside link: the one the source gave explicitly, else the URL each source keeps for it (The Events
+	 * Calendar's event website, All-in-One's ticket URL, MEC's "more info", EventON's external link, WP Event Manager's
+	 * registration link). Visitors used these as the "buy tickets" button, so they must survive a migration.
+	 */
+	private static function link_from( array $n ): array {
+		$ok = fn( $u ) => is_string( $u ) && preg_match( '#^https?://#i', trim( $u ) ) ? esc_url_raw( trim( $u ) ) : '';
+		if ( $ok( $n['link'] ?? '' ) ) {
+			return array( $ok( $n['link'] ), sanitize_text_field( (string) ( $n['link_label'] ?? '' ) ) ); }
+		$x = (array) ( $n['extra'] ?? array() );
+		foreach ( array(
+			'ticket_url'   => __( 'Tickets', 'beacon-events' ),
+			'url'          => '',
+			'more_info'    => '',
+			'link'         => '',
+			'registration' => __( 'Register', 'beacon-events' ),
+		) as $k => $label ) {
+			if ( $ok( $x[ $k ] ?? '' ) ) {
+				return array( $ok( $x[ $k ] ), $label ); }
+		}
+		return array( '', '' );
+	}
 
 	/** "2026-10-06 18:00:00" → "2026-10-06 18:00"; anything else → "". */
 	public static function minute( string $s ): string {

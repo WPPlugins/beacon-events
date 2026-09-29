@@ -410,10 +410,24 @@ final class Ics {
 			$id   = (int) $r['event_id'];
 			$fmt  = fn( $u ) => gmdate( 'Ymd\THis\Z', strtotime( $u . ' UTC' ) );
 			$out .= "BEGIN:VEVENT\r\nUID:beacon-$id-" . gmdate( 'Ymd', strtotime( $r['start_utc'] . ' UTC' ) ) . '@' . wp_parse_url( home_url(), PHP_URL_HOST ) . "\r\nDTSTAMP:" . gmdate( 'Ymd\THis\Z' ) . "\r\n";
-			$out .= (int) $r['all_day'] ? 'DTSTART;VALUE=DATE:' . gmdate( 'Ymd', strtotime( $r['start_utc'] . ' UTC' ) ) . "\r\n" : 'DTSTART:' . $fmt( $r['start_utc'] ) . "\r\nDTEND:" . $fmt( $r['end_utc'] ) . "\r\n";
+			if ( (int) $r['all_day'] ) {
+				// All-day dates are the event's own local dates (its midnight is the previous day in UTC east of Greenwich);
+				// DTEND is exclusive, so a one-day event ends the next day.
+				$ymd  = fn( $u ) => ( new \DateTimeImmutable( $u, new \DateTimeZone( 'UTC' ) ) )->setTimezone( Events::tz_of( $id ) );
+				$out .= 'DTSTART;VALUE=DATE:' . $ymd( $r['start_utc'] )->format( 'Ymd' ) . "\r\nDTEND;VALUE=DATE:" . $ymd( $r['end_utc'] ?: $r['start_utc'] )->modify( '+1 day' )->format( 'Ymd' ) . "\r\n";
+			} else {
+				$out .= 'DTSTART:' . $fmt( $r['start_utc'] ) . "\r\nDTEND:" . $fmt( $r['end_utc'] ) . "\r\n";
+			}
 			$loc  = Views::location( $id );
 			$join = get_post_meta( $id, Events::META['online'], true ) === '1' ? (string) get_post_meta( $id, Events::META['online_url'], true ) : '';
-			$out .= 'SUMMARY:' . $esc( $r['post_title'] ) . "\r\n" . ( $loc ? 'LOCATION:' . $esc( $loc ) . "\r\n" : '' ) . ( $join ? 'DESCRIPTION:' . $esc( __( 'Join online:', 'beacon-events' ) . ' ' . $join ) . "\r\n" : '' ) . 'URL:' . esc_url_raw( get_permalink( $id ) ) . "\r\nEND:VEVENT\r\n";
+			$link = (string) get_post_meta( $id, Events::META['link'], true );
+			$desc = array_filter(
+				array(
+					$join ? __( 'Join online:', 'beacon-events' ) . ' ' . $join : '',
+					$link ? Views::link_label( array( 'link_label' => get_post_meta( $id, Events::META['link_label'], true ) ) ) . ': ' . $link : '',
+				)
+			);
+			$out .= 'SUMMARY:' . $esc( $r['post_title'] ) . "\r\n" . ( $loc ? 'LOCATION:' . $esc( $loc ) . "\r\n" : '' ) . ( $desc ? 'DESCRIPTION:' . $esc( implode( "\n", $desc ) ) . "\r\n" : '' ) . 'URL:' . esc_url_raw( get_permalink( $id ) ) . "\r\nEND:VEVENT\r\n";
 		}
 		$out .= "END:VCALENDAR\r\n";
 		nocache_headers();

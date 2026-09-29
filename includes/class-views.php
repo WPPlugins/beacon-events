@@ -467,6 +467,20 @@ final class Views {
 		return esc_html( $t . self::zone_label( $s ) );
 	}
 
+	/** The event's link text: what the organizer typed, else "Tickets & info". */
+	public static function link_label( array $e ): string {
+		return trim( (string) ( $e['link_label'] ?? '' ) ) !== '' ? trim( (string) $e['link_label'] ) : __( 'Tickets & info', 'beacon-events' );
+	}
+
+	/** " · Tickets & info" after a list row when the event links out; ''. */
+	private static function row_link( int $id ): string {
+		$url = (string) get_post_meta( $id, Events::META['link'], true );
+		if ( $url === '' ) {
+			return ''; }
+		$label = self::link_label( array( 'link_label' => get_post_meta( $id, Events::META['link_label'], true ) ) );
+		return ' <a class="beacon-row-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html( $label ) . '</a>';
+	}
+
 	/** Start time only (month cells), in the event's zone. Escaped. */
 	private static function when_start( array $r ): string {
 		$s = self::local( $r['start_utc'], (int) $r['event_id'] );
@@ -592,7 +606,7 @@ final class Views {
 				$out  .= '<section class="beacon-day"><h3 class="beacon-day-heading">' . esc_html( wp_date( 'l, F j', $s->getTimestamp(), $s->getTimezone() ) ) . '</h3><ul class="beacon-day-events">'; }
 			$id    = (int) $r['event_id'];
 			$venue = self::venue( $id );
-			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</li>';
+			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . self::row_link( $id ) . '</li>';
 		}
 		return $out . '</ul></section></div>';
 	}
@@ -721,6 +735,8 @@ final class Views {
 		$where = self::where( $id );
 		if ( $where ) {
 			$rows .= '<div class="beacon-detail"><span class="beacon-detail-label">' . esc_html__( 'Where', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . $where . '</span></div>'; }
+		if ( $e['link'] ) {
+			$rows .= '<div class="beacon-detail beacon-link-row"><a class="beacon-link wp-element-button" href="' . esc_url( $e['link'] ) . '" target="_blank" rel="noopener">' . esc_html( self::link_label( $e ) ) . '</a></div>'; }
 		$rows .= '<div class="beacon-detail beacon-add"><a class="beacon-ical" href="' . esc_url( add_query_arg( array( 'beacon_ical' => $id ), home_url( '/' ) ) ) . '">' . esc_html__( 'Add to calendar (.ics)', 'beacon-events' ) . '</a> <a class="beacon-google" href="' . esc_url( self::google_url( $id ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Add to Google Calendar', 'beacon-events' ) . '</a></div>';
 		wp_enqueue_style( 'beacon-events' );
 		return '<div class="beacon-single">' . $rows . '</div>';

@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.14.1
+Stable tag: 0.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,11 +12,11 @@ Free events calendar with recurring events, Google Calendar and ICS sync, and on
 
 == Description ==
 
-Beacon Events is an events calendar that does the basics properly and doesn't charge you for them. **[See it running](https://store-safety.duckdns.org/demo/)** on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
+Beacon Events is an events calendar that does the basics properly and doesn't charge you for them. **[See it running](https://beacon-events.duckdns.org/demo/)** on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
 
 https://www.youtube.com/watch?v=_X5LTwl0Y3I
 
-**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios with a class schedule that repeats every week. Libraries and schools with story times, term dates and board meetings. Cooking schools, paint and sip studios, pottery, glass and craft studios, makerspaces and nature centers selling workshop tickets. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
+**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios with a class schedule that repeats every week. Libraries and schools with story times, term dates and board meetings. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries and farms with tastings, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
 
 Recurring rules use the iCalendar RRULE standard, the same format Google Calendar and Outlook use, so a rule like "second Tuesday of the month" round-trips with calendar apps.
 
@@ -91,7 +91,7 @@ It's set to draft on your site and the removal is written to the sync log. You d
 No. The stylesheet only does layout. Colours, fonts and spacing inherit from your theme.
 
 = Can I move my events from The Events Calendar or Events Manager? =
-Yes. Events → Import / Export finds what either plugin stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Old event, venue and category links are redirected to the imported items.
+Yes, and the migration is one click. Events → Import / Export finds what either plugin stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Old event, venue and category links are redirected to the imported items.
 
 Watch the import from The Events Calendar, tickets and attendees included:
 
@@ -127,6 +127,9 @@ Yes, with Beacon Events Pro. Each class gets a capacity so it shows sold out on 
 = Is there a ticket scanner for check-in at the door? =
 Yes, in Beacon Events Pro. Every ticket email links to a ticket page with a QR code. Scan it with your phone's own camera while logged in to your site and the guest is checked in, with a clear warning if the ticket was already used or cancelled. No separate app is needed, and you can also print a door list.
 
+= Can an event link to tickets I sell somewhere else, like Eventbrite or Square? =
+Yes. Every event has an optional "Tickets & info" link with its own button text ("Buy on Eventbrite", "Book on Square", "Register"). It shows as a button on the event page, next to the event in lists, and in the calendar feed. When you import from The Events Calendar, All-in-One Event Calendar, Modern Events Calendar, EventON or WP Event Manager, the ticket or website link each event had comes across as this button, so nothing your visitors clicked goes missing.
+
 = Can I sell tickets without Eventbrite's per-ticket fees? =
 Yes, with Beacon Events Pro, as an Eventbrite alternative for tickets you sell from your own site. Buyers pay through your own Stripe account or your WooCommerce checkout, so the only fee is your payment provider's card fee. Eventbrite's US pricing adds a service fee of 3.7% + $1.79 to every paid ticket. Pro is $49 a year for one site and includes a capacity per date, a waitlist, reminder emails, an attendee list, QR tickets you scan at the door with a phone, and a printable door list. Each event can have several ticket types, like early bird and VIP, with their own prices and capacities. There is no reserved seating, so it suits classes, workshops and small events.
 
@@ -142,6 +145,11 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.15.0 =
+* New: a "Tickets & info" link on every event, with its own button text, for tickets sold on Eventbrite, Square or anywhere else. It shows on the event page, in lists and in the calendar feed, can be set in both editors and in CSV files (link, link_label), and imports fill it from the ticket or website link each source plugin kept (before, those links were saved but not shown).
+* Fixed: all-day events in the calendar feed (.ics) were dated a day early for sites in timezones ahead of UTC (Europe, Asia, Australia), and multi-day all-day events lost their end date. Feeds now use each event's own local dates.
+* The demo moved to https://beacon-events.duckdns.org/demo/.
 
 = 0.14.1 =
 * Fixed: events whose own timezone differs from the site's were shown in the site's time in lists, the month grid, the day view and on the event page (the one-line summary already used the event's zone), and an all-day event could land on the day before in the month grid. Every view now shows an event in its own timezone, with the zone's abbreviation (for example EDT) only when its clock differs from the site's. The month and day views also catch events near midnight in other zones.

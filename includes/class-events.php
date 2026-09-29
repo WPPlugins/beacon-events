@@ -17,6 +17,8 @@ final class Events {
 		'online'     => '_beacon_online',
 		'online_url' => '_beacon_online_url',
 		'overrides'  => '_beacon_overrides',
+		'link'       => '_beacon_link',        // "Tickets & info" button: an outside ticket page (Eventbrite, Square…) or website
+		'link_label' => '_beacon_link_label',
 	);
 	const HORIZON = '_beacon_horizon';              // last date a series was materialised to (Y-m-d)
 	const REFRESH = 'beacon_refresh_occurrences';   // daily: keeps every open-ended series two years ahead
@@ -113,6 +115,7 @@ final class Events {
 		);
 		$sanitize = array(
 			'online_url' => 'esc_url_raw',
+			'link'       => 'esc_url_raw',
 			'overrides'  => array( __CLASS__, 'sanitize_overrides' ),
 		);
 		foreach ( self::META as $name => $key ) {
@@ -130,6 +133,15 @@ final class Events {
 		}
 	}
 
+	/** The zone an event's times are entered in (its own, else the site's). */
+	public static function tz_of( int $event_id ): \DateTimeZone {
+		$name = (string) get_post_meta( $event_id, self::META['tz'], true );
+		try {
+			return $name !== '' ? new \DateTimeZone( $name ) : wp_timezone();
+		} catch ( \Exception $x ) {
+			return wp_timezone(); }
+	}
+
 	/** Read event meta with safe defaults. Times are stored as site-local "Y-m-d H:i" plus a timezone name. */
 	public static function get( int $event_id ): array {
 		$m = fn( $k ) => (string) get_post_meta( $event_id, self::META[ $k ], true );
@@ -142,6 +154,8 @@ final class Events {
 			'exdates'    => $m( 'exdates' ),
 			'online'     => $m( 'online' ) === '1',
 			'online_url' => $m( 'online_url' ),
+			'link'       => $m( 'link' ),
+			'link_label' => $m( 'link_label' ),
 			'overrides'  => self::decode_overrides( $m( 'overrides' ) ),
 		);
 	}

@@ -133,6 +133,8 @@ final class Admin {
 		echo '<div><label>' . esc_html__( 'Or ends on', 'beacon-events' ) . '</label><input type="date" name="beacon[until]" value="' . esc_attr( $r['UNTIL'] ?? '' ) . '"></div>';
 		echo '<div class="beacon-full"><label>' . esc_html__( 'Skip these dates', 'beacon-events' ) . '</label><input type="text" name="beacon[exdates]" value="' . esc_attr( $e['exdates'] ) . '" placeholder="2026-12-25, 2027-01-01"></div>';
 		echo '<div class="beacon-full beacon-online"><label><input type="checkbox" name="beacon[online]" value="1" ' . checked( $e['online'], true, false ) . '> ' . esc_html__( 'Online event', 'beacon-events' ) . '</label><input type="url" name="beacon[online_url]" value="' . esc_attr( $e['online_url'] ) . '" placeholder="' . esc_attr__( 'Meeting link, e.g. https://zoom.us/j/…', 'beacon-events' ) . '"></div>';
+		echo '<div class="beacon-full"><label>' . esc_html__( 'Tickets & info link', 'beacon-events' ) . '</label><input type="url" name="beacon[link]" value="' . esc_attr( $e['link'] ) . '" placeholder="' . esc_attr__( 'e.g. your Eventbrite or Square page', 'beacon-events' ) . '"></div>';
+		echo '<div><label>' . esc_html__( 'Button text', 'beacon-events' ) . '</label><input type="text" name="beacon[link_label]" value="' . esc_attr( $e['link_label'] ) . '" placeholder="' . esc_attr__( 'Tickets & info', 'beacon-events' ) . '"></div>';
 		echo '</div><p class="beacon-sentence">' . esc_html( Recurrence::describe( $e['rrule'] ) ) . '</p>';
 		// Per-date changes: cancel one date or move it, without touching the rule. Rows come from the last save.
 		$occ = $e['rrule'] ? Events::occurrences_for_edit( $post->ID, 8 ) : array();
@@ -273,6 +275,8 @@ final class Admin {
 		update_post_meta( $post_id, Events::META['exdates'], $ex );
 		update_post_meta( $post_id, Events::META['online'], empty( $in['online'] ) ? '0' : '1' );
 		update_post_meta( $post_id, Events::META['online_url'], esc_url_raw( (string) ( $in['online_url'] ?? '' ) ) );
+		update_post_meta( $post_id, Events::META['link'], esc_url_raw( (string) ( $in['link'] ?? '' ) ) );
+		update_post_meta( $post_id, Events::META['link_label'], sanitize_text_field( (string) ( $in['link_label'] ?? '' ) ) );
 		// Per-date changes: the box shows the next few dates; overrides for dates it did not show are kept as they were.
 		$ov = Events::get( $post_id )['overrides'];
 		foreach ( (array) ( $in['ov'] ?? array() ) as $ymd => $row ) {

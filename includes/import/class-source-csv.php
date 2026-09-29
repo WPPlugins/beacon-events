@@ -15,7 +15,7 @@ use Beacon\Views;
  */
 final class Source_CSV {
 	const KEY     = 'csv';
-	const COLUMNS = array( 'uid', 'title', 'start', 'end', 'all_day', 'timezone', 'repeat', 'skip_dates', 'venue', 'address', 'organizer', 'categories', 'online', 'online_url', 'status', 'excerpt', 'description', 'image_url', 'slug' );
+	const COLUMNS = array( 'uid', 'title', 'start', 'end', 'all_day', 'timezone', 'repeat', 'skip_dates', 'venue', 'address', 'organizer', 'categories', 'online', 'online_url', 'status', 'excerpt', 'description', 'image_url', 'slug', 'link', 'link_label' );
 
 	public static function label(): string {
 		return __( 'CSV file', 'beacon-events' ); }
@@ -162,6 +162,8 @@ final class Source_CSV {
 			'exdates'    => array_values( array_filter( array_map( fn( $d ) => preg_match( '/^\d{4}-\d{2}-\d{2}$/', trim( $d ) ) ? trim( $d ) : '', preg_split( '/[|;,]/', $g( 'skip_dates' ) !== '' ? $g( 'skip_dates' ) : $g( 'exdates' ) ) ) ) ),
 			'online'     => in_array( strtolower( $g( 'online' ) ), array( '1', 'yes', 'true', 'y' ), true ),
 			'online_url' => esc_url_raw( $g( 'online_url' ) ),
+			'link'       => esc_url_raw( $g( 'link' ) ),
+			'link_label' => $g( 'link_label' ),
 			'venue'      => $g( 'venue' ) !== '' ? array(
 				'name'    => $g( 'venue' ),
 				'address' => $g( 'address' ),
@@ -224,6 +226,8 @@ final class Source_CSV {
 				$p->post_content,
 				(string) get_the_post_thumbnail_url( $id, 'full' ),
 				$p->post_name,
+				$e['link'],
+				$e['link_label'],
 			);
 			// spreadsheet formula injection guard: a leading =, +, -, @ becomes text
 			fputcsv( $out, array_map( fn( $v ) => preg_match( '/^[=+\-@]/', (string) $v ) ? "'" . $v : $v, $row ) );
