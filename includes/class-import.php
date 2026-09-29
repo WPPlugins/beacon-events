@@ -11,6 +11,7 @@ use Beacon\Import\Source_EVENTON;
 use Beacon\Import\Source_MEC;
 use Beacon\Import\Source_TEC;
 use Beacon\Import\Source_WPEM;
+use Beacon\Import\Source_WPEMS;
 
 /**
  * Events → Import: move a site off another events plugin, or bring a spreadsheet in, in one click.
@@ -42,6 +43,7 @@ final class Import {
 			Source_MEC::KEY   => Source_MEC::class,
 			Source_WPEM::KEY  => Source_WPEM::class,
 			Source_EVENTON::KEY => Source_EVENTON::class,
+			Source_WPEMS::KEY => Source_WPEMS::class,
 			Source_CSV::KEY   => Source_CSV::class,
 		);
 	}
@@ -618,6 +620,8 @@ final class Import {
 	 * import (option beacon_mec_links) and used instead.
 	 * WP Event Manager: /event/ and /event-category/ already match; /event-type/<slug> → the category it became.
 	 * EventON: /events/<slug> via the EM rule; /event-location/, /event-organizer/ → venue / organizer; /event-type(_N)/.
+	 * WP Events Manager (ThimPress): /events/<slug> via the EM rule; /tp-event-category/ and /tp-event-type/ → category;
+	 * /tp-event-tag/ → the events archive (tags are not imported).
 	 */
 	public static function legacy_redirects(): void {
 		if ( is_admin() || wp_doing_ajax() ) {
@@ -632,7 +636,8 @@ final class Import {
 			$to = (string) get_post_type_archive_link( Events::CPT );
 		} elseif ( preg_match( '#^locations/([^/]+)/?$#', $path, $m ) && ! class_exists( 'EM_Location' ) ) {
 			$to = self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) );
-		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) ) {
+		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) && ! is_singular( array( 'mec-events', 'ajde_events', 'tp_event' ) ) ) {
+			// (MEC, EventON and WP Events Manager use /events/<slug> too: leave their pages alone while they are still active)
 			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
 			if ( $p && $p->post_status === 'publish' ) {
 				$to = (string) get_permalink( $p ); }
@@ -650,6 +655,11 @@ final class Import {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( ! class_exists( 'EventON' ) && preg_match( '#^event-(location|organizer)/([^/]+)#', $path, $m ) ) {
 			$to = self::term_link_by_slug( 'location' === $m[1] ? 'beacon_venue' : 'beacon_organizer', sanitize_title( $m[2] ) );
+		} elseif ( ! defined( 'WPEMS_MAIN_FILE' ) && preg_match( '#^tp-event-(category|type)/([^/]+)#', $path, $m ) ) {
+			// WP Events Manager (ThimPress): categories and event types were imported as categories
+			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[2] ) );
+		} elseif ( ! defined( 'WPEMS_MAIN_FILE' ) && is_404() && preg_match( '#^tp-event-tag/#', $path ) ) {
+			$to = (string) get_post_type_archive_link( Events::CPT );
 		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && preg_match( '#^events_categories/([^/]+)#', $path, $m ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && is_404() && preg_match( '#^events_tags/#', $path ) ) {
@@ -679,7 +689,7 @@ final class Import {
 	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
 		$term = get_term_by( 'slug', $slug, $taxonomy );
 		if ( ! $term ) {
-			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_csv_slug' ) as $key ) {
+			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_wpems_slug', '_beacon_csv_slug' ) as $key ) {
 				$found = get_terms(
 					array(
 						'taxonomy'   => $taxonomy,

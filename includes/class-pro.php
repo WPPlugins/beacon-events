@@ -33,7 +33,7 @@ final class Pro {
 			__( 'Several ticket types per event, such as early bird, general and VIP, each with its own price and capacity.', 'beacon-events' ),
 			__( 'Waitlist when a date is full: a cancellation hands the spot to the first person on it. Reminder emails to everyone confirmed the day before.', 'beacon-events' ),
 			__( 'Attendee list per event: filter, cancel, mark someone paid, export CSV. Every ticket has a QR code: scan it at the door with your phone camera to check people in, or print a door list for each date.', 'beacon-events' ),
-			__( 'Moving from The Events Calendar? Pro imports your Event Tickets data along with the events: ticket price and capacity, every RSVP and every paid attendee, including Event Tickets Plus orders paid through WooCommerce.', 'beacon-events' ),
+			__( 'Moving from The Events Calendar or WP Events Manager (ThimPress)? Pro imports your tickets and attendees along with the events: ticket price and capacity, every RSVP, every paid attendee (Event Tickets Plus orders paid through WooCommerce included) and every completed booking.', 'beacon-events' ),
 			__( 'Let visitors submit events from a page on your site. They arrive as drafts for you to approve.', 'beacon-events' ),
 			__( 'Email support, answered by the person who wrote the plugin.', 'beacon-events' ),
 		);
