@@ -656,7 +656,11 @@ final class Import {
 		if ( is_admin() || wp_doing_ajax() ) {
 			return; }
 		$path = trim( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- path only, matched against fixed patterns below
-		$to   = '';
+		// WordPress in a subfolder (example.org/site/): match the part after the site's own path
+		$home = trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+		if ( $home !== '' && strpos( $path . '/', $home . '/' ) === 0 ) {
+			$path = trim( (string) substr( $path, strlen( $home ) ), '/' ); }
+		$to = '';
 		// Not only on a 404: Events Manager leaves placeholder pages named "events" / "locations" behind, which make
 		// WordPress answer these URLs with something other than a 404. A redirect happens only when the target exists.
 		if ( preg_match( '#^events/categor(?:y|ies)/([^/]+)#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && ! class_exists( 'EM_Event' ) ) {

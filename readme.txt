@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.17.1
+Stable tag: 0.17.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -162,6 +162,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.17.2 =
+* Fixed: on sites where WordPress lives in a subfolder (example.org/site/), none of the old links from other calendar plugins were redirected after an import. They are now.
 
 = 0.17.1 =
 * Moving from The Events Calendar Pro: its per-date URLs (/event/yoga/2026-10-06/) and "all dates" pages now redirect to the event, and its week, photo, map, summary and day URLs (/events/2026-10-06/) and tag pages to your calendar page (or the events list when there is none). Before, several of them returned "not found", and WordPress's own guess could send /events/week/ to any event whose name starts with "week".
