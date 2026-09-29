@@ -60,7 +60,11 @@ final class Admin {
 			function ( $col, $id ) {
 				$e = Events::get( $id );
 				if ( $col === 'beacon_when' ) {
-					echo esc_html( $e['start'] ? $e['start'] . ( $e['end'] ? ' → ' . $e['end'] : '' ) : '—' ); }
+					if ( $e['start'] ) {
+						echo esc_html( $e['start'] . ( $e['end'] ? ' → ' . $e['end'] : '' ) );
+					} else {
+						echo '<span style="color:#b32d2e">' . esc_html__( 'No start date: not on the calendar', 'beacon-events' ) . '</span>'; }
+				}
 				if ( $col === 'beacon_repeat' ) {
 					echo esc_html( Recurrence::describe( $e['rrule'] ) ); }
 			},
@@ -93,6 +97,14 @@ final class Admin {
 			return; }
 		wp_register_style( 'beacon-events-admin', false, array(), BEACON_VERSION );
 		wp_enqueue_style( 'beacon-events-admin' );
+		// Classic editor: a US date and time without AM/PM (or any half-filled date) is empty to the browser, so the form
+		// would save nothing while the field still shows what was typed. Warn under the field and stop the save.
+		wp_register_script( 'beacon-events-when', false, array(), BEACON_VERSION, true );
+		wp_enqueue_script( 'beacon-events-when' );
+		wp_add_inline_script(
+			'beacon-events-when',
+			'(function(){var box=document.getElementById("beacon_when"),form=document.getElementById("post");if(!box||!form)return;var msg=' . wp_json_encode( __( 'Not saved yet: fill in every part of the date and time, including AM or PM if it shows.', 'beacon-events' ) ) . ';function check(i){var bad=!!(i.validity&&i.validity.badInput),n=i.parentNode.querySelector(".beacon-date-warning");if(bad&&!n){n=document.createElement("p");n.className="beacon-date-warning";n.setAttribute("role","alert");n.style.cssText="color:#b32d2e;margin:4px 0 0";n.textContent=msg;i.parentNode.appendChild(n);}if(!bad&&n){n.parentNode.removeChild(n);}return bad;}var fields=box.querySelectorAll("input[type=datetime-local],input[type=date]");Array.prototype.forEach.call(fields,function(i){["input","keyup","blur"].forEach(function(t){i.addEventListener(t,function(){check(i);});});});form.addEventListener("submit",function(e){var first=null;Array.prototype.forEach.call(fields,function(i){if(check(i)&&!first){first=i;}});if(first){e.preventDefault();e.stopImmediatePropagation();first.focus();}},true);})();'
+		);
 		wp_add_inline_style( 'beacon-events-admin', '.beacon-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;max-width:760px}.beacon-grid label{display:block;font-weight:600;margin-bottom:3px}.beacon-grid input,.beacon-grid select{width:100%}.beacon-sentence{margin-top:10px;color:#50575e}.beacon-days label{font-weight:400;display:inline-block;margin-right:10px}.beacon-days>label:first-child{font-weight:600;display:block}.beacon-full{grid-column:1/-1}.beacon-online input[type=url]{margin-top:4px}.beacon-dates-title{margin:16px 0 4px}.beacon-dates{max-width:760px}.beacon-dates input{width:100%}' );
 	}
 

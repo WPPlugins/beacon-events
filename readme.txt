@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.18.0
+Stable tag: 0.18.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.18.1 =
+* Fixed: in Chrome and Edge, a date and time typed or picked without the AM/PM part (or any half-filled date) looked filled in but was saved as empty, so the event never showed on the calendar. The When panel and the classic box now say "Not saved yet" under the field and hold Save until it is complete, and the Events list shows "No start date: not on the calendar" for any event without one. Thanks to hollysears for the report.
 
 = 0.18.0 =
 * Combine repeating events that were entered one date at a time. Events → Import / Export (and `wp beacon combine`) finds groups with the same title, time, length and venue on a daily, weekly, every-n-weeks, nth-weekday or day-of-month pattern, proves the pattern against the real dates, and turns each group you tick into one repeating event: missing dates become skipped dates, descriptions, images, links and categories are kept, the copies go to the trash and their old links redirect. Importing again leaves combined events as they are.

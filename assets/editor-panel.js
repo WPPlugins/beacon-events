@@ -40,6 +40,23 @@
 		return s;
 	}
 
+	// Chrome and Edge show a US date and time as "10/06/2026, 06:00 --" until AM or PM is picked, and until every part
+	// is filled the field's value is empty: what you typed stays on screen but nothing reaches the post. A user lost the
+	// dates of 20 events that way (0.18.0 and earlier). Say so under the field and hold Save until it's complete.
+	function DateField( props ) {
+		var st = useState( false ), bad = st[ 0 ], setBad = st[ 1 ];
+		var ed = useDispatch( 'core/editor' ), key = 'beacon-date-' + props.name;
+		useEffect( function () {
+			if ( bad ) { ed.lockPostSaving( key ); } else { ed.unlockPostSaving( key ); }
+			return function () { ed.unlockPostSaving( key ); };
+		}, [ bad ] );
+		var check = function ( e ) { setBad( !! ( e.target.validity && e.target.validity.badInput ) ); };
+		return el( F, {},
+			el( TextControl, { label: props.label, type: props.type || 'datetime-local', value: props.value, onChange: props.onChange, onInput: check, onKeyUp: check, onBlur: check } ), // no input event fires while the value stays empty, so check on every key too
+			bad ? el( 'p', { className: 'beacon-date-warning', role: 'alert', style: { color: '#cc1818', margin: '-8px 0 12px', fontSize: '12px' } }, props.type === 'date' ? __( 'Not saved yet: fill in the whole date.', 'beacon-events' ) : __( 'Not saved yet: fill in every part of the date and time, including AM or PM if it shows.', 'beacon-events' ) ) : null
+		);
+	}
+
 	function WhenPanel() {
 		var meta = useSelect( function ( sel ) { return sel( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {}; }, [] );
 		var editPost = useDispatch( 'core/editor' ).editPost;
@@ -74,8 +91,8 @@
 						else setOv( o.orig, null );
 					} } ),
 					st === 'moved' ? el( F, {},
-						el( TextControl, { label: __( 'New start', 'beacon-events' ), type: 'datetime-local', value: ( cur.start || o.start ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: v.replace( 'T', ' ' ).slice( 0, 16 ), end: cur.end || o.end } ); } } ),
-						el( TextControl, { label: __( 'New end', 'beacon-events' ), type: 'datetime-local', value: ( cur.end || o.end ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: cur.start || o.start, end: v.replace( 'T', ' ' ).slice( 0, 16 ) } ); } } )
+						el( DateField, { name: 'ov-start-' + o.orig, label: __( 'New start', 'beacon-events' ), value: ( cur.start || o.start ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: v.replace( 'T', ' ' ).slice( 0, 16 ), end: cur.end || o.end } ); } } ),
+						el( DateField, { name: 'ov-end-' + o.orig, label: __( 'New end', 'beacon-events' ), value: ( cur.end || o.end ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: cur.start || o.start, end: v.replace( 'T', ' ' ).slice( 0, 16 ) } ); } } )
 					) : null
 				);
 			} )
@@ -84,8 +101,8 @@
 		var plusHour = function ( s ) { var d = new Date( s.replace( ' ', 'T' ) ); if ( isNaN( d ) ) return ''; d.setHours( d.getHours() + 1 ); var p = function ( n ) { return ( n < 10 ? '0' : '' ) + n; }; return d.getFullYear() + '-' + p( d.getMonth() + 1 ) + '-' + p( d.getDate() ) + ' ' + p( d.getHours() ) + ':' + p( d.getMinutes() ); };
 		var setStart = function ( v ) { var start = fromLocal( v ), m = { _beacon_start: start }; if ( start && ( ! meta._beacon_end || meta._beacon_end <= start ) ) m._beacon_end = plusHour( start ); editPost( { meta: m } ); };
 		return el( Panel, { name: 'beacon-when', title: __( 'When', 'beacon-events' ), initialOpen: true },
-			el( TextControl, { label: __( 'Starts', 'beacon-events' ), type: 'datetime-local', value: toLocal( meta._beacon_start ), onChange: setStart } ),
-			el( TextControl, { label: __( 'Ends', 'beacon-events' ), type: 'datetime-local', value: toLocal( meta._beacon_end ), onChange: function ( v ) { set( '_beacon_end', fromLocal( v ) ); } } ),
+			el( DateField, { name: 'start', label: __( 'Starts', 'beacon-events' ), value: toLocal( meta._beacon_start ), onChange: setStart } ),
+			el( DateField, { name: 'end', label: __( 'Ends', 'beacon-events' ), value: toLocal( meta._beacon_end ), onChange: function ( v ) { set( '_beacon_end', fromLocal( v ) ); } } ),
 			el( ToggleControl, { label: __( 'All day', 'beacon-events' ), checked: meta._beacon_all_day === '1', onChange: function ( v ) { set( '_beacon_all_day', v ? '1' : '0' ); } } ),
 			el( ToggleControl, { label: __( 'Online event', 'beacon-events' ), checked: meta._beacon_online === '1', onChange: function ( v ) { set( '_beacon_online', v ? '1' : '0' ); } } ),
 			meta._beacon_online === '1' ? el( TextControl, { label: __( 'Meeting link', 'beacon-events' ), type: 'url', value: meta._beacon_online_url || '', placeholder: 'https://zoom.us/j/…', onChange: function ( v ) { set( '_beacon_online_url', v ); } } ) : null,
@@ -97,7 +114,7 @@
 				r.FREQ === 'WEEKLY' ? el( Flex, { wrap: true, gap: 2 }, DAYS.map( function ( d ) { return el( FlexItem, { key: d[ 0 ] }, el( CheckboxControl, { label: d[ 1 ], checked: r.BYDAY.indexOf( d[ 0 ] ) !== -1, onChange: function ( on ) { var b = r.BYDAY.filter( function ( x ) { return x !== d[ 0 ]; } ); if ( on ) b.push( d[ 0 ] ); setRule( { BYDAY: b } ); } } ) ); } ) ) : null,
 				r.FREQ === 'MONTHLY' ? el( TextControl, { label: __( 'On (e.g. 2TU = second Tuesday, -1FR = last Friday; blank = same day each month)', 'beacon-events' ), value: bypos, onChange: function ( v ) { var u = v.toUpperCase().trim(); setBypos( u ); if ( u === '' || /^-?\d[A-Z]{2}$/.test( u ) ) setRule( { BYPOS: u } ); } } ) : null,
 				el( TextControl, { label: __( 'Ends after (times)', 'beacon-events' ), type: 'number', min: 1, value: r.COUNT, onChange: function ( v ) { setRule( { COUNT: v } ); } } ),
-				el( TextControl, { label: __( 'Or ends on', 'beacon-events' ), type: 'date', value: r.UNTIL, onChange: function ( v ) { setRule( { UNTIL: v, COUNT: '' } ); } } ),
+				el( DateField, { name: 'until', type: 'date', label: __( 'Or ends on', 'beacon-events' ), value: r.UNTIL, onChange: function ( v ) { setRule( { UNTIL: v, COUNT: '' } ); } } ),
 				el( TextControl, { label: __( 'Skip these dates (comma-separated)', 'beacon-events' ), value: meta._beacon_exdates || '', onChange: function ( v ) { set( '_beacon_exdates', v ); } } )
 			) : null,
 			r.FREQ ? el( 'p', { style: { color: '#50575e', marginTop: '8px' } }, describe( r ) ) : null,
