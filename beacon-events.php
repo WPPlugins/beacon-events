@@ -3,7 +3,7 @@
  * Plugin Name:       Beacon Events – Events Calendar with Recurring Events & Google Calendar Sync
  * Plugin URI:        https://wordpress.org/plugins/beacon-events/
  * Description:       A light, honest events calendar. Recurring events, ICS and Google Calendar import that stays in sync, and calendar views that look like your site — all free. Uninstalls clean.
- * Version:           0.15.0
+ * Version:           0.16.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Beacon Events
@@ -14,7 +14,7 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
-define( 'BEACON_VERSION', '0.15.0' );
+define( 'BEACON_VERSION', '0.16.0' );
 define( 'BEACON_FILE', __FILE__ );
 define( 'BEACON_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BEACON_URL', plugin_dir_url( __FILE__ ) );
@@ -38,6 +38,10 @@ require_once BEACON_DIR . 'includes/class-import.php';
 require_once BEACON_DIR . 'includes/class-elementor.php';
 require_once BEACON_DIR . 'includes/class-pro.php';
 require_once BEACON_DIR . 'includes/class-onboarding.php';
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once BEACON_DIR . 'includes/class-cli.php';
+	Beacon\CLI::register();
+}
 
 register_activation_hook( __FILE__, array( 'Beacon\Schema', 'activate' ) );
 register_deactivation_hook(

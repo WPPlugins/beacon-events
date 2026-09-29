@@ -1,0 +1,105 @@
+<?php
+namespace Beacon;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
+
+/**
+ * Imports events from other calendar plugins, from the command line.
+ *
+ * Same importer as Events → Import / Export, for agencies moving several sites at once: nothing in the other plugin is
+ * changed, re-running updates instead of duplicating, and Beacon Events Pro's ticket and attendee import runs too when
+ * it is active.
+ *
+ *     wp beacon sources
+ *     wp beacon import tec
+ */
+final class CLI {
+
+	public static function register(): void {
+		\WP_CLI::add_command( 'beacon', __CLASS__ );
+	}
+
+	/**
+	 * Lists the events plugins Beacon can import from and what it finds of each on this site.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp beacon sources
+	 *
+	 * @param array $args  Unused.
+	 * @param array $assoc Unused.
+	 */
+	public function sources( $args, $assoc ) {
+		$rows = array();
+		foreach ( Import::sources() as $key => $cls ) {
+			if ( Import\Source_CSV::KEY === $key ) {
+				continue; }
+			$d      = $cls::detect();
+			$rows[] = array(
+				'source'    => $key,
+				'plugin'    => $cls::label(),
+				'events'    => (int) ( $d['events'] ?? 0 ),
+				'tickets'   => (int) ( $d['tickets'] ?? 0 ),
+				'attendees' => (int) ( $d['attendees'] ?? 0 ),
+				'imported'  => (int) ( $d['imported'] ?? 0 ),
+				'active'    => empty( $d['active'] ) ? 'no' : 'yes',
+			);
+		}
+		\WP_CLI\Utils\format_items( 'table', $rows, array( 'source', 'plugin', 'events', 'tickets', 'attendees', 'imported', 'active' ) );
+	}
+
+	/**
+	 * Imports events from another events plugin.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <source>
+	 * : Where from: tec, em, ai1ec, mec, wpem, eventon or wpems (see `wp beacon sources`).
+	 *
+	 * [--batch=<number>]
+	 * : Events per batch.
+	 * ---
+	 * default: 40
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp beacon import tec
+	 *     wp beacon import eventon --batch=100
+	 *
+	 * @param array $args  [ source ].
+	 * @param array $assoc [ batch ].
+	 */
+	public function import( $args, $assoc ) {
+		$key     = (string) ( $args[0] ?? '' );
+		$sources = Import::sources();
+		if ( ! isset( $sources[ $key ] ) || Import\Source_CSV::KEY === $key ) {
+			\WP_CLI::error( sprintf( 'Unknown source "%s". Run `wp beacon sources` to see the choices.', $key ) ); }
+		$d = $sources[ $key ]::detect();
+		if ( empty( $d['found'] ) ) {
+			\WP_CLI::error( sprintf( 'No %s events found on this site.', $sources[ $key ]::label() ) ); }
+		$batch = max( 1, (int) ( $assoc['batch'] ?? 40 ) );
+		$state = Import::fresh_state( $key );
+		$off   = 0;
+		$bar   = \WP_CLI\Utils\make_progress_bar( sprintf( 'Importing from %s', $sources[ $key ]::label() ), (int) ( $d['total'] ?? $d['events'] ?? 0 ) );
+		do {
+			$before = (int) $state['processed'];
+			$state  = Import::run_batch( $state, $off, $batch );
+			$off    = $state['next'];
+			$bar->tick( max( 0, (int) $state['processed'] - $before ) );
+		} while ( null !== $state['next'] );
+		$bar->finish();
+		Import::finish( $state );
+		\WP_CLI::log( sprintf( 'Created %d, updated %d, skipped %d. Venues %d, organizers %d, categories %d.', $state['created'], $state['updated'], $state['skipped'], $state['venues'], $state['organizers'], $state['categories'] ) );
+		if ( $state['tickets'] || $state['attendees'] ) {
+			\WP_CLI::log( sprintf( 'Tickets set up on %d events; %d attendees brought over.', $state['tickets'], $state['attendees'] ) ); }
+		foreach ( $state['notes'] as $note ) {
+			\WP_CLI::log( 'Note: ' . $note ); }
+		foreach ( $state['errors'] as $err ) {
+			\WP_CLI::warning( $err ); }
+		if ( $state['errors'] ) {
+			\WP_CLI::error( sprintf( '%d events could not be imported (see above).', count( $state['errors'] ) ) ); }
+		\WP_CLI::success( 'Import finished. Nothing in the other plugin was changed; run it again any time to pick up changes.' );
+	}
+}

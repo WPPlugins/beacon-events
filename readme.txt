@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.15.0
+Stable tag: 0.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
 * **Views that look like your site.** List, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search). Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
+* **Sell tickets where you like.** Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
+* **Up and running in a minute.** Click "Get started": add a few sample events to see the calendar working (one click removes them), and let it make a Calendar page for you.
+* **Every event in its own timezone.** A class in Boston shows 10 am Boston time even if your site is set to Chicago, with the zone's abbreviation when they differ.
 * **Online events.** Flip "Online event", paste the meeting link, and visitors get a Join button; calendar apps get the link too.
 * **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
@@ -115,6 +118,9 @@ Yes. AI1EC's events stay in your database, and Events → Import / Export reads 
 = What about my tickets and attendees from Event Tickets or Event Tickets Plus? =
 The free importer moves events, venues, organizers and categories, and shows how many tickets and confirmed attendees it found. Beacon Events Pro, the paid add-on, imports those too: each event's ticket price and capacity, every RSVP "yes", every attendee of a completed Tickets Commerce order, and every Event Tickets Plus attendee whose WooCommerce order is completed or processing, with the order linked. Unpaid orders are left behind and no emails are sent.
 
+= Can I run the import from the command line? =
+Yes, with WP-CLI, which helps when you are moving several sites. `wp beacon sources` lists what it finds from each supported plugin, and `wp beacon import tec` (or em, ai1ec, mec, wpem, eventon, wpems) runs the same import as the Import / Export screen, with a progress bar and the same report. Beacon Events Pro's ticket and attendee import runs too when it is active. Running it again updates instead of duplicating.
+
 = Can I import from a spreadsheet? =
 Yes. Save it as CSV with a header row (title and start are the only required columns; venue, address, organizer, categories, repeat rule, skip dates, online link and image URL are optional) and upload it on Events → Import / Export. Export gives you every event in the same format, and an edited export comes back as updates.
 
@@ -145,6 +151,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.16.0 =
+* New: WP-CLI commands for moving several sites: `wp beacon sources` shows what each supported calendar plugin left on the site, and `wp beacon import <source>` runs the importer with a progress bar and its report (Beacon Events Pro's tickets and attendees included when it is active).
+* Readme: ticket links, the getting-started screen and per-event timezones are now described on the plugin page.
 
 = 0.15.0 =
 * New: a "Tickets & info" link on every event, with its own button text, for tickets sold on Eventbrite, Square or anywhere else. It shows on the event page, in lists and in the calendar feed, can be set in both editors and in CSV files (link, link_label), and imports fill it from the ticket or website link each source plugin kept (before, those links were saved but not shown).
