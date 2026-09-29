@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.3
+Stable tag: 0.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 * **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
 * **Export.** Every event has "Add to calendar (.ics)" and "Add to Google Calendar" links, and your whole calendar has a subscribable feed.
-* **Moving from The Events Calendar, Events Manager or All-in-One Event Calendar?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
+* **Moving from The Events Calendar, Events Manager, Modern Events Calendar or All-in-One Event Calendar?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
 * **Uninstalls clean.** Turn on "delete all data on uninstall" and the plugin removes everything it created — events, venues, categories, settings, its table.
 
 = External services =
@@ -69,7 +69,7 @@ That is the whole setup. Everything else — colours, venues with maps, online e
 
 = Roadmap =
 
-Next, in this order: a CSV import for attendees, Modern Events Calendar import, per-event reminder settings, and translations. Requests and bug reports on the support forum get answered; the plugin is small enough that most fixes ship within days.
+Next, in this order: a CSV import for attendees, per-event reminder settings, and translations. Requests and bug reports on the support forum get answered; the plugin is small enough that most fixes ship within days.
 
 == Frequently Asked Questions ==
 
@@ -94,6 +94,9 @@ Yes. Events → Import / Export finds what either plugin stored in your database
 Watch the import from The Events Calendar, tickets and attendees included:
 
 https://www.youtube.com/watch?v=_4tAJjVqA-Y
+
+= Can I move my events from Modern Events Calendar (MEC)? =
+Yes, from MEC Lite or Pro, with MEC still active or already deactivated. Events → Import / Export copies events, venues with their addresses, organizers, categories with their colours, featured images, timezones and repeat rules: daily, weekly or every few weeks, weekdays, weekends, chosen weekdays, monthly, yearly and "first/last weekday of the month", with the end date or number of repeats and the dates you skipped. Events marked "moved online" keep their join link. Two things don't carry over fully, and the report tells you which events they affect: repeats on a hand-picked list of dates import their first date, and a month rule with several weekdays keeps the first one. MEC bookings and tickets are not imported. Once MEC is deactivated, its /events/… and /mec-category/… links are redirected to the imported events and categories.
 
 = All-in-One Event Calendar (Time.ly) was removed from wordpress.org. Can I move my events? =
 Yes. Its events stay in your database, and Events → Import / Export reads them directly, even with All-in-One Event Calendar still active or already deactivated. Events, categories with their colours, venues with addresses, contacts, featured images, timezones, recurring rules and skipped dates come across; "every weekday" rules become a weekly rule on those days. Events it pulled in from calendar feeds keep their feed IDs, so adding the same feed under Events → Settings adopts them instead of duplicating them. Its old category and calendar-view links are redirected, and the report tells you which page used to show the calendar.
@@ -125,9 +128,12 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 2. The list view, grouped by day.
 3. Editing an event: when, how often, where — in one box.
 4. Feeds and the sync log.
-5. Import from The Events Calendar, Events Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
+5. Import from The Events Calendar, Events Manager, Modern Events Calendar or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.10.0 =
+* Import from Modern Events Calendar (Lite or Pro): events, venues and addresses, organizers, categories with their colours, featured images, timezones, all-day events and repeat rules (daily, weekly, weekdays, weekends, chosen weekdays, monthly, yearly, first/last weekday of the month) with their end and skipped dates. "Moved online" events keep their join link. Old /events/… and /mec-category/… links are redirected once MEC is deactivated.
 
 = 0.9.3 =
 * FAQ: selling tickets for classes and workshops, and QR ticket check-in at the door.

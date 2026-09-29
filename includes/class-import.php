@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 use Beacon\Import\Source_AI1EC;
 use Beacon\Import\Source_CSV;
 use Beacon\Import\Source_EM;
+use Beacon\Import\Source_MEC;
 use Beacon\Import\Source_TEC;
 
 /**
@@ -36,6 +37,7 @@ final class Import {
 			Source_TEC::KEY   => Source_TEC::class,
 			Source_EM::KEY    => Source_EM::class,
 			Source_AI1EC::KEY => Source_AI1EC::class,
+			Source_MEC::KEY   => Source_MEC::class,
 			Source_CSV::KEY   => Source_CSV::class,
 		);
 	}
@@ -607,6 +609,8 @@ final class Import {
 	 * Events Manager: /events/<slug> → /event/<slug>, /locations/<slug> → /venue/<slug>, /events/categories/<slug>.
 	 * All-in-One Event Calendar: /event/<slug> already matches; /events_categories/<slug>, calendar-view URLs
 	 * (…/action~month/…) and events placed under the calendar page are redirected.
+	 * Modern Events Calendar: /events/<slug> (its default single slug) → /event/<slug> via the Events Manager rule
+	 * (guarded by EM being absent), /mec-category/<slug> → our category.
 	 */
 	public static function legacy_redirects(): void {
 		if ( is_admin() || wp_doing_ajax() ) {
@@ -625,6 +629,8 @@ final class Import {
 			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
 			if ( $p && $p->post_status === 'publish' ) {
 				$to = (string) get_permalink( $p ); }
+		} elseif ( preg_match( '#^mec-category/([^/]+)#', $path, $m ) && ! class_exists( 'MEC' ) ) {
+			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && preg_match( '#^events_categories/([^/]+)#', $path, $m ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && is_404() && preg_match( '#^events_tags/#', $path ) ) {
@@ -648,7 +654,7 @@ final class Import {
 	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
 		$term = get_term_by( 'slug', $slug, $taxonomy );
 		if ( ! $term ) {
-			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_csv_slug' ) as $key ) {
+			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_csv_slug' ) as $key ) {
 				$found = get_terms(
 					array(
 						'taxonomy'   => $taxonomy,
