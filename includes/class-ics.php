@@ -125,7 +125,13 @@ final class Ics {
 		if ( is_wp_error( $res ) || wp_remote_retrieve_response_code( $res ) !== 200 ) {
 			$entry['errors'][] = is_wp_error( $res ) ? $res->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code( $res );
 			return self::log( $entry ); }
-		$parsed = self::parse( wp_remote_retrieve_body( $res ) );
+		$body = (string) wp_remote_retrieve_body( $res );
+		// Not a calendar (a login or error page, a calendar made private): stop before anything changes. Parsed as an
+		// empty feed, every event from it would count as removed and go to drafts (0.18.4 and earlier).
+		if ( false === stripos( $body, 'BEGIN:VCALENDAR' ) ) {
+			$entry['errors'][] = __( 'this address returned a web page, not a calendar file; nothing was changed. Check that the calendar is public and that you copied its iCal address.', 'beacon-events' );
+			return self::log( $entry ); }
+		$parsed = self::parse( $body );
 		// One post per series. A changed date of a repeating event (RECURRENCE-ID) shares the series' UID: it becomes a
 		// per-date change on the series instead of overwriting it. A changed date whose series isn't in the feed stands alone.
 		$series  = array();

@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.18.4
+Stable tag: 0.18.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -95,7 +95,7 @@ Yes. Put the Events block on a page and choose **Week**, or use `[beacon_events 
 Yes. Enter the weekly service once as a recurring event, add special services and holidays as single events, and cancel or move one date when plans change. The month view and the upcoming list go on any page, and members can add the whole calendar to their phone with the subscribe link.
 
 = How do I connect Google Calendar? =
-In Google Calendar, open the calendar's settings and copy the "Public address in iCal format". Paste it under Events → Settings → Calendar feeds. It syncs hourly, and you can press "Sync feeds now" any time.
+In Google Calendar, open the calendar's settings, make it public ("Make available to public"), and copy either its "Public address in iCal format" or its share link. Paste it under Events → Settings → Calendar feeds and save: the events come in straight away, and after that it syncs every hour ("Sync feeds now" does it on demand). webcal:// links work too. If Google ever answers with a web page instead of the calendar (say the calendar was made private), the sync stops and changes nothing, and the log says why.
 
 = What happens if an event is removed from my Google Calendar? =
 It's set to draft on your site and the removal is written to the sync log. You decide whether to delete it.
@@ -166,6 +166,11 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.18.5 =
+* Fixed: a Google Calendar address pasted into Events → Settings was broken on save. The form stripped its encoded characters ("%40" in "…%40group.calendar.google.com"), so Google feeds failed. The same happened to encoded characters in links saved from the classic editor.
+* Fixed: if a feed answered with a web page instead of a calendar (a calendar made private, a login or error page), every event from it was moved to drafts. Now the sync stops, changes nothing and logs why.
+* A Google Calendar share link (calendar.google.com/calendar/embed?src=…) and webcal:// links are turned into the calendar's address. A new feed syncs as soon as you save it, lines that aren't addresses are reported instead of dropped, and a category name with spaces is kept whole.
 
 = 0.18.4 =
 * Fixed: "Add to Google Calendar" on a repeating evening event could put the repeats on the wrong weekday (the time went over in UTC, so 7 pm Tuesday in Chicago counted as Wednesday). Times now go over in the event's own time zone.

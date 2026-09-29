@@ -290,8 +290,10 @@ final class Admin {
 		update_post_meta( $post_id, Events::META['rrule'], $rule );
 		update_post_meta( $post_id, Events::META['exdates'], Events::sanitize_dates( (string) ( $in['exdates'] ?? '' ) ) );
 		update_post_meta( $post_id, Events::META['online'], empty( $in['online'] ) ? '0' : '1' );
-		update_post_meta( $post_id, Events::META['online_url'], Events::sanitize_url( (string) ( $in['online_url'] ?? '' ) ) );
-		update_post_meta( $post_id, Events::META['link'], Events::sanitize_url( (string) ( $in['link'] ?? '' ) ) );
+		// links from the raw input: sanitize_text_field (map_deep above) strips "%20"-style characters out of addresses
+		$raw_links = isset( $_POST['beacon'] ) && is_array( $_POST['beacon'] ) ? wp_unslash( $_POST['beacon'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the two URLs are sanitized by Events::sanitize_url (esc_url_raw)
+		update_post_meta( $post_id, Events::META['online_url'], Events::sanitize_url( (string) ( $raw_links['online_url'] ?? '' ) ) );
+		update_post_meta( $post_id, Events::META['link'], Events::sanitize_url( (string) ( $raw_links['link'] ?? '' ) ) );
 		update_post_meta( $post_id, Events::META['link_label'], sanitize_text_field( (string) ( $in['link_label'] ?? '' ) ) );
 		// Per-date changes: the box shows the next few dates; overrides for dates it did not show are kept as they were.
 		$ov = Events::get( $post_id )['overrides'];
