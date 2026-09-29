@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.18.3
+Stable tag: 0.18.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.18.4 =
+* Fixed: "Add to Google Calendar" on a repeating evening event could put the repeats on the wrong weekday (the time went over in UTC, so 7 pm Tuesday in Chicago counted as Wednesday). Times now go over in the event's own time zone.
+* The two "Add to calendar" links wrap tidily on phones.
 
 = 0.18.3 =
 * Security hardening: removing the sample events now needs the right to delete other people's posts (it needed only the right to edit), and Google Calendar / ICS feed addresses are fetched the way WordPress fetches untrusted URLs, refusing local and private network addresses.

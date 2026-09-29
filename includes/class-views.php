@@ -588,17 +588,34 @@ final class Views {
 			$tz = self::tz(); }
 		$s   = new \DateTimeImmutable( $e['start'], $tz );
 		$en  = $e['end'] ? new \DateTimeImmutable( $e['end'], $tz ) : $s->modify( '+1 hour' );
-		$utc = new \DateTimeZone( 'UTC' );
-		$dt  = $e['all_day'] ? $s->format( 'Ymd' ) . '/' . $en->modify( '+1 day' )->format( 'Ymd' ) : $s->setTimezone( $utc )->format( 'Ymd\THis\Z' ) . '/' . $en->setTimezone( $utc )->format( 'Ymd\THis\Z' );
-		$q   = array(
+		$utc   = new \DateTimeZone( 'UTC' );
+		$named = false !== strpos( $tz->getName(), '/' ) || 'UTC' === $tz->getName(); // "+02:00" sites have no zone name Google knows
+		// Timed events go over in their own wall-clock time with ctz, so a weekly rule's days are counted in that zone:
+		// sent as UTC ("…Z"), 7 pm Tuesday in Chicago is Wednesday 00:00 and "every Tuesday" landed on Mondays (0.18.3 and earlier).
+		if ( $e['all_day'] ) {
+			$dt = $s->format( 'Ymd' ) . '/' . $en->modify( '+1 day' )->format( 'Ymd' );
+		} elseif ( $named ) {
+			$dt = $s->format( 'Ymd\THis' ) . '/' . $en->format( 'Ymd\THis' );
+		} else {
+			$dt = $s->setTimezone( $utc )->format( 'Ymd\THis\Z' ) . '/' . $en->setTimezone( $utc )->format( 'Ymd\THis\Z' );
+		}
+		$q = array(
 			'action'   => 'TEMPLATE',
 			'text'     => get_the_title( $id ),
 			'dates'    => $dt,
+			'ctz'      => ! $e['all_day'] && $named ? $tz->getName() : '',
 			'details'  => get_permalink( $id ),
 			'location' => self::location( $id ),
 		);
 		if ( $e['rrule'] ) {
-			$q['recur'] = 'RRULE:' . $e['rrule']; }
+			$rule = $e['rrule'];
+			// a timed series needs UNTIL as a UTC moment: the end of that local day
+			if ( ! $e['all_day'] && preg_match( '/UNTIL=(\d{8})(?=;|$)/', $rule, $u ) ) {
+				$end  = ( new \DateTimeImmutable( $u[1] . ' 23:59:59', $tz ) )->setTimezone( $utc )->format( 'Ymd\THis\Z' );
+				$rule = str_replace( 'UNTIL=' . $u[1], 'UNTIL=' . $end, $rule );
+			}
+			$q['recur'] = 'RRULE:' . $rule;
+		}
 		return 'https://calendar.google.com/calendar/render?' . http_build_query( array_filter( $q ), '', '&', PHP_QUERY_RFC3986 );
 	}
 
