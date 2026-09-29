@@ -379,18 +379,20 @@ final class Events {
 	}
 
 	/** Upcoming occurrences joined to their events, for views. */
-	public static function upcoming( string $from_utc, string $to_utc, int $limit = 200, array $tax = array() ): array {
+	/** Occurrences of published events starting in [ $from_utc, $to_utc ), in time order; $offset pages through them. */
+	public static function upcoming( string $from_utc, string $to_utc, int $limit = 200, array $tax = array(), int $offset = 0 ): array {
 		global $wpdb;
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- own occurrence table; results are per-request and cheap (indexed by start_utc).
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT o.event_id, o.start_utc, o.end_utc, o.all_day, o.orig_ymd, o.status, p.post_title FROM %i o JOIN %i p ON p.ID = o.event_id WHERE p.post_status = %s AND o.start_utc >= %s AND o.start_utc < %s ORDER BY o.start_utc ASC LIMIT %d',
+				'SELECT o.event_id, o.start_utc, o.end_utc, o.all_day, o.orig_ymd, o.status, p.post_title FROM %i o JOIN %i p ON p.ID = o.event_id WHERE p.post_status = %s AND o.start_utc >= %s AND o.start_utc < %s ORDER BY o.start_utc ASC, o.event_id ASC LIMIT %d OFFSET %d',
 				Schema::table(),
 				$wpdb->posts,
 				'publish',
 				$from_utc,
 				$to_utc,
-				$limit
+				$limit,
+				max( 0, $offset )
 			),
 			ARRAY_A
 		);

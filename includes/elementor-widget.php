@@ -29,6 +29,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'default' => 'list',
 				'options' => array(
 					'list'  => __( 'List', 'beacon-events' ),
+					'week'  => __( 'Week', 'beacon-events' ),
 					'month' => __( 'Month', 'beacon-events' ),
 					'day'   => __( 'Day', 'beacon-events' ),
 				),

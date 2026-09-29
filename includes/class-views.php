@@ -270,6 +270,7 @@ final class Views {
 					'filters'   => '',
 					'month'     => '',
 					'day'       => '',
+					'week'      => '',
 				),
 				$atts,
 				'beacon_events'
@@ -289,6 +290,7 @@ final class Views {
 				'filters'   => false,
 				'q'         => '',
 				'day'       => '',
+				'week'      => '',
 			),
 			$a
 		);
@@ -298,7 +300,7 @@ final class Views {
 			if ( $q instanceof \WP_Term && isset( self::TAX_ATTR[ $q->taxonomy ] ) ) {
 				$a[ self::TAX_ATTR[ $q->taxonomy ] ] = $q->slug; }
 		}
-		$view = in_array( $a['view'] ?? 'list', array( 'list', 'month', 'day' ), true ) ? $a['view'] : 'list';
+		$view = in_array( $a['view'] ?? 'list', array( 'list', 'week', 'month', 'day' ), true ) ? $a['view'] : 'list';
 		$bar  = '';
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only filtering and navigation; nothing changes state
 		if ( filter_var( $a['filters'], FILTER_VALIDATE_BOOLEAN ) ) {
@@ -308,7 +310,7 @@ final class Views {
 			if ( $g( 'bf_venue' ) ) {
 				$a['venue'] = sanitize_title( $g( 'bf_venue' ) ); }
 			$a['q'] = $g( 'bf_q' );
-			if ( in_array( $g( 'bf_view' ), array( 'list', 'month' ), true ) ) {
+			if ( in_array( $g( 'bf_view' ), array( 'list', 'week', 'month' ), true ) ) {
 				$view = $g( 'bf_view' ); }
 			$bar = self::filter_bar( $a, $view );
 		}
@@ -323,7 +325,13 @@ final class Views {
 				$a['day'] = $bd;
 			}
 		}
+		// ?beacon_week=YYYY-MM-DD (any day of the week) moves a week view
+		$bw = isset( $_GET['beacon_week'] ) ? sanitize_text_field( wp_unslash( $_GET['beacon_week'] ) ) : '';
+		if ( $view === 'week' && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $bw ) ) {
+			$a['week'] = $bw; }
 		// phpcs:enable
+		if ( $view === 'week' ) {
+			return $bar . self::week( $a ); }
 		if ( $view === 'month' ) {
 			return $bar . self::month( $a ); }
 		if ( $view === 'day' ) {
@@ -338,10 +346,10 @@ final class Views {
 		// phpcs:enable
 		$cats   = get_terms( array( 'taxonomy' => 'beacon_category', 'hide_empty' => true ) );
 		$venues = get_terms( array( 'taxonomy' => 'beacon_venue', 'hide_empty' => true ) );
-		$out    = '<form class="beacon-filters" method="get" action="' . esc_url( remove_query_arg( array( 'bf_cat', 'bf_venue', 'bf_q', 'bf_view', 'beacon_month', 'beacon_day' ) ) ) . '">';
+		$out    = '<form class="beacon-filters" method="get" action="' . esc_url( remove_query_arg( array( 'bf_cat', 'bf_venue', 'bf_q', 'bf_view', 'beacon_month', 'beacon_day', 'beacon_week' ) ) ) . '">';
 		// keep the page's own query (e.g. ?pagename=calendar on plain permalinks)
 		foreach ( wp_parse_args( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_QUERY ) ) as $k => $v ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys/values re-escaped below
-			if ( ! in_array( $k, array( 'bf_cat', 'bf_venue', 'bf_q', 'bf_view', 'beacon_month', 'beacon_day' ), true ) && is_string( $v ) ) {
+			if ( ! in_array( $k, array( 'bf_cat', 'bf_venue', 'bf_q', 'bf_view', 'beacon_month', 'beacon_day', 'beacon_week' ), true ) && is_string( $v ) ) {
 				$out .= '<input type="hidden" name="' . esc_attr( sanitize_key( $k ) ) . '" value="' . esc_attr( sanitize_text_field( $v ) ) . '">'; }
 		}
 		if ( $cats && ! is_wp_error( $cats ) ) {
@@ -357,7 +365,7 @@ final class Views {
 			$out .= '</select>';
 		}
 		$out .= '<input type="search" name="bf_q" value="' . esc_attr( $cur( 'bf_q' ) ) . '" placeholder="' . esc_attr__( 'Search events', 'beacon-events' ) . '" aria-label="' . esc_attr__( 'Search events', 'beacon-events' ) . '">';
-		$out .= '<span class="beacon-view-switch"><label><input type="radio" name="bf_view" value="list" ' . checked( $view !== 'month', true, false ) . '> ' . esc_html__( 'List', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="month" ' . checked( $view === 'month', true, false ) . '> ' . esc_html__( 'Month', 'beacon-events' ) . '</label></span>';
+		$out .= '<span class="beacon-view-switch"><label><input type="radio" name="bf_view" value="list" ' . checked( ! in_array( $view, array( 'week', 'month' ), true ), true, false ) . '> ' . esc_html__( 'List', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="week" ' . checked( $view === 'week', true, false ) . '> ' . esc_html__( 'Week', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="month" ' . checked( $view === 'month', true, false ) . '> ' . esc_html__( 'Month', 'beacon-events' ) . '</label></span>';
 		$out .= '<button type="submit">' . esc_html__( 'Apply', 'beacon-events' ) . '</button></form>';
 		return $out;
 	}
@@ -394,6 +402,24 @@ final class Views {
 		foreach ( self::TAX_ATTR as $tax => $attr ) {
 			$rows = self::filter_terms( $rows, $tax, (string) ( $a[ $attr ] ?? '' ) ); }
 		return self::filter_search( $rows, (string) ( $a['q'] ?? '' ) );
+	}
+
+	/**
+	 * Occurrences in [ $from, $to ) that pass the view's category / venue / organizer / search filters, at most $want.
+	 * Filtering happens in PHP, so on a busy calendar a filtered view keeps reading further pages until it has enough.
+	 */
+	private static function fetch( string $from, string $to, int $want, array $a ): array {
+		$want = max( 1, $want );
+		$page = max( 100, $want * 3 );
+		$off  = 0;
+		$out  = array();
+		do { // each page twice the last: a rare category on a busy calendar costs a handful of queries, not hundreds
+			$chunk = Events::upcoming( $from, $to, $page, array(), $off );
+			$out   = array_merge( $out, self::filter_all( $chunk, $a ) );
+			$off  += $page;
+			$page *= 2;
+		} while ( count( $out ) < $want && count( $chunk ) === $page / 2 && $off < 50000 );
+		return array_slice( $out, 0, $want );
 	}
 
 	private static function tz(): \DateTimeZone {
@@ -579,8 +605,7 @@ final class Views {
 	/** Upcoming list, grouped by day — or, with layout="compact", one line per event (sidebars, footers). */
 	public static function list( array $a ): string {
 		$now  = new \DateTimeImmutable( 'today', self::tz() );
-		$rows = self::filter_all( Events::upcoming( self::utc( $now ), self::utc( $now->modify( '+' . max( 1, (int) $a['days'] ) . ' days' ) ), max( 1, (int) $a['limit'] ) * 3 ), $a );
-		$rows = array_slice( $rows, 0, max( 1, (int) $a['limit'] ) );
+		$rows = self::fetch( self::utc( $now ), self::utc( $now->modify( '+' . max( 1, (int) $a['days'] ) . ' days' ) ), (int) $a['limit'], $a );
 		if ( ! $rows ) {
 			return '<div class="beacon-list beacon-empty">' . esc_html__( 'No upcoming events.', 'beacon-events' ) . '</div>'; }
 		if ( ( $a['layout'] ?? '' ) === 'compact' ) {
@@ -612,7 +637,7 @@ final class Views {
 	}
 
 	/** Query args that only re-slice the calendar page: every date and filter combination would otherwise be a new URL for crawlers. */
-	const NAV_ARGS = array( 'beacon_day', 'beacon_month', 'bf_cat', 'bf_venue', 'bf_q', 'bf_view' );
+	const NAV_ARGS = array( 'beacon_day', 'beacon_week', 'beacon_month', 'bf_cat', 'bf_venue', 'bf_q', 'bf_view' );
 
 	/** Calendar navigation and filter pages: noindex, but keep following links to the events themselves. */
 	public static function robots_meta( array $robots ): array {
@@ -650,7 +675,7 @@ final class Views {
 		$start = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
 		$start = $start->setTime( 0, 0 );
 		$end   = $start->modify( '+1 day' );
-		$rows  = self::in_days( self::filter_all( Events::upcoming( self::utc( $start->modify( '-1 day' ) ), self::utc( $end->modify( '+1 day' ) ), 200 ), $a ), $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ) );
+		$rows  = self::in_days( self::fetch( self::utc( $start->modify( '-1 day' ) ), self::utc( $end->modify( '+1 day' ) ), 1000, $a ), $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ) );
 		$nav   = fn( $d ) => esc_url( add_query_arg( 'beacon_day', $d->format( 'Y-m-d' ) ) );
 		$out   = '<div class="beacon-dayview"><header class="beacon-month-nav"><a class="beacon-prev" rel="nofollow" href="' . $nav( $start->modify( '-1 day' ) ) . '" aria-label="' . esc_attr__( 'Previous day', 'beacon-events' ) . '">‹</a><h3 class="beacon-month-title">' . esc_html( wp_date( 'l, F j, Y', $start->getTimestamp() ) ) . '</h3><a class="beacon-next" rel="nofollow" href="' . $nav( $end ) . '" aria-label="' . esc_attr__( 'Next day', 'beacon-events' ) . '">›</a></header>';
 		if ( ! empty( $a['from_month'] ) ) {
@@ -666,6 +691,55 @@ final class Views {
 		return $out . '</ul></div>';
 	}
 
+	/**
+	 * One week as a timetable: a column per day (from the site's "Week starts on"), each day's events in time order,
+	 * all-day ones first. ?beacon_week=YYYY-MM-DD (any day of that week) navigates; no JS required.
+	 */
+	public static function week( array $a ): string {
+		$req       = (string) ( $a['week'] ?? '' );
+		$day       = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
+		$day       = $day->setTime( 0, 0 );
+		$start_dow = (int) get_option( 'start_of_week', 0 );
+		$start     = $day->modify( '-' . ( ( (int) $day->format( 'w' ) - $start_dow + 7 ) % 7 ) . ' days' );
+		$end       = $start->modify( '+7 days' );
+		$rows      = self::in_days( self::fetch( self::utc( $start->modify( '-1 day' ) ), self::utc( $end->modify( '+1 day' ) ), 2000, $a ), $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ) );
+		$by        = array();
+		foreach ( $rows as $r ) {
+			$by[ self::local( $r['start_utc'], (int) $r['event_id'] )->format( 'Y-m-d' ) ][] = $r; }
+		$last  = $end->modify( '-1 day' );
+		$title = $start->format( 'Y' ) === $last->format( 'Y' )
+			? wp_date( 'M j', $start->getTimestamp() ) . ' – ' . wp_date( 'M j, Y', $last->getTimestamp() )
+			: wp_date( 'M j, Y', $start->getTimestamp() ) . ' – ' . wp_date( 'M j, Y', $last->getTimestamp() );
+		$nav   = fn( $d ) => esc_url( add_query_arg( 'beacon_week', $d->format( 'Y-m-d' ) ) );
+		$today = ( new \DateTimeImmutable( 'today', self::tz() ) )->format( 'Y-m-d' );
+		$out   = '<div class="beacon-week"><header class="beacon-month-nav"><a class="beacon-prev" rel="nofollow" href="' . $nav( $start->modify( '-7 days' ) ) . '" aria-label="' . esc_attr__( 'Previous week', 'beacon-events' ) . '">‹</a><h3 class="beacon-month-title">' . esc_html( $title ) . '</h3><a class="beacon-next" rel="nofollow" href="' . $nav( $end ) . '" aria-label="' . esc_attr__( 'Next week', 'beacon-events' ) . '">›</a></header>';
+		if ( $today < $start->format( 'Y-m-d' ) || $today >= $end->format( 'Y-m-d' ) ) {
+			$out .= '<p class="beacon-back"><a rel="nofollow" href="' . esc_url( remove_query_arg( 'beacon_week' ) ) . '">' . esc_html__( 'This week', 'beacon-events' ) . '</a></p>'; }
+		if ( ! $rows ) {
+			$out .= '<p class="beacon-empty">' . esc_html__( 'No events this week.', 'beacon-events' ) . '</p>'; }
+		$out .= '<div class="beacon-week-grid">';
+		for ( $i = 0; $i < 7; $i++ ) {
+			$d    = $start->modify( "+$i days" );
+			$ymd  = $d->format( 'Y-m-d' );
+			$list = $by[ $ymd ] ?? array();
+			usort( $list, fn( $x, $y ) => array( -(int) $x['all_day'], $x['start_utc'] ) <=> array( -(int) $y['all_day'], $y['start_utc'] ) );
+			$out .= '<section class="beacon-week-day' . ( $ymd === $today ? ' beacon-today' : '' ) . ( $list ? '' : ' beacon-week-empty' ) . '"><h4 class="beacon-week-heading"><span class="beacon-week-dow">' . esc_html( wp_date( 'D', $d->getTimestamp() ) ) . '</span> <span class="beacon-week-date">' . esc_html( wp_date( 'M j', $d->getTimestamp() ) ) . '</span></h4>';
+			if ( ! $list ) {
+				$out .= '<p class="beacon-week-none">' . esc_html__( 'No events', 'beacon-events' ) . '</p></section>';
+				continue;
+			}
+			$out .= '<ul class="beacon-day-events">';
+			foreach ( $list as $r ) {
+				$id    = (int) $r['event_id'];
+				$venue = self::venue( $id );
+				$time  = (int) $r['all_day'] ? esc_html__( 'All day', 'beacon-events' ) : self::when_start( $r ); // the full range is on the event page
+				$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . $time . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</li>';
+			}
+			$out .= '</ul></section>';
+		}
+		return $out . '</div></div>';
+	}
+
 	/** Month grid. ?beacon_month=YYYY-MM navigates; no JS required. */
 	public static function month( array $a ): string {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only month navigation; no state changes.
@@ -675,7 +749,7 @@ final class Views {
 		$first = $first->setTime( 0, 0 );
 		$next  = $first->modify( '+1 month' );
 		$prev  = $first->modify( '-1 month' );
-		$rows  = self::in_days( self::filter_all( Events::upcoming( self::utc( $first->modify( '-1 day' ) ), self::utc( $next->modify( '+1 day' ) ), 500 ), $a ), $first->format( 'Y-m-d' ), $next->format( 'Y-m-d' ) );
+		$rows  = self::in_days( self::fetch( self::utc( $first->modify( '-1 day' ) ), self::utc( $next->modify( '+1 day' ) ), 5000, $a ), $first->format( 'Y-m-d' ), $next->format( 'Y-m-d' ) );
 		$by    = array();
 		foreach ( $rows as $r ) {
 			$by[ self::local( $r['start_utc'], (int) $r['event_id'] )->format( 'Y-m-d' ) ][] = $r; }

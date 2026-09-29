@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.16.1
+Stable tag: 0.17.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,13 +16,13 @@ Beacon Events is an events calendar that does the basics properly and doesn't ch
 
 https://www.youtube.com/watch?v=_X5LTwl0Y3I
 
-**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios with a class schedule that repeats every week. Libraries and schools with story times, term dates and board meetings. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries and farms with tastings, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
+**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios, gyms and music schools with a weekly class timetable. Libraries and schools with story times, term dates and board meetings. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries and farms with tastings, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
 
 Recurring rules use the iCalendar RRULE standard, the same format Google Calendar and Outlook use, so a rule like "second Tuesday of the month" round-trips with calendar apps.
 
 * **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday"), yearly — with an end date or a count, dates you can skip, and single dates you can cancel or move.
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
-* **Views that look like your site.** List, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search). Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
+* **Views that look like your site.** List, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
 * **Sell tickets where you like.** Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
 * **Up and running in a minute.** Click "Get started": add a few sample events to see the calendar working (one click removes them), and let it make a Calendar page for you.
@@ -49,8 +49,9 @@ One database table, `{prefix}beacon_occurrences`, holding the expanded dates of 
 
 `[beacon_events view="list" days="60" limit="20" category="workshops"]` — `category` takes one slug or several, comma-separated (`category="workshops,talks"` shows events in either).
 `[beacon_events view="month"]`
-`[beacon_events view="list" filters="1"]` — adds the category / venue / search / list-month bar.
+`[beacon_events view="list" filters="1"]` — adds the category / venue / search bar and a list / week / month switch.
 `[beacon_events layout="compact" limit="5"]` — one line per event, for sidebars.
+`[beacon_events view="week"]` — this week as a timetable, with previous/next links. It starts on the day set in Settings → General ("Week Starts On").
 `[beacon_events view="day"]` — today, with previous/next links.
 `venue="slug"` and `organizer="slug"` work like `category`.
 
@@ -67,7 +68,7 @@ Free covers the calendar. If you need people to sign up or pay — RSVP with cap
 Click **Get started** under the plugin's name on the Plugins screen. The Events screen walks you through the three steps below, can add five sample events so you see a full calendar straight away (removed again in one click), and makes a "Calendar" page for you with a month view, filters and the next five events.
 
 1. Events → Add New Event. Set Starts and Ends in the When panel; pick Repeats if it recurs (weekly on Tuesday, second Tuesday of the month, last Friday…). Add a venue and a category from the sidebar.
-2. Put the **Events** block on a page (or the shortcode below). Choose list, month or day, and switch on the filter bar if you have several categories or venues.
+2. Put the **Events** block on a page (or the shortcode below). Choose list, week, month or day, and switch on the filter bar if you have several categories or venues.
 3. Moving from another plugin? Events → Import / Export. Have a Google Calendar? Events → Settings → paste its iCal address.
 
 That is the whole setup. Everything else — colours, venues with maps, online events, per-date changes — is optional.
@@ -82,9 +83,13 @@ Next, in this order: a CSV import for attendees, per-event reminder settings, an
 Yes. That's the point.
 
 = How is Beacon Events different from The Events Calendar? =
-Recurring events: free here. In The Events Calendar they come with a paid plan; the cheapest, Essentials, was $259 a year when we checked in September 2026. Tickets: Beacon Events Pro is $49 a year and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
+Recurring events and a week view: free here. In The Events Calendar the free version has month, list and day views, and recurring events and the other views come with a paid plan; the cheapest, Essentials, was $259 a year when we checked in September 2026. Tickets: Beacon Events Pro is $49 a year and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
 
-What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including photo and map (Beacon has month, list and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Meetup and Eventbrite events. If you rely on those, stay where you are.
+What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including photo and map (Beacon has list, week, month and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Meetup and Eventbrite events. If you rely on those, stay where you are.
+
+= Can I show a weekly class timetable? =
+
+Yes. Put the Events block on a page and choose **Week**, or use `[beacon_events view="week"]`. Each day of the week gets a column with its classes in time order, all-day events first; on a phone, or in a narrow column, the days stack into rows and empty days are hidden. Enter each class once as a repeating event ("every Monday and Thursday at 6 pm"), cancel a holiday or move one class without touching the rest, and add `filters="1"` so visitors can pick a category (yoga, spin, kids) or a studio. Each class can carry a "Book" button to the booking system you already use.
 
 = Does it work as a church calendar? =
 Yes. Enter the weekly service once as a recurring event, add special services and holidays as single events, and cancel or move one date when plans change. The month view and the upcoming list go on any page, and members can add the whole calendar to their phone with the subscribe link.
@@ -154,8 +159,13 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 3. Editing an event: when, how often, where — in one box.
 4. Feeds and the sync log.
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
+6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.17.0 =
+* Week view (`view="week"`, the block's View setting, the Elementor widget and the filter bar's switch): a timetable with a column per day, starting on your site's first day of the week, with previous/next links. On phones and in narrow columns the days stack into rows.
+* Fixed: on a busy calendar, a list filtered by category, venue, organizer or search could say "No upcoming events" although matching events existed further out, because the filter ran after the row limit. Filtered views now keep reading until they have enough.
 
 = 0.16.1 =
 * FAQ: an honest comparison with The Events Calendar, including what it does that Beacon doesn't.

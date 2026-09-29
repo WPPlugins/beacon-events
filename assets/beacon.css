@@ -19,3 +19,11 @@
 .beacon-dayview{margin:0 0 1.5em}.beacon-dayview .beacon-day-events{margin-top:.5em}.beacon-back{margin:0 0 .5em;font-size:.9em}a.beacon-daynum{text-decoration:none}
 .beacon-event[style*="--beacon-color"]::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--beacon-color);margin-right:.35em;flex:0 0 auto}
 .beacon-cell-event[style*="--beacon-color"]{border-left:3px solid var(--beacon-color);padding-left:.3em}
+.beacon-week{margin:0 0 1.5em}.beacon-week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.6em}.beacon-week-day{min-width:0;border-top:1px solid rgba(127,127,127,.25);padding-top:.3em}
+.beacon-week-heading{margin:0 0 .35em;font-size:.9em;font-weight:600}.beacon-week-date{opacity:.7;font-weight:400}.beacon-today .beacon-week-date{opacity:1;font-weight:700}.beacon-week-none{margin:0;font-size:.85em;opacity:.5}
+.beacon-week-day .beacon-event{display:block;font-size:.9em;line-height:1.3;padding:.2em 0 .5em}.beacon-week-day .beacon-time{display:block;min-width:0;font-size:.9em}.beacon-week-day .beacon-venue{display:block;font-size:.9em}.beacon-week-day .beacon-venue::before{content:none}
+.beacon-week-day .beacon-event{border-left:3px solid transparent;padding-left:.4em}.beacon-week-day .beacon-event[style*="--beacon-color"]{border-left-color:var(--beacon-color)}.beacon-week-day .beacon-event[style*="--beacon-color"]::before{content:none}
+.beacon-week{container-type:inline-size}
+@media (max-width:782px){.beacon-week-grid{grid-template-columns:1fr;gap:.4em}.beacon-week-empty{display:none}}
+@container (max-width:720px){.beacon-week-grid{grid-template-columns:1fr;gap:0}.beacon-week-day{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:.75em;padding:.5em 0}.beacon-week-heading{margin:0}.beacon-week-date{display:block}.beacon-week-empty{display:none}.beacon-week-day .beacon-event{display:flex;flex-wrap:wrap;gap:0 .6em;padding:.15em 0 .3em}.beacon-week-day .beacon-time{display:inline;min-width:5.5em}.beacon-week-day .beacon-venue{display:inline}.beacon-week-day .beacon-venue::before{content:"· "}}
+@container (max-width:420px){.beacon-week-day{grid-template-columns:4.2em minmax(0,1fr);gap:.5em}.beacon-week-day .beacon-time{min-width:4.8em}}

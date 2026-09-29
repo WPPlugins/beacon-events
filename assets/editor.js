@@ -7,7 +7,7 @@
 			var a = props.attributes, set = props.setAttributes;
 			return el( wp.element.Fragment, {},
 				el( InspectorControls, {}, el( PanelBody, { title: __( 'Events', 'beacon-events' ) },
-					el( SelectControl, { label: __( 'View', 'beacon-events' ), value: a.view, options: [ { label: __( 'List', 'beacon-events' ), value: 'list' }, { label: __( 'Month', 'beacon-events' ), value: 'month' }, { label: __( 'Day', 'beacon-events' ), value: 'day' } ], onChange: function ( v ) { set( { view: v } ); } } ),
+					el( SelectControl, { label: __( 'View', 'beacon-events' ), value: a.view, options: [ { label: __( 'List', 'beacon-events' ), value: 'list' }, { label: __( 'Week', 'beacon-events' ), value: 'week' }, { label: __( 'Month', 'beacon-events' ), value: 'month' }, { label: __( 'Day', 'beacon-events' ), value: 'day' } ], onChange: function ( v ) { set( { view: v } ); } } ),
 					a.view === 'list' ? el( SelectControl, { label: __( 'Layout', 'beacon-events' ), value: a.layout || '', options: [ { label: __( 'Grouped by day', 'beacon-events' ), value: '' }, { label: __( 'Compact (one line per event)', 'beacon-events' ), value: 'compact' } ], onChange: function ( v ) { set( { layout: v } ); } } ) : null,
 					el( ToggleControl, { label: __( 'Filter bar (category, venue, search, list/month)', 'beacon-events' ), checked: !! a.filters, onChange: function ( v ) { set( { filters: !! v } ); } } ),
 					el( RangeControl, { label: __( 'Days ahead (list)', 'beacon-events' ), value: a.days, min: 7, max: 365, onChange: function ( v ) { set( { days: v } ); } } ),
