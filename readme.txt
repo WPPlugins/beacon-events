@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.18.1
+Stable tag: 0.18.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,14 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.18.2 =
+* Fixed: changing the time of an event could wipe its date while you typed (the "0" of "05" briefly isn't an hour, and the empty value cleared the whole field). Dates are now only saved once complete, and never cleared by a half-typed value.
+* All-day events get date-only fields (no time, no AM/PM), in the block editor and the classic editor.
+* Skip dates can be typed the way you write them: 12/25/2026, Dec 25, 2026, 25 Dec or 2026-12-25 (day-first sites read 03/04/2026 as 3 April). The panel shows the dates it understood and flags anything it couldn't read; before, other formats were kept as text and skipped nothing.
+* Monthly repeats offer the choices that fit the start date: "Monthly on day 13", "Monthly on the second Tuesday", "Monthly on the last Tuesday", instead of a code to type.
+* "Repeat ends" is one clear choice: never, after a number of times, or on a date. The interval and count boxes can be cleared and retyped (typing 2 used to give 12).
+* Links typed without https:// get it. The block editor has a Time zone field, like the classic editor.
 
 = 0.18.1 =
 * Fixed: in Chrome and Edge, a date and time typed or picked without the AM/PM part (or any half-filled date) looked filled in but was saved as empty, so the event never showed on the calendar. The When panel and the classic box now say "Not saved yet" under the field and hold Save until it is complete, and the Events list shows "No start date: not on the calendar" for any event without one. Thanks to hollysears for the report.

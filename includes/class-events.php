@@ -114,8 +114,9 @@ final class Events {
 			)
 		);
 		$sanitize = array(
-			'online_url' => 'esc_url_raw',
-			'link'       => 'esc_url_raw',
+			'online_url' => array( __CLASS__, 'sanitize_url' ),
+			'link'       => array( __CLASS__, 'sanitize_url' ),
+			'exdates'    => array( __CLASS__, 'sanitize_dates' ),
 			'overrides'  => array( __CLASS__, 'sanitize_overrides' ),
 		);
 		foreach ( self::META as $name => $key ) {
@@ -188,6 +189,54 @@ final class Events {
 		}
 		ksort( $out );
 		return $out;
+	}
+
+	/** A link as people type it: "zoom.us/j/123" becomes https://zoom.us/j/123 (esc_url_raw alone would add http://). */
+	public static function sanitize_url( $value ): string {
+		$v = trim( (string) $value );
+		if ( $v !== '' && ! preg_match( '#^[a-z][a-z0-9+.\-]*:#i', $v ) ) {
+			$v = 'https://' . ltrim( $v, '/' ); }
+		return esc_url_raw( $v, array( 'http', 'https' ) );
+	}
+
+	/**
+	 * Skipped dates as people type them — 2026-12-25, 12/25/2026 (25/12/2026 where the site writes dates day first),
+	 * 12/25/26, "Dec 25, 2026" — stored as "Y-m-d,Y-m-d". Anything unreadable is dropped rather than stored as noise
+	 * that silently skips nothing (0.18.1 and earlier kept "12/25/2026" verbatim and ignored it).
+	 */
+	public static function sanitize_dates( $value ): string {
+		$dmy    = (bool) preg_match( '/^[dj]/', (string) get_option( 'date_format' ) );
+		$months = array_flip( array( '', 'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec' ) );
+		$out    = array();
+		// "Dec 25, 2026" has its own comma: join it back before splitting the list on commas
+		$value = preg_replace( '/([a-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?),\s*(\d{4})/i', '$1 $2', (string) $value );
+		foreach ( preg_split( '/[,;\n]+/', (string) $value ) as $t ) {
+			$t = trim( $t );
+			$y = 0;
+			$m = 0;
+			$d = 0;
+			if ( preg_match( '/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $t, $x ) ) {
+				list( , $y, $m, $d ) = array_map( 'intval', $x );
+			} elseif ( preg_match( '#^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$#', $t, $x ) ) {
+				$y = (int) $x[3] < 100 ? 2000 + (int) $x[3] : (int) $x[3];
+				$m = $dmy ? (int) $x[2] : (int) $x[1];
+				$d = $dmy ? (int) $x[1] : (int) $x[2];
+			} elseif ( preg_match( '/^([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s+(\d{4})$/i', $t, $x ) && isset( $months[ strtolower( substr( $x[1], 0, 3 ) ) ] ) ) {
+				// month names by pattern only: strtotime() reads loose words ("tuesday 2026") as some date
+				$m = $months[ strtolower( substr( $x[1], 0, 3 ) ) ];
+				$d = (int) $x[2];
+				$y = (int) $x[3];
+			} elseif ( preg_match( '/^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?\s+(\d{4})$/i', $t, $x ) && isset( $months[ strtolower( substr( $x[2], 0, 3 ) ) ] ) ) {
+				$m = $months[ strtolower( substr( $x[2], 0, 3 ) ) ];
+				$d = (int) $x[1];
+				$y = (int) $x[3];
+			}
+			if ( $y && checkdate( $m, $d, $y ) ) {
+				$out[] = sprintf( '%04d-%02d-%02d', $y, $m, $d ); }
+		}
+		$out = array_values( array_unique( $out ) );
+		sort( $out );
+		return implode( ',', $out );
 	}
 
 	/** Meta sanitizer: whatever comes in (REST or form), only well-formed overrides are stored, as canonical JSON. */

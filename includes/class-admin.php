@@ -20,6 +20,10 @@ final class Admin {
 							array(
 								'pro'    => defined( 'BEACON_PRO_VERSION' ),
 								'proUrl' => admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' ),
+								// how "03/04/2026" typed into "Skip these dates" is read: day first when the site writes dates day first
+								'dmy'    => (bool) preg_match( '/^[dj]/', (string) get_option( 'date_format' ) ),
+								'siteTz' => wp_timezone_string(),
+								'zones'  => timezone_identifiers_list(),
 							)
 						) . ';',
 						'before'
@@ -103,7 +107,7 @@ final class Admin {
 		wp_enqueue_script( 'beacon-events-when' );
 		wp_add_inline_script(
 			'beacon-events-when',
-			'(function(){var box=document.getElementById("beacon_when"),form=document.getElementById("post");if(!box||!form)return;var msg=' . wp_json_encode( __( 'Not saved yet: fill in every part of the date and time, including AM or PM if it shows.', 'beacon-events' ) ) . ';function check(i){var bad=!!(i.validity&&i.validity.badInput),n=i.parentNode.querySelector(".beacon-date-warning");if(bad&&!n){n=document.createElement("p");n.className="beacon-date-warning";n.setAttribute("role","alert");n.style.cssText="color:#b32d2e;margin:4px 0 0";n.textContent=msg;i.parentNode.appendChild(n);}if(!bad&&n){n.parentNode.removeChild(n);}return bad;}var fields=box.querySelectorAll("input[type=datetime-local],input[type=date]");Array.prototype.forEach.call(fields,function(i){["input","keyup","blur"].forEach(function(t){i.addEventListener(t,function(){check(i);});});});form.addEventListener("submit",function(e){var first=null;Array.prototype.forEach.call(fields,function(i){if(check(i)&&!first){first=i;}});if(first){e.preventDefault();e.stopImmediatePropagation();first.focus();}},true);})();'
+			'(function(){var box=document.getElementById("beacon_when"),form=document.getElementById("post");if(!box||!form)return;var msg=' . wp_json_encode( __( 'Not saved yet: fill in every part of the date and time, including AM or PM if it shows.', 'beacon-events' ) ) . ';function check(i){var bad=!!(i.validity&&i.validity.badInput),n=i.parentNode.querySelector(".beacon-date-warning");if(bad&&!n){n=document.createElement("p");n.className="beacon-date-warning";n.setAttribute("role","alert");n.style.cssText="color:#b32d2e;margin:4px 0 0";n.textContent=msg;i.parentNode.appendChild(n);}if(!bad&&n){n.parentNode.removeChild(n);}return bad;}var fields=box.querySelectorAll("input[type=datetime-local],input[type=date]");Array.prototype.forEach.call(fields,function(i){["input","keyup","blur"].forEach(function(t){i.addEventListener(t,function(){check(i);});});});var ad=box.querySelector("input[name=\"beacon[all_day]\"]"),st=box.querySelector("input[name=\"beacon[start]\"]"),en=box.querySelector("input[name=\"beacon[end]\"]");function mode(){if(!ad||!st||!en)return;[st,en].forEach(function(i){var v=i.value;if(ad.checked&&i.type!=="date"){i.type="date";i.value=v.slice(0,10);}else if(!ad.checked&&i.type!=="datetime-local"){i.type="datetime-local";i.value=v?v.slice(0,10)+(i===st?"T09:00":"T10:00"):"";}});}if(ad){ad.addEventListener("change",mode);mode();}form.addEventListener("submit",function(e){var first=null;Array.prototype.forEach.call(fields,function(i){if(check(i)&&!first){first=i;}});if(first){e.preventDefault();e.stopImmediatePropagation();first.focus();}},true);})();'
 		);
 		wp_add_inline_style( 'beacon-events-admin', '.beacon-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;max-width:760px}.beacon-grid label{display:block;font-weight:600;margin-bottom:3px}.beacon-grid input,.beacon-grid select{width:100%}.beacon-sentence{margin-top:10px;color:#50575e}.beacon-days label{font-weight:400;display:inline-block;margin-right:10px}.beacon-days>label:first-child{font-weight:600;display:block}.beacon-full{grid-column:1/-1}.beacon-online input[type=url]{margin-top:4px}.beacon-dates-title{margin:16px 0 4px}.beacon-dates{max-width:760px}.beacon-dates input{width:100%}' );
 	}
@@ -262,9 +266,10 @@ final class Admin {
 		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return; }
 		$in = isset( $_POST['beacon'] ) && is_array( $_POST['beacon'] ) ? map_deep( wp_unslash( $_POST['beacon'] ), 'sanitize_text_field' ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized via map_deep
-		$dt = fn( $s ) => preg_match( '/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/', (string) $s ) ? str_replace( 'T', ' ', substr( $s, 0, 16 ) ) : '';
-		update_post_meta( $post_id, Events::META['start'], $dt( $in['start'] ?? '' ) );
-		update_post_meta( $post_id, Events::META['end'], $dt( $in['end'] ?? '' ) );
+		$dt  = fn( $s ) => preg_match( '/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/', (string) $s ) ? str_replace( 'T', ' ', substr( $s, 0, 16 ) ) : '';
+		$day = fn( $s, $time ) => preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $s ) ? $s . ' ' . $time : $dt( $s ); // all day: the box sends dates only
+		update_post_meta( $post_id, Events::META['start'], $day( $in['start'] ?? '', '00:00' ) );
+		update_post_meta( $post_id, Events::META['end'], $day( $in['end'] ?? '', '23:59' ) );
 		update_post_meta( $post_id, Events::META['all_day'], empty( $in['all_day'] ) ? '0' : '1' );
 		$tz = sanitize_text_field( $in['tz'] ?? '' );
 		update_post_meta( $post_id, Events::META['tz'], in_array( $tz, timezone_identifiers_list(), true ) ? $tz : wp_timezone_string() );
@@ -283,11 +288,10 @@ final class Admin {
 				$rule .= ';UNTIL=' . str_replace( '-', '', $in['until'] ); }
 		}
 		update_post_meta( $post_id, Events::META['rrule'], $rule );
-		$ex = implode( ',', array_filter( array_map( fn( $d ) => preg_match( '/^\d{4}-\d{2}-\d{2}$/', trim( $d ) ) ? trim( $d ) : '', explode( ',', (string) ( $in['exdates'] ?? '' ) ) ) ) );
-		update_post_meta( $post_id, Events::META['exdates'], $ex );
+		update_post_meta( $post_id, Events::META['exdates'], Events::sanitize_dates( (string) ( $in['exdates'] ?? '' ) ) );
 		update_post_meta( $post_id, Events::META['online'], empty( $in['online'] ) ? '0' : '1' );
-		update_post_meta( $post_id, Events::META['online_url'], esc_url_raw( (string) ( $in['online_url'] ?? '' ) ) );
-		update_post_meta( $post_id, Events::META['link'], esc_url_raw( (string) ( $in['link'] ?? '' ) ) );
+		update_post_meta( $post_id, Events::META['online_url'], Events::sanitize_url( (string) ( $in['online_url'] ?? '' ) ) );
+		update_post_meta( $post_id, Events::META['link'], Events::sanitize_url( (string) ( $in['link'] ?? '' ) ) );
 		update_post_meta( $post_id, Events::META['link_label'], sanitize_text_field( (string) ( $in['link_label'] ?? '' ) ) );
 		// Per-date changes: the box shows the next few dates; overrides for dates it did not show are kept as they were.
 		$ov = Events::get( $post_id )['overrides'];
