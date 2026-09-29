@@ -144,6 +144,7 @@ final class Import {
 			submit_button( ! empty( $d['imported'] ) ? __( 'Import again (update)', 'beacon-events' ) : sprintf( /* translators: %d: event count */ __( 'Import %d events', 'beacon-events' ), (int) $d['events'] ), 'primary' );
 			echo '</form>';
 		}
+		Combine::section();
 		// CSV in
 		echo '<h2>' . esc_html__( 'From a CSV file', 'beacon-events' ) . '</h2>';
 		echo '<p class="description" style="max-width:46em">' . esc_html__( 'One event per row. Columns (header row, any order; only title and start are required):', 'beacon-events' ) . ' <code>' . esc_html( implode( ', ', Source_CSV::COLUMNS ) ) . '</code>. ' . esc_html__( 'Dates like 2026-10-06 18:00 (a bare date means all day). "repeat" is an iCalendar rule such as FREQ=WEEKLY;BYDAY=TU;COUNT=10. Separate several categories or organizers with |. Rows with a uid that was imported before are updated. Exporting first gives you a file in exactly this shape.', 'beacon-events' ) . '</p>';
@@ -362,6 +363,16 @@ final class Import {
 			)
 		);
 		// phpcs:enable
+		// Copies that were combined into one repeating event stay combined: the removed copies are not brought back,
+		// and the series keeps its rule instead of being reset to the single date it was imported with.
+		if ( ( ! $existing && Combine::series_for_uid( $uid ) ) || ( $existing && get_post_meta( (int) $existing[0], Combine::META, true ) ) ) {
+			++$state['skipped'];
+			if ( empty( $state['combined_note'] ) ) {
+				$state['combined_note'] = true;
+				$state['notes'][]       = __( 'Events you combined into repeating events were left as they are.', 'beacon-events' );
+			}
+			return;
+		}
 		$data = array(
 			'post_type'    => Events::CPT,
 			'post_status'  => in_array( $n['status'], array( 'publish', 'draft', 'pending', 'private', 'future' ), true ) ? $n['status'] : 'draft',
@@ -665,6 +676,9 @@ final class Import {
 		// WordPress answer these URLs with something other than a 404. A redirect happens only when the target exists.
 		if ( preg_match( '#^events/categor(?:y|ies)/([^/]+)#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && ! class_exists( 'EM_Event' ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
+		} elseif ( preg_match( '#^event/([^/]+)/?$#', $path, $m ) && is_404() && ( $series = Combine::series_for_slug( sanitize_title( $m[1] ) ) ) ) {
+			// a single copy that was combined into a repeating event
+			$to = (string) get_permalink( $series );
 		} elseif ( preg_match( '#^event/([^/]+)/(?:\d{4}-\d{2}-\d{2}|all)/?$#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && is_404() ) {
 			// Events Calendar Pro gives every date of a series its own URL (/event/<slug>/2026-10-06/) and an "all dates"
 			// page (/event/<slug>/all/); Beacon has one page per event

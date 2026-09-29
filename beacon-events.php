@@ -3,7 +3,7 @@
  * Plugin Name:       Beacon Events – Events Calendar with Recurring Events & Google Calendar Sync
  * Plugin URI:        https://wordpress.org/plugins/beacon-events/
  * Description:       A light, honest events calendar. Recurring events, ICS and Google Calendar import that stays in sync, and calendar views that look like your site — all free. Uninstalls clean.
- * Version:           0.17.2
+ * Version:           0.18.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Beacon Events
@@ -14,7 +14,7 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
-define( 'BEACON_VERSION', '0.17.2' );
+define( 'BEACON_VERSION', '0.18.0' );
 define( 'BEACON_FILE', __FILE__ );
 define( 'BEACON_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BEACON_URL', plugin_dir_url( __FILE__ ) );
@@ -35,6 +35,7 @@ require_once BEACON_DIR . 'includes/import/class-source-eventon.php';
 require_once BEACON_DIR . 'includes/import/class-source-wpems.php';
 require_once BEACON_DIR . 'includes/import/class-source-csv.php';
 require_once BEACON_DIR . 'includes/class-import.php';
+require_once BEACON_DIR . 'includes/class-combine.php';
 require_once BEACON_DIR . 'includes/class-elementor.php';
 require_once BEACON_DIR . 'includes/class-pro.php';
 require_once BEACON_DIR . 'includes/class-onboarding.php';
@@ -76,6 +77,7 @@ add_action(
 		Beacon\Views::init();
 		Beacon\Ics::init();
 		Beacon\Import::init();
+		Beacon\Combine::init();
 		Beacon\Elementor::init();
 		if ( is_admin() ) {
 			Beacon\Admin::init();

@@ -50,6 +50,51 @@ final class CLI {
 	}
 
 	/**
+	 * Finds repeating events that were entered one date at a time and combines each group into one repeating event.
+	 *
+	 * Same as the "Repeating events entered one date at a time" section on Events → Import / Export: the earliest
+	 * copy becomes the series, the others go to the trash and their old links redirect.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--dry-run]
+	 * : Only list what would be combined.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp beacon combine --dry-run
+	 *     wp beacon combine
+	 *
+	 * @param array $args  Unused.
+	 * @param array $assoc [ dry-run ].
+	 */
+	public function combine( $args, $assoc ) {
+		$groups = Combine::groups();
+		if ( ! $groups ) {
+			\WP_CLI::success( 'Nothing to combine.' );
+			return;
+		}
+		$rows = array();
+		foreach ( $groups as $g ) {
+			$rows[] = array(
+				'event'   => $g['title'],
+				'pattern' => $g['text'],
+				'dates'   => count( $g['dates'] ) . ' (' . $g['dates'][0] . ' to ' . end( $g['dates'] ) . ')',
+				'skipped' => count( $g['exdates'] ),
+			);
+		}
+		\WP_CLI\Utils\format_items( 'table', $rows, array( 'event', 'pattern', 'dates', 'skipped' ) );
+		if ( ! empty( $assoc['dry-run'] ) ) {
+			return; }
+		$n = 0;
+		foreach ( $groups as $g ) {
+			if ( Combine::combine( $g['ids'] ) ) {
+				++$n; }
+		}
+		\WP_CLI::success( sprintf( 'Combined %d of %d groups into repeating events.', $n, count( $groups ) ) );
+	}
+
+	/**
 	 * Imports events from another events plugin.
 	 *
 	 * ## OPTIONS

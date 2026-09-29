@@ -1,0 +1,295 @@
+<?php
+namespace Beacon;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
+
+/**
+ * Repeating events that were entered one date at a time (the only way in plugins that charge for repeats, so an
+ * import brings them across as copies) → one repeating event. A group is three or more one-off events with the same
+ * title, start time, length, timezone and venue whose dates fit a daily, weekly (every n weeks, one or more
+ * weekdays) or monthly (nth weekday / day of month) rule; missing dates become skipped dates. The rule is proved by
+ * expanding it and comparing with the real dates, never guessed.
+ *
+ * Combining keeps the earliest copy as the series, gives it the rule, fills its description, image, link and terms
+ * from the copies where it had none, moves the other copies to the trash (restorable) and remembers their links and
+ * import ids: old links redirect to the series, and importing again does not bring the copies back.
+ */
+final class Combine {
+
+	const META   = '_beacon_combined';   // on a series: array( ids, dates, at )
+	const OPT    = 'beacon_combined';    // array( slugs => [ slug => series id ], uids => [ import uid => series id ] )
+	const ACTION = 'beacon_combine';
+
+	public static function init(): void {
+		add_action( 'admin_post_' . self::ACTION, array( __CLASS__, 'handle' ) );
+	}
+
+	/** Candidate groups, largest first. Each: ids (date order), dates (Y-m-d), rule, exdates, text. */
+	public static function groups( int $limit = 200 ): array {
+		// phpcs:disable WordPress.DB.SlowDBQuery -- admin screen / CLI only
+		$ids = get_posts(
+			array(
+				'post_type'      => Events::CPT,
+				'post_status'    => 'publish',
+				'numberposts'    => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'meta_query'     => array(
+					'relation' => 'OR',
+					array(
+						'key'     => Events::META['rrule'],
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'   => Events::META['rrule'],
+						'value' => '',
+					),
+				),
+			)
+		);
+		// phpcs:enable
+		$by = array();
+		foreach ( $ids as $id ) {
+			$k = self::key( (int) $id );
+			if ( $k !== '' ) {
+				$by[ $k ][] = (int) $id; }
+		}
+		$out = array();
+		foreach ( $by as $members ) {
+			if ( count( $members ) < 3 ) {
+				continue; }
+			$g = self::analyze( $members );
+			if ( $g ) {
+				$out[] = $g; }
+		}
+		usort( $out, fn( $a, $b ) => count( $b['ids'] ) <=> count( $a['ids'] ) );
+		return array_slice( $out, 0, $limit );
+	}
+
+	/** What makes two one-off events "the same event on another date"; '' = never combine this one. */
+	private static function key( int $id ): string {
+		if ( get_post_meta( $id, '_beacon_rsvp', true ) === '1' || get_post_meta( $id, '_beacon_feed', true ) !== '' ) {
+			return ''; } // tickets/attendees hang off each copy; feed events would be recreated by the next sync
+		$e = Events::get( $id );
+		$s = date_create( (string) $e['start'] );
+		$f = date_create( (string) ( $e['end'] ?: $e['start'] ) );
+		if ( ! $s || ! $f ) {
+			return ''; }
+		$venues = wp_get_object_terms( $id, 'beacon_venue', array( 'fields' => 'ids' ) );
+		$venues = is_wp_error( $venues ) ? array() : array_map( 'intval', $venues );
+		sort( $venues );
+		$title = strtolower( trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( get_the_title( $id ) ) ) ) );
+		if ( $title === '' ) {
+			return ''; }
+		return md5( (string) wp_json_encode( array( $title, $s->format( 'H:i' ), (int) round( ( $f->getTimestamp() - $s->getTimestamp() ) / 60 ), (string) $e['tz'], (int) $e['all_day'], (int) ! empty( $e['online'] ), $venues ) ) );
+	}
+
+	/** The best rule for these events' dates, or null when the dates are too irregular to call a series. */
+	public static function analyze( array $ids ): ?array {
+		$rows = array();
+		foreach ( $ids as $id ) {
+			$e = Events::get( (int) $id );
+			$d = date_create( (string) $e['start'] );
+			if ( $d ) {
+				$rows[] = array( (int) $id, $d->format( 'Y-m-d' ), (string) $e['start'] ); }
+		}
+		usort( $rows, fn( $a, $b ) => array( $a[1], $a[0] ) <=> array( $b[1], $b[0] ) );
+		$dates = array_column( $rows, 1 );
+		if ( count( $rows ) < 3 || count( array_unique( $dates ) ) !== count( $dates ) ) {
+			return null; } // two copies on one day are not one series
+		$first = $dates[0];
+		$last  = end( $dates );
+		$until = str_replace( '-', '', $last );
+		$days  = array( 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' );
+		$dows  = array();
+		foreach ( $dates as $d ) {
+			$dows[ (int) gmdate( 'w', (int) strtotime( $d . ' 12:00 UTC' ) ) ] = true; }
+		ksort( $dows );
+		$byday      = implode( ',', array_map( fn( $w ) => $days[ $w ], array_keys( $dows ) ) );
+		$candidates = array( 'FREQ=DAILY;INTERVAL=1' );
+		foreach ( array( 1, 2, 3, 4 ) as $n ) {
+			$candidates[] = "FREQ=WEEKLY;INTERVAL=$n;BYDAY=$byday"; }
+		if ( count( $dows ) === 1 ) {
+			$dow  = $days[ (int) array_key_first( $dows ) ];
+			$nth  = array_unique( array_map( fn( $d ) => (int) ceil( (int) substr( $d, 8, 2 ) / 7 ), $dates ) );
+			$lastw = array_unique( array_map( fn( $d ) => (int) gmdate( 't', (int) strtotime( $d . ' 12:00 UTC' ) ) - (int) substr( $d, 8, 2 ) < 7, $dates ) );
+			if ( count( $nth ) === 1 && reset( $nth ) <= 4 ) {
+				$candidates[] = 'FREQ=MONTHLY;INTERVAL=1;BYDAY=' . reset( $nth ) . $dow; }
+			if ( $lastw === array( true ) ) {
+				$candidates[] = 'FREQ=MONTHLY;INTERVAL=1;BYDAY=-1' . $dow; }
+		}
+		$mday = array_unique( array_map( fn( $d ) => (int) substr( $d, 8, 2 ), $dates ) );
+		if ( count( $mday ) === 1 && reset( $mday ) <= 28 ) {
+			$candidates[] = 'FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=' . reset( $mday ); }
+		$tz   = self::tz( (int) $rows[0][0] );
+		$have = array_flip( $dates );
+		$best = null;
+		foreach ( $candidates as $rule ) {
+			$expected = Recurrence::expand( "$rule;UNTIL=$until", $first, $last, $tz ); // dates, as materialize() passes them
+			if ( array_diff( $dates, $expected ) ) {
+				continue; } // the rule misses a real date
+			$missing = array_values( array_filter( $expected, fn( $d ) => ! isset( $have[ $d ] ) ) );
+			if ( ! $best || count( $missing ) < count( $best['exdates'] ) ) {
+				$best = array(
+					'rule'    => "$rule;UNTIL=$until",
+					'exdates' => $missing,
+				);
+			}
+		}
+		// at most one skipped date per three real ones: past that it is a list of dates, not a series
+		if ( ! $best || count( $best['exdates'] ) > max( 1, intdiv( count( $dates ), 3 ) ) ) {
+			return null; }
+		$text = Recurrence::describe( preg_replace( '/;UNTIL=\d+/', '', $best['rule'] ) );
+		return array(
+			'ids'     => array_column( $rows, 0 ),
+			'dates'   => $dates,
+			'rule'    => $best['rule'],
+			'exdates' => $best['exdates'],
+			'text'    => $text,
+			'title'   => get_the_title( $rows[0][0] ),
+		);
+	}
+
+	private static function tz( int $id ): \DateTimeZone {
+		$name = (string) get_post_meta( $id, Events::META['tz'], true );
+		try {
+			return $name !== '' ? new \DateTimeZone( $name ) : wp_timezone();
+		} catch ( \Exception $x ) {
+			return wp_timezone(); }
+	}
+
+	/** Combine one group; returns the series id, or 0 when the events no longer form a series. */
+	public static function combine( array $ids ): int {
+		$ids = array_values( array_unique( array_map( 'intval', $ids ) ) );
+		if ( count( $ids ) < 3 ) {
+			return 0; }
+		$keys = array_unique( array_map( array( __CLASS__, 'key' ), $ids ) );
+		if ( count( $keys ) !== 1 || reset( $keys ) === '' ) {
+			return 0; } // changed since the page was shown
+		foreach ( $ids as $id ) {
+			if ( get_post_status( $id ) !== 'publish' || (string) get_post_meta( $id, Events::META['rrule'], true ) !== '' ) {
+				return 0; }
+		}
+		$g = self::analyze( $ids );
+		if ( ! $g ) {
+			return 0; }
+		$series = (int) $g['ids'][0];
+		$copies = array_slice( $g['ids'], 1 );
+		update_post_meta( $series, Events::META['rrule'], $g['rule'] );
+		update_post_meta( $series, Events::META['exdates'], implode( ',', $g['exdates'] ) );
+		// the series keeps its own description, image and link; where it has none, the first copy that has one fills it
+		foreach ( $copies as $c ) {
+			$post = get_post( $series );
+			if ( trim( (string) $post->post_content ) === '' && trim( (string) get_post_field( 'post_content', $c ) ) !== '' ) {
+				wp_update_post(
+					array(
+						'ID'           => $series,
+						'post_content' => get_post_field( 'post_content', $c, 'raw' ),
+					)
+				);
+			}
+			if ( ! has_post_thumbnail( $series ) && has_post_thumbnail( $c ) ) {
+				set_post_thumbnail( $series, get_post_thumbnail_id( $c ) ); }
+			if ( array_key_exists( 'link', Events::META ) && (string) get_post_meta( $series, Events::META['link'], true ) === '' && (string) get_post_meta( $c, Events::META['link'], true ) !== '' ) {
+				update_post_meta( $series, Events::META['link'], get_post_meta( $c, Events::META['link'], true ) );
+				update_post_meta( $series, Events::META['link_label'], get_post_meta( $c, Events::META['link_label'], true ) );
+			}
+			foreach ( array( 'beacon_category', 'beacon_organizer' ) as $tax ) {
+				$t = wp_get_object_terms( $c, $tax, array( 'fields' => 'ids' ) );
+				if ( $t && ! is_wp_error( $t ) ) {
+					wp_set_object_terms( $series, array_map( 'intval', $t ), $tax, true ); }
+			}
+		}
+		$map = self::map();
+		foreach ( $copies as $c ) {
+			$slug = (string) get_post_field( 'post_name', $c );
+			if ( $slug !== '' ) {
+				$map['slugs'][ $slug ] = $series; }
+			$uid = (string) get_post_meta( $c, '_beacon_uid', true );
+			if ( $uid !== '' ) {
+				$map['uids'][ $uid ] = $series; }
+			wp_trash_post( $c );
+		}
+		update_option( self::OPT, $map, false );
+		update_post_meta(
+			$series,
+			self::META,
+			array(
+				'ids'   => $copies,
+				'dates' => $g['dates'],
+				'at'    => time(),
+			)
+		);
+		Events::materialize( $series );
+		/** Fires after one-off copies were combined into a repeating event. */
+		do_action( 'beacon_events_combined', $series, $copies );
+		return $series;
+	}
+
+	/** @return array{slugs: array<string,int>, uids: array<string,int>} */
+	public static function map(): array {
+		$m = get_option( self::OPT, array() );
+		return array(
+			'slugs' => is_array( $m['slugs'] ?? null ) ? $m['slugs'] : array(),
+			'uids'  => is_array( $m['uids'] ?? null ) ? $m['uids'] : array(),
+		);
+	}
+
+	/** The series a removed copy's old slug now lives in (only while that series is published), or 0. */
+	public static function series_for_slug( string $slug ): int {
+		$m  = get_option( self::OPT );
+		$id = is_array( $m ) ? (int) ( $m['slugs'][ $slug ] ?? 0 ) : 0;
+		return $id && get_post_status( $id ) === 'publish' ? $id : 0;
+	}
+
+	/** The series an import id was combined into (while it still exists), or 0. */
+	public static function series_for_uid( string $uid ): int {
+		$m  = get_option( self::OPT );
+		$id = is_array( $m ) ? (int) ( $m['uids'][ $uid ] ?? 0 ) : 0;
+		return $id && get_post_status( $id ) && get_post_status( $id ) !== 'trash' ? $id : 0;
+	}
+
+	/** Section on Events → Import / Export; prints nothing when there is nothing to combine. */
+	public static function section(): void {
+		$groups = self::groups();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flag only
+		$done = isset( $_GET['combined'] ) ? (int) $_GET['combined'] : -1;
+		if ( $done >= 0 ) {
+			echo '<div class="notice notice-success inline" style="margin:1em 0"><p>' . esc_html( sprintf( /* translators: %d: number of repeating events */ _n( 'Combined into %d repeating event. The single copies are in the trash, and their old links lead to it.', 'Combined into %d repeating events. The single copies are in the trash, and their old links lead to them.', $done, 'beacon-events' ), $done ) ) . '</p></div>';
+		}
+		if ( ! $groups ) {
+			return; }
+		echo '<h2>' . esc_html__( 'Repeating events entered one date at a time', 'beacon-events' ) . '</h2>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time, length and venue on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Events with tickets or RSVPs are left out.', 'beacon-events' ) . '</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( self::ACTION );
+		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';
+		echo '<table class="widefat striped" style="max-width:60em"><thead><tr><td class="check-column"></td><th>' . esc_html__( 'Event', 'beacon-events' ) . '</th><th>' . esc_html__( 'Pattern', 'beacon-events' ) . '</th><th>' . esc_html__( 'Dates', 'beacon-events' ) . '</th></tr></thead><tbody>';
+		foreach ( $groups as $g ) {
+			$span = wp_date( 'M j, Y', (int) strtotime( $g['dates'][0] . ' 12:00' ) ) . ' – ' . wp_date( 'M j, Y', (int) strtotime( end( $g['dates'] ) . ' 12:00' ) );
+			$skip = $g['exdates'] ? ' · ' . sprintf( /* translators: %d: number of skipped dates */ _n( '%d date skipped', '%d dates skipped', count( $g['exdates'] ), 'beacon-events' ), count( $g['exdates'] ) ) : '';
+			echo '<tr><th scope="row" class="check-column"><input type="checkbox" name="groups[]" value="' . esc_attr( implode( '-', $g['ids'] ) ) . '" checked></th>';
+			echo '<td><a href="' . esc_url( (string) get_edit_post_link( $g['ids'][0] ) ) . '">' . esc_html( $g['title'] ) . '</a></td>';
+			echo '<td>' . esc_html( $g['text'] ) . '</td>';
+			echo '<td>' . esc_html( sprintf( /* translators: %d: number of dates */ _n( '%d date', '%d dates', count( $g['dates'] ), 'beacon-events' ), count( $g['dates'] ) ) . ' · ' . $span . $skip ) . '</td></tr>';
+		}
+		echo '</tbody></table>';
+		submit_button( __( 'Combine the checked events', 'beacon-events' ), 'primary' );
+		echo '</form>';
+	}
+
+	public static function handle(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'beacon-events' ) ); }
+		check_admin_referer( self::ACTION );
+		$n = 0;
+		foreach ( (array) wp_unslash( $_POST['groups'] ?? array() ) as $g ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each value is reduced to integers below
+			$ids = array_filter( array_map( 'absint', explode( '-', (string) $g ) ) );
+			if ( self::combine( $ids ) ) {
+				++$n; }
+		}
+		wp_safe_redirect( add_query_arg( 'combined', $n, admin_url( 'edit.php?post_type=' . Events::CPT . '&page=' . Import::PAGE ) ) );
+		exit;
+	}
+}
