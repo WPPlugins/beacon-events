@@ -9,7 +9,7 @@ use Beacon\Import;
 /**
  * WP Event Manager (data model read from 3.4.1). Events are `event_listing` posts with _event_start_date /
  * _event_end_date stored as local "Y-m-d H:i:s" (the raw form input is kept when their parser fails, so other
- * formats are tried too), _event_timezone (only used when the site is set to per-event timezones), _event_online
+ * formats are tried too), _event_timezone (only honoured when option event_manager_timezone_setting = each_event), _event_online
  * ("yes"/"no"), the address ON THE EVENT (_event_location, _event_pincode, _event_country), and links to separate
  * `event_venue` / `event_organizer` posts (_event_venue_ids, _event_organizer_ids). Categories are
  * event_listing_category; event types (event_listing_type) become categories too. Past events sit in WP Event
@@ -140,7 +140,8 @@ final class Source_WPEM {
 			'start'        => $start,
 			'end'          => $end,
 			'all_day'      => false,
-			'tz'           => (string) $m( '_event_timezone' ),
+			// WP Event Manager only honours the per-event zone in its "each event" mode; otherwise times are site time
+			'tz'           => 'each_event' === get_option( 'event_manager_timezone_setting', 'site_timezone' ) ? (string) $m( '_event_timezone' ) : '',
 			'rrule'        => '',
 			'exdates'      => array(),
 			'online'       => 'yes' === strtolower( (string) $m( '_event_online' ) ),

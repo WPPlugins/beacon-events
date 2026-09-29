@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.11.0
+Stable tag: 0.11.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar, WP Event Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.11.1 =
+* WP Event Manager import: an event's own timezone is used only when WP Event Manager was set to per-event timezones, the same way it displayed them; otherwise times stay in the site's timezone.
 
 = 0.11.0 =
 * Import from WP Event Manager: events (including past "expired" ones), venues with the address from each event, organizers, categories and event types, featured images or banners, per-event timezones and the online flag. /event-type/… links are redirected once WP Event Manager is deactivated.
