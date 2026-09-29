@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.13.0
+Stable tag: 0.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,6 +60,8 @@ Add the **Events** block and choose list, month or day in the sidebar, or the **
 Free covers the calendar. If you need people to sign up or pay — RSVP with capacity per date, paid tickets through Stripe or your WooCommerce checkout, a waitlist when a date is full, reminder emails the day before, attendee lists with CSV export, QR tickets with phone check-in at the door, visitor-submitted events — there is a paid add-on, Beacon Events Pro, with a 14-day free trial that needs no card. Nothing in the free plugin is time-limited, crippled or nagged.
 
 = Setup in five minutes =
+
+Click **Get started** under the plugin's name on the Plugins screen. The Events screen walks you through the three steps below, can add five sample events so you see a full calendar straight away (removed again in one click), and makes a "Calendar" page for you with a month view, filters and the next five events.
 
 1. Events → Add New Event. Set Starts and Ends in the When panel; pick Repeats if it recurs (weekly on Tuesday, second Tuesday of the month, last Friday…). Add a venue and a category from the sidebar.
 2. Put the **Events** block on a page (or the shortcode below). Choose list, month or day, and switch on the filter bar if you have several categories or venues.
@@ -140,6 +142,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.14.0 =
+* Getting started without a single admin notice: a "Get started" link on the Plugins screen, and a short guide on the Events screen while you have no events of your own. From it you can add five sample events (titled "Sample:", published so you see the calendar working, removed in one click along with the venues and categories they created), create a "Calendar" page with a month view, filters and the next five events, or import straight away when events from another calendar plugin are found.
 
 = 0.13.0 =
 * Import from WP Events Manager by ThimPress: events with their dates and times (older date and time formats are read too), all-day and multi-day events, locations as venues with their address, categories and event types, featured images and past events. The seat count and price are kept on each event, and Beacon Events Pro 0.8.0 imports the bookings. Old /events/…, /tp-event-category/… and /tp-event-type/… links are redirected once it is deactivated.
