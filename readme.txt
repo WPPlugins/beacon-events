@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.10.0
+Stable tag: 0.10.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,7 +96,7 @@ Watch the import from The Events Calendar, tickets and attendees included:
 https://www.youtube.com/watch?v=_4tAJjVqA-Y
 
 = Can I move my events from Modern Events Calendar (MEC)? =
-Yes, from MEC Lite or Pro, with MEC still active or already deactivated. Events → Import / Export copies events, venues with their addresses, organizers, categories with their colours, featured images, timezones and repeat rules: daily, weekly or every few weeks, weekdays, weekends, chosen weekdays, monthly, yearly and "first/last weekday of the month", with the end date or number of repeats and the dates you skipped. Events marked "moved online" keep their join link. Two things don't carry over fully, and the report tells you which events they affect: repeats on a hand-picked list of dates import their first date, and a month rule with several weekdays keeps the first one. MEC bookings and tickets are not imported. Once MEC is deactivated, its /events/… and /mec-category/… links are redirected to the imported events and categories.
+Yes, from MEC Lite or Pro, with MEC still active or already deactivated. Events → Import / Export copies events, venues with their addresses, organizers, categories with their colours, featured images, timezones and repeat rules: daily, weekly or every few weeks, weekdays, weekends, chosen weekdays, monthly, yearly and "first/last weekday of the month", with the end date or number of repeats and the dates you skipped. Events marked "moved online" keep their join link. Two things don't carry over fully, and the report tells you which events they affect: repeats on a hand-picked list of dates import their first date, and a month rule with several weekdays keeps the first one. MEC bookings and tickets are not imported. Once MEC is deactivated, its event and category links are redirected to the imported ones, including custom slugs you set in MEC's settings.
 
 = All-in-One Event Calendar (Time.ly) was removed from wordpress.org. Can I move my events? =
 Yes. Its events stay in your database, and Events → Import / Export reads them directly, even with All-in-One Event Calendar still active or already deactivated. Events, categories with their colours, venues with addresses, contacts, featured images, timezones, recurring rules and skipped dates come across; "every weekday" rules become a weekly rule on those days. Events it pulled in from calendar feeds keep their feed IDs, so adding the same feed under Events → Settings adopts them instead of duplicating them. Its old category and calendar-view links are redirected, and the report tells you which page used to show the calendar.
@@ -131,6 +131,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.10.1 =
+* Modern Events Calendar import: old event and category links are also redirected when the site used custom slugs in MEC's settings (for example /classes/… instead of /events/…).
 
 = 0.10.0 =
 * Import from Modern Events Calendar (Lite or Pro): events, venues and addresses, organizers, categories with their colours, featured images, timezones, all-day events and repeat rules (daily, weekly, weekdays, weekends, chosen weekdays, monthly, yearly, first/last weekday of the month) with their end and skipped dates. "Moved online" events keep their join link. Old /events/… and /mec-category/… links are redirected once MEC is deactivated.

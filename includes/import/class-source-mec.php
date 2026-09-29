@@ -17,8 +17,9 @@ use Beacon\Import;
  * taxonomies; term id 1 in the first two means "hidden". Works with MEC active or already deactivated.
  */
 final class Source_MEC {
-	const KEY = 'mec';
-	const CPT = 'mec-events';
+	const KEY       = 'mec';
+	const CPT       = 'mec-events';
+	const OPT_LINKS = 'beacon_mec_links'; // MEC's own URL slugs, saved at import so old links can be redirected later
 
 	private const DAYS = array( 1 => 'MO', 2 => 'TU', 3 => 'WE', 4 => 'TH', 5 => 'FR', 6 => 'SA', 7 => 'SU' );
 
@@ -55,7 +56,23 @@ final class Source_MEC {
 		return array_map( 'intval', (array) $ids );
 	}
 
+	/** MEC's single-event and category slugs (both can be changed in its settings). */
+	public static function slugs(): array {
+		$set = (array) ( ( (array) get_option( 'mec_options', array() ) )['settings'] ?? array() );
+		$one = trim( (string) ( $set['slug'] ?? '' ), '/ ' );
+		$cat = trim( (string) ( $set['category_slug'] ?? '' ), '/ ' );
+		return array(
+			'single'   => $one !== '' ? $one : 'events',
+			'category' => $cat !== '' ? $cat : 'mec-category',
+		);
+	}
+
 	public static function map( $post_id, array &$state ): ?array {
+		static $saved = false;
+		if ( ! $saved ) {
+			update_option( self::OPT_LINKS, self::slugs(), false );
+			$saved = true;
+		}
 		$p = get_post( (int) $post_id );
 		if ( ! $p ) {
 			return null; }

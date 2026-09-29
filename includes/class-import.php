@@ -610,7 +610,8 @@ final class Import {
 	 * All-in-One Event Calendar: /event/<slug> already matches; /events_categories/<slug>, calendar-view URLs
 	 * (…/action~month/…) and events placed under the calendar page are redirected.
 	 * Modern Events Calendar: /events/<slug> (its default single slug) → /event/<slug> via the Events Manager rule
-	 * (guarded by EM being absent), /mec-category/<slug> → our category.
+	 * (guarded by EM being absent), /mec-category/<slug> → our category; custom slugs from MEC's settings are recorded at
+	 * import (option beacon_mec_links) and used instead.
 	 */
 	public static function legacy_redirects(): void {
 		if ( is_admin() || wp_doing_ajax() ) {
@@ -629,8 +630,15 @@ final class Import {
 			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
 			if ( $p && $p->post_status === 'publish' ) {
 				$to = (string) get_permalink( $p ); }
-		} elseif ( preg_match( '#^mec-category/([^/]+)#', $path, $m ) && ! class_exists( 'MEC' ) ) {
+		} elseif ( ! class_exists( 'MEC' ) && preg_match( '#^mec-category/([^/]+)#', $path, $m ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
+		} elseif ( ! class_exists( 'MEC' ) && is_404() && ( $mec = self::mec_links() ) && preg_match( '#^' . preg_quote( $mec['category'], '#' ) . '/([^/]+)#', $path, $m ) ) {
+			// custom slugs from MEC's settings, recorded at import; looked up only on a 404 so normal pages pay nothing
+			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
+		} elseif ( ! class_exists( 'MEC' ) && is_404() && ( $mec = self::mec_links() ) && 'events' !== $mec['single'] && preg_match( '#^' . preg_quote( $mec['single'], '#' ) . '/([^/]+)/?$#', $path, $m ) ) {
+			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
+			if ( $p && $p->post_status === 'publish' ) {
+				$to = (string) get_permalink( $p ); }
 		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && preg_match( '#^events_categories/([^/]+)#', $path, $m ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( ! defined( 'AI1EC_POST_TYPE' ) && is_404() && preg_match( '#^events_tags/#', $path ) ) {
@@ -649,6 +657,12 @@ final class Import {
 			wp_safe_redirect( $to, 301 );
 			exit;
 		}
+	}
+
+	/** MEC's URL slugs as recorded at import (null when nothing was imported from MEC). */
+	private static function mec_links(): ?array {
+		$l = get_option( Source_MEC::OPT_LINKS );
+		return ( is_array( $l ) && ! empty( $l['single'] ) && ! empty( $l['category'] ) ) ? $l : null;
 	}
 
 	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
