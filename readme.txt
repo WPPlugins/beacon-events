@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.16.0
+Stable tag: 0.16.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -81,6 +81,11 @@ Next, in this order: a CSV import for attendees, per-event reminder settings, an
 = Are recurring events really free? =
 Yes. That's the point.
 
+= How is Beacon Events different from The Events Calendar? =
+Recurring events: free here. In The Events Calendar they come with a paid plan; the cheapest, Essentials, was $259 a year when we checked in September 2026. Tickets: Beacon Events Pro is $49 a year and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
+
+What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including photo and map (Beacon has month, list and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Meetup and Eventbrite events. If you rely on those, stay where you are.
+
 = Does it work as a church calendar? =
 Yes. Enter the weekly service once as a recurring event, add special services and holidays as single events, and cancel or move one date when plans change. The month view and the upcoming list go on any page, and members can add the whole calendar to their phone with the subscribe link.
 
@@ -151,6 +156,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.16.1 =
+* FAQ: an honest comparison with The Events Calendar, including what it does that Beacon doesn't.
+* The Tickets & RSVP page links to the Pro setup guide and the live booking demo.
 
 = 0.16.0 =
 * New: WP-CLI commands for moving several sites: `wp beacon sources` shows what each supported calendar plugin left on the site, and `wp beacon import <source>` runs the importer with a progress bar and its report (Beacon Events Pro's tickets and attendees included when it is active).
