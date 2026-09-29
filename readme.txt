@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.11.1
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 * **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
 * **Venues with addresses.** Each venue has a street address, shown on the event with a map link — no API key, no embedded map slowing the page down.
 * **Export.** Every event has "Add to calendar (.ics)" and "Add to Google Calendar" links, and your whole calendar has a subscribable feed.
-* **Moving from The Events Calendar, Events Manager, Modern Events Calendar, WP Event Manager or All-in-One Event Calendar?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
+* **Moving from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager or All-in-One Event Calendar?** Events → Import / Export copies events, venues, organizers, categories, images and recurring rules in one click, without touching the old plugin. Deactivate it when you are happy; old links are redirected. Anything else comes in through a CSV file, and every event can go out as one.
 * **Uninstalls clean.** Turn on "delete all data on uninstall" and the plugin removes everything it created — events, venues, categories, settings, its table.
 
 = External services =
@@ -95,6 +95,9 @@ Watch the import from The Events Calendar, tickets and attendees included:
 
 https://www.youtube.com/watch?v=_4tAJjVqA-Y
 
+= Can I move my events from EventON? =
+Yes, from EventON or EventON Lite, with it still active or already deactivated. Events → Import / Export copies events with their times and timezones, all-day events, locations with their addresses, organizers, event types (they become categories, and the event's colour goes on the first one), featured images, "moved online" join links, and repeats: daily, weekly on one or several days, monthly by date or by "first Sunday"-style weekday, and yearly. EventON saves every date a repeat produces, and the importer only keeps a rule when it produces exactly those dates. Otherwise, and for custom date lists and hourly repeats, the first date comes across and the report names the event so you can check it. Old /events/…, /event-location/…, /event-organizer/… and /event-type/… links are redirected once EventON is deactivated.
+
 = Can I move my events from WP Event Manager? =
 Yes, with WP Event Manager still active or already deactivated. Events → Import / Export copies events (past "expired" ones come across as past events), venues with the address you entered on each event, organizers, categories and event types (types become categories), featured images or banners, per-event timezones and the online flag. Its /event/… and /event-category/… links already match Beacon's, and /event-type/… links are redirected to the category they became. Anything its paid add-ons created, like ticket sales and registrations, is not imported; the ticket type and price are kept on each event for reference.
 
@@ -131,9 +134,12 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 2. The list view, grouped by day.
 3. Editing an event: when, how often, where — in one box.
 4. Feeds and the sync log.
-5. Import from The Events Calendar, Events Manager, Modern Events Calendar, WP Event Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
+5. Import from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.12.0 =
+* Import from EventON and EventON Lite: events, all-day events, timezones, locations with addresses, organizers, event types as categories (with the event colour), featured images, "moved online" links, and repeat rules checked against the dates EventON itself generated. Old /events/…, /event-location/…, /event-organizer/… and /event-type/… links are redirected once EventON is deactivated.
 
 = 0.11.1 =
 * WP Event Manager import: an event's own timezone is used only when WP Event Manager was set to per-event timezones, the same way it displayed them; otherwise times stay in the site's timezone.
