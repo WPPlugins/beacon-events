@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.18.2
+Stable tag: 0.18.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.18.3 =
+* Security hardening: removing the sample events now needs the right to delete other people's posts (it needed only the right to edit), and Google Calendar / ICS feed addresses are fetched the way WordPress fetches untrusted URLs, refusing local and private network addresses.
 
 = 0.18.2 =
 * Fixed: changing the time of an event could wipe its date while you typed (the "0" of "05" briefly isn't an hour, and the empty value cleared the whole field). Dates are now only saved once complete, and never cleared by a half-typed value.

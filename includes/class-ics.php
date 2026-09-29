@@ -115,7 +115,7 @@ final class Ics {
 		if ( ! $url ) {
 			$entry['errors'][] = 'empty url';
 			return self::log( $entry ); }
-		$res = wp_remote_get(
+		$res = wp_safe_remote_get( // refuses local and private addresses: the URL is typed by a person
 			$url,
 			array(
 				'timeout'    => 20,

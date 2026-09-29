@@ -228,6 +228,8 @@ final class Onboarding {
 	/** Deletes the sample events, then any sample venue or category nothing else uses. */
 	public static function remove_samples(): void {
 		self::guard( 'beacon_sample_remove' );
+		if ( ! current_user_can( 'delete_others_posts' ) ) { // samples were made by someone else, usually the admin
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'beacon-events' ), 403 ); }
 		self::delete_samples();
 		self::back( 'removed' );
 	}
