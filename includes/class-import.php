@@ -31,7 +31,8 @@ final class Import {
 		add_action( 'admin_post_beacon_import_tec', array( __CLASS__, 'handle' ) ); // 0.3.0 form name
 		add_action( 'admin_post_beacon_export_csv', array( __CLASS__, 'export_csv' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
-		add_action( 'template_redirect', array( __CLASS__, 'legacy_redirects' ) );
+		// Before redirect_canonical (10): its "closest match" guess would send /events/week/ to any post whose slug starts with "week".
+		add_action( 'template_redirect', array( __CLASS__, 'legacy_redirects' ), 9 );
 	}
 
 	/** key → source class. Each has label(), detect(), ids(), map(). */
@@ -660,8 +661,15 @@ final class Import {
 		// WordPress answer these URLs with something other than a 404. A redirect happens only when the target exists.
 		if ( preg_match( '#^events/categor(?:y|ies)/([^/]+)#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && ! class_exists( 'EM_Event' ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
-		} elseif ( preg_match( '#^events/(month|list|today|day|week|photo|map|upcoming|past)(/|$)#', $path ) && ! class_exists( 'Tribe__Events__Main' ) && is_404() ) {
-			$to = (string) get_post_type_archive_link( Events::CPT );
+		} elseif ( preg_match( '#^event/([^/]+)/(?:\d{4}-\d{2}-\d{2}|all)/?$#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && is_404() ) {
+			// Events Calendar Pro gives every date of a series its own URL (/event/<slug>/2026-10-06/) and an "all dates"
+			// page (/event/<slug>/all/); Beacon has one page per event
+			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
+			if ( $p && $p->post_status === 'publish' ) {
+				$to = (string) get_permalink( $p ); }
+		} elseif ( ( preg_match( '#^events/(month|list|today|day|week|photo|map|summary|upcoming|past|tag)(/|$)#', $path ) || preg_match( '#^events/\d{4}-\d{2}(-\d{2})?/?$#', $path ) ) && ! class_exists( 'Tribe__Events__Main' ) && is_404() ) {
+			// The Events Calendar's views, its /events/2026-10-06/ day URLs and tag pages → the calendar
+			$to = self::calendar_url();
 		} elseif ( preg_match( '#^locations/([^/]+)/?$#', $path, $m ) && ! class_exists( 'EM_Location' ) ) {
 			$to = self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) );
 		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) && ! is_singular( array( 'mec-events', 'ajde_events', 'tp_event' ) ) ) {
@@ -706,6 +714,14 @@ final class Import {
 			wp_safe_redirect( $to, 301 );
 			exit;
 		}
+	}
+
+	/** The calendar page made from the Events screen, when there is one; else the events archive. */
+	private static function calendar_url(): string {
+		$page = (int) get_option( 'beacon_calendar_page', 0 );
+		if ( $page && get_post_status( $page ) === 'publish' ) {
+			return (string) get_permalink( $page ); }
+		return (string) get_post_type_archive_link( Events::CPT );
 	}
 
 	/** MEC's URL slugs as recorded at import (null when nothing was imported from MEC). */
