@@ -25,58 +25,6 @@ final class Ics {
 		);
 		// Before redirect_canonical (priority 10): a ?beacon_category=slug feed URL must not be bounced to the pretty term URL.
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_export' ), 1 );
-		add_action( 'template_redirect', array( __CLASS__, 'old_feeds' ), 0 );
-	}
-
-	/**
-	 * The Events Calendar's feed addresses keep working after a move: calendars subscribed to
-	 * /?post_type=tribe_events&ical=1&eventDisplay=list (its "Subscribe" links, with tribe_events_cat for a category),
-	 * any view with ?ical=1 or ?outlook-ical=1, or an event page with ?ical=1 would otherwise get a web page back and
-	 * quietly stop updating. Served straight away (status 200), only once TEC is gone and events were imported from it.
-	 */
-	public static function old_feeds(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export
-		if ( ( ! isset( $_GET['ical'] ) && ! isset( $_GET['outlook-ical'] ) ) || isset( $_GET['beacon_ical'] ) || class_exists( 'Tribe__Events__Main' ) || ! in_array( Import\Source_TEC::KEY, Compat::sources(), true ) ) {
-			return; }
-		$which = 'all';
-		$cat   = isset( $_GET['tribe_events_cat'] ) ? sanitize_title( wp_unslash( $_GET['tribe_events_cat'] ) ) : '';
-		// phpcs:enable
-		$path = trim( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- path only, matched against fixed patterns
-		$home = trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
-		if ( '' !== $home && 0 === strpos( $path . '/', $home . '/' ) ) {
-			$path = trim( (string) substr( $path, strlen( $home ) ), '/' ); }
-		if ( is_singular( Events::CPT ) ) {
-			$which = (string) get_queried_object_id();
-		} elseif ( preg_match( '#^series/([^/]+)#', $path, $m ) && ( $series = (array) get_option( Import::OPT_SERIES, array() ) ) && isset( $series[ $m[1] ] ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.Found,Squiz.PHP.DisallowMultipleAssignments.FoundInControlStructure
-			$which = (string) (int) $series[ $m[1] ];
-		} elseif ( '' === $cat && preg_match( '#^events/category/(?:[^/]+/)*([^/]+?)(?:/(?:list|month|day|week|photo|map|summary))?/?$#', $path, $m ) ) {
-			$cat = sanitize_title( $m[1] );
-		}
-		if ( '' !== $cat ) {
-			// the category imported under that TEC slug first, then a Beacon category with the same slug
-			$found = get_terms(
-				array(
-					'taxonomy'   => 'beacon_category',
-					'hide_empty' => false,
-					'number'     => 1,
-					'orderby'    => 'count', // an emptied leftover from an earlier import never wins
-					'order'      => 'DESC',
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one lookup, only for an old feed address
-					'meta_query' => array(
-						array(
-							'key'   => '_beacon_tec_slug',
-							'value' => $cat,
-						),
-					),
-				)
-			);
-			$term  = is_array( $found ) && $found ? $found[0] : get_term_by( 'slug', $cat, 'beacon_category' );
-			if ( $term ) {
-				$_GET['beacon_category'] = $term->slug; }
-		}
-		$_GET['beacon_ical'] = $which;
-		status_header( 200 ); // WordPress has already called this a 404 when the old view's address no longer exists
-		self::maybe_export();
 	}
 
 	/* ---------------- parsing ---------------- */
@@ -241,17 +189,12 @@ final class Ics {
 				'post_content' => wp_kses_post( nl2br( $desc ) ),
 			);
 			if ( $existing ) {
-				$data['ID'] = (int) $existing[0]; }
-			// Feeds sync from cron, where WordPress runs kses over titles (no user) and stores "Q&A Night" as
-			// "Q&amp;A Night", which the editor then shows. The title is plain text with its tags stripped: keep it as
-			// written. (wp_insert_post unslashes, so slash it first or "AC\DC" loses its backslash.)
-			$kses = has_filter( 'title_save_pre', 'wp_filter_kses' );
-			if ( false !== $kses ) {
-				remove_filter( 'title_save_pre', 'wp_filter_kses', $kses ); }
-			$id = $existing ? wp_update_post( wp_slash( $data ), true ) : wp_insert_post( wp_slash( $data ), true );
-			if ( false !== $kses ) {
-				add_filter( 'title_save_pre', 'wp_filter_kses', $kses ); }
-			$existing ? ++$entry['updated'] : ++$entry['created'];
+				$data['ID'] = (int) $existing[0];
+				$id         = wp_update_post( $data, true );
+				++$entry['updated'];
+			} else {
+				$id = wp_insert_post( $data, true );
+				++$entry['created']; }
 			if ( is_wp_error( $id ) ) {
 				$entry['errors'][] = $id->get_error_message();
 				continue; }
@@ -268,10 +211,8 @@ final class Ics {
 				// "Community Hall, 410 Oak St, Springfield" → venue "Community Hall" with the rest as its address.
 				$parts = array_map( 'trim', explode( ',', self::unescape( $ev['LOCATION']['value'] ), 2 ) );
 				$set   = wp_set_object_terms( $id, $parts[0], 'beacon_venue' );
-				// wp_set_object_terms() returns term_taxonomy_ids; term meta is keyed by term_id
-				$venue = ( is_array( $set ) && $set ) ? get_term_by( 'term_taxonomy_id', (int) $set[0], 'beacon_venue' ) : false;
-				if ( ! empty( $parts[1] ) && $venue instanceof \WP_Term && ! get_term_meta( $venue->term_id, 'beacon_address', true ) ) {
-					update_term_meta( $venue->term_id, 'beacon_address', sanitize_text_field( $parts[1] ) ); }
+				if ( ! empty( $parts[1] ) && is_array( $set ) && $set && ! get_term_meta( (int) $set[0], 'beacon_address', true ) ) {
+					update_term_meta( (int) $set[0], 'beacon_address', sanitize_text_field( $parts[1] ) ); }
 			}
 			if ( ! empty( $feed['category'] ) ) {
 				wp_set_object_terms( $id, sanitize_title( $feed['category'] ), 'beacon_category' ); }
@@ -443,53 +384,26 @@ final class Ics {
 
 	/* ---------------- export ---------------- */
 
-	/** ?beacon_ical=all → next 12 months of occurrences (up to 5,000); ?beacon_ical=<id> → that event's occurrences. */
+	/** ?beacon_ical=all → next 12 months of occurrences; ?beacon_ical=<id> → that event's occurrences. */
 	public static function maybe_export(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export; no state changes.
 		if ( ! isset( $_GET['beacon_ical'] ) ) {
 			return; }
 		$which = sanitize_text_field( wp_unslash( $_GET['beacon_ical'] ) );
 		// phpcs:enable
-		// One event, or ?beacon_category=slug (or beacon_venue / beacon_organizer) as linked from a term's page: pick those
-		// events BEFORE the date limit. Filtering afterwards (0.20.4 and earlier) left an event page's .ics, or a small
-		// category's feed, empty on a busy calendar whose first 1,000 dates belonged to other events.
-		$only = 'all' === $which ? null : array_filter( array( (int) $which ) ); // "?beacon_ical=foo" → id 0 → an empty calendar
+		$now  = gmdate( 'Y-m-d H:i:s' );
+		$rows = Events::upcoming( $now, gmdate( 'Y-m-d H:i:s', strtotime( '+12 months' ) ), 1000 );
+		$rows = array_values( array_filter( $rows, fn( $r ) => ( $r['status'] ?? 'scheduled' ) !== 'cancelled' ) );   // a cancelled date should leave the subscriber's calendar
+		if ( $which !== 'all' ) {
+			$rows = array_values( array_filter( $rows, fn( $r ) => (int) $r['event_id'] === (int) $which ) ); }
+		// ?beacon_category=slug (or beacon_venue / beacon_organizer): one term's feed, as linked from its page.
 		foreach ( Views::TAX_ATTR as $tax => $attr ) {
 			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export
-			$raw = isset( $_GET[ 'beacon_' . $attr ] ) ? sanitize_text_field( wp_unslash( $_GET[ 'beacon_' . $attr ] ) ) : '';
+			$slug = isset( $_GET[ 'beacon_' . $attr ] ) ? sanitize_title( wp_unslash( $_GET[ 'beacon_' . $attr ] ) ) : '';
 			// phpcs:enable
-			// "a,b" (a calendar limited to two categories): events in any of them; several kinds of limit: events in all
-			$slugs = array_filter( array_map( 'sanitize_title', explode( ',', $raw ) ) );
-			if ( $slugs ) {
-				$in = array();
-				foreach ( $slugs as $slug ) {
-					$term = get_term_by( 'slug', $slug, $tax );
-					if ( $term ) {
-						$in = array_merge( $in, array_map( 'intval', (array) get_objects_in_term( (int) $term->term_id, $tax ) ) ); }
-				}
-				$only = null === $only ? array_values( array_unique( $in ) ) : array_values( array_intersect( $only, $in ) );
-			}
+			if ( $slug ) {
+				$rows = array_values( array_filter( $rows, fn( $r ) => has_term( $slug, $tax, (int) $r['event_id'] ) ) ); }
 		}
-		// Up to 5,000 dates (a year of a studio running a dozen classes a day, about 1.5 MB), read in pages that double,
-		// keeping those events' dates, until there are enough or the year runs out.
-		$keep = null === $only ? null : array_flip( $only );
-		$from = gmdate( 'Y-m-d H:i:s' );
-		$to   = gmdate( 'Y-m-d H:i:s', strtotime( '+12 months' ) );
-		$rows = array();
-		$page = 2000;
-		$off  = 0;
-		while ( null === $keep || $keep ) {
-			$chunk = Events::upcoming( $from, $to, $page, array(), $off );
-			foreach ( $chunk as $r ) {
-				if ( ( null === $keep || isset( $keep[ (int) $r['event_id'] ] ) ) && ( $r['status'] ?? 'scheduled' ) !== 'cancelled' ) { // a cancelled date should leave the subscriber's calendar
-					$rows[] = $r; }
-			}
-			$off  += $page;
-			$page *= 2;
-			if ( count( $rows ) >= 5000 || count( $chunk ) < $page / 2 || $off >= 100000 ) {
-				break; }
-		}
-		$rows = array_slice( $rows, 0, 5000 );
 		// RFC 5545 §3.3.11: normalise every line break to \n and escape it. A bare CR would otherwise
 		// end the content line, letting a site name or venue inject arbitrary ICS properties.
 		$esc = static function ( $s ) {
@@ -511,8 +425,8 @@ final class Ics {
 				$out .= 'DTSTART:' . $fmt( $r['start_utc'] ) . "\r\nDTEND:" . $fmt( $r['end_utc'] ) . "\r\n";
 			}
 			$loc  = Views::location( $id );
-			$join = Events::public_join_url( $id ); // '' when the organizer keeps it for people who sign up
-			$link = Events::link_for( $id, (string) ( $r['orig_ymd'] ?? '' ) ); // a date's own registration page, else the event's
+			$join = get_post_meta( $id, Events::META['online'], true ) === '1' ? (string) get_post_meta( $id, Events::META['online_url'], true ) : '';
+			$link = (string) get_post_meta( $id, Events::META['link'], true );
 			$desc = array_filter(
 				array(
 					$join ? __( 'Join online:', 'beacon-events' ) . ' ' . $join : '',

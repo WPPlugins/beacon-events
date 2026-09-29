@@ -56,32 +56,6 @@ final class Source_MEC {
 		return array_map( 'intval', (array) $ids );
 	}
 
-	/**
-	 * MEC's cost the way MEC prints it (its render_price): a number gets the site's currency symbol, or the currency code
-	 * when no symbol is set, before or after it (with or without a space, MEC's "currency_sign"); 0 is "Free"; text stays
-	 * as written. Digits are kept as typed (MEC adds its decimals).
-	 */
-	public static function cost( string $raw ): string {
-		$raw = trim( $raw );
-		if ( '' === $raw || ! is_numeric( $raw ) ) {
-			return $raw; }
-		if ( 0.0 === (float) $raw ) {
-			return __( 'Free', 'beacon-events' ); }
-		$set  = (array) ( ( (array) get_option( 'mec_options', array() ) )['settings'] ?? array() );
-		$sign = trim( (string) ( $set['currency_symptom'] ?? '' ) );
-		$sign = '' !== $sign ? $sign : trim( (string) ( $set['currency'] ?? '' ) );
-		switch ( (string) ( $set['currency_sign'] ?? '' ) ) {
-			case 'after':
-				return $raw . $sign;
-			case 'after_space':
-				return $raw . ' ' . $sign;
-			case 'before_space':
-				return $sign . ' ' . $raw;
-			default:
-				return $sign . $raw;
-		}
-	}
-
 	/** MEC's single-event and category slugs (both can be changed in its settings). */
 	public static function slugs(): array {
 		$set = (array) ( ( (array) get_option( 'mec_options', array() ) )['settings'] ?? array() );
@@ -95,7 +69,7 @@ final class Source_MEC {
 
 	public static function map( $post_id, array &$state ): ?array {
 		static $saved = false;
-		if ( ! $saved && empty( $state['dry'] ) ) { // a dry run writes nothing
+		if ( ! $saved ) {
 			update_option( self::OPT_LINKS, self::slugs(), false );
 			$saved = true;
 		}
@@ -141,7 +115,6 @@ final class Source_MEC {
 				$venue = array(
 					'name'    => $t['name'],
 					'address' => (string) get_term_meta( $lid, 'address', true ),
-					'website' => (string) get_term_meta( $lid, 'url', true ),
 					'src_id'  => $lid,
 				);
 			}
@@ -152,11 +125,8 @@ final class Source_MEC {
 			$t = $oid > 1 ? self::term( $oid, 'mec_organizer' ) : null;
 			if ( $t ) {
 				$orgs[] = array(
-					'name'    => $t['name'],
-					'phone'   => (string) get_term_meta( $oid, 'tel', true ),
-					'email'   => (string) get_term_meta( $oid, 'email', true ),
-					'website' => (string) get_term_meta( $oid, 'url', true ),
-					'src_id'  => $oid,
+					'name'   => $t['name'],
+					'src_id' => $oid,
 				);
 			}
 		}
@@ -170,13 +140,13 @@ final class Source_MEC {
 		}
 		$extra = array_filter(
 			array(
+				'cost'      => (string) $m( 'mec_cost' ),
 				'more_info' => (string) $m( 'mec_more_info' ),
 			),
 			'strlen'
 		);
 		return array(
 			'uid'          => self::KEY . '-' . (int) $p->ID,
-			'cost'         => self::cost( (string) $m( 'mec_cost' ) ),
 			'src_id'       => (int) $p->ID,
 			'title'        => $title,
 			'content'      => trim( (string) preg_replace( '/\[\/?MEC[^\]]*\]/i', '', (string) $p->post_content ) ),
@@ -255,25 +225,22 @@ final class Source_MEC {
 			case 'advanced':   // "Sun.1" = first Sunday of the month, "Fri.l" = last Friday
 				$tokens = array_values( array_filter( (array) $m( 'mec_advanced_days' ) ) );
 				$parts  = array();
-				$map    = array(
-					'mon' => 'MO',
-					'tue' => 'TU',
-					'wed' => 'WE',
-					'thu' => 'TH',
-					'fri' => 'FR',
-					'sat' => 'SA',
-					'sun' => 'SU',
-				);
-				// every token is kept since 0.20.0 ("Tue.2" + "Tue.4" = second and fourth Tuesday)
-				$byday = array();
-				foreach ( $tokens as $tok ) {
-					if ( preg_match( '/^([A-Za-z]{3})\.([1-5]|l)$/', (string) $tok, $t ) && isset( $map[ strtolower( $t[1] ) ] ) ) {
-						$byday[] = ( $t[2] === 'l' ? '-1' : $t[2] ) . $map[ strtolower( $t[1] ) ]; }
+				if ( $tokens && preg_match( '/^([A-Za-z]{3})\.(\d|l)$/', (string) $tokens[0], $t ) ) {
+					$map = array(
+						'mon' => 'MO',
+						'tue' => 'TU',
+						'wed' => 'WE',
+						'thu' => 'TH',
+						'fri' => 'FR',
+						'sat' => 'SA',
+						'sun' => 'SU',
+					);
+					$day = $map[ strtolower( $t[1] ) ] ?? '';
+					if ( $day ) {
+						$parts = array( 'FREQ=MONTHLY', 'INTERVAL=1', 'BYDAY=' . ( $t[2] === 'l' ? '-1' : $t[2] ) . $day ); }
+					if ( count( $tokens ) > 1 ) {
+						$note = __( 'repeats on several weekdays of the month; only the first one was carried over, so check its dates.', 'beacon-events' ); }
 				}
-				if ( $byday ) {
-					$parts = array( 'FREQ=MONTHLY', 'INTERVAL=1', 'BYDAY=' . implode( ',', array_unique( $byday ) ) ); }
-				if ( count( $byday ) !== count( $tokens ) ) {
-					$note = __( 'some of its weekdays of the month could not be read and were left out, so check its dates.', 'beacon-events' ); }
 				break;
 			case 'custom_days':
 				return array( '', $ex, __( 'repeats on a list of specific dates, which Beacon cannot express as a rule; only the first date was imported.', 'beacon-events' ) );

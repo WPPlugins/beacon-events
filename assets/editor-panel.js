@@ -4,21 +4,9 @@
 	var el = wp.element.createElement, F = wp.element.Fragment, __ = wp.i18n.__;
 	var useSelect = wp.data.useSelect, useDispatch = wp.data.useDispatch;
 	var useState = wp.element.useState, useEffect = wp.element.useEffect, apiFetch = wp.apiFetch;
-	var Panel = ( wp.editor && wp.editor.PluginDocumentSettingPanel ) || wp.editPost.PluginDocumentSettingPanel, TextControl = wp.components.TextControl, SelectControl = wp.components.SelectControl, ToggleControl = wp.components.ToggleControl, CheckboxControl = wp.components.CheckboxControl, Flex = wp.components.Flex, FlexItem = wp.components.FlexItem, Button = wp.components.Button;
-	var _n = wp.i18n._n, _x = wp.i18n._x, sprintf = wp.i18n.sprintf;
-	var CFG = window.beaconPanel || {};
-	// Same list as Admin::is_ticket_site(): a ticketing-site link gets one line about Pro under the field (never a notice).
-	function isTicketSite( url ) {
-		var m = /^[a-z]+:\/\/([^\/?#:]+)/i.exec( ( url || '' ).trim() );
-		return !! m && /(eventbrite|ticketmaster|tickettailor|ticketleap|ticketsource|brownpapertickets|humanitix|universe\.com|simpletix|ticketspice|zeffy|givebutter|square\.site|squareup|ticket)/i.test( m[1] );
-	}
-	// Weekday names in the editor's language come from WordPress (beaconPanel.days / .dabbr, from $wp_locale).
-	var CODES = [ 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' ];
-	var NAMES = CFG.days || { SU: 'Sunday', MO: 'Monday', TU: 'Tuesday', WE: 'Wednesday', TH: 'Thursday', FR: 'Friday', SA: 'Saturday' };
-	var ABBR = CFG.dabbr || { SU: 'Sun', MO: 'Mon', TU: 'Tue', WE: 'Wed', TH: 'Thu', FR: 'Fri', SA: 'Sat' };
-	var DAYS = CODES.map( function ( c ) { return [ c, ABBR[ c ] ]; } );
-	// the same phrases as Recurrence::describe() in PHP, so one translation covers the editor and the event page
-	var ORDX = { '1': _x( 'first', 'the first Monday of the month', 'beacon-events' ), '2': _x( 'second', 'the second Monday of the month', 'beacon-events' ), '3': _x( 'third', 'the third Monday of the month', 'beacon-events' ), '4': _x( 'fourth', 'the fourth Monday of the month', 'beacon-events' ), '5': _x( 'fifth', 'the fifth Monday of the month', 'beacon-events' ), '-1': _x( 'last', 'the last Monday of the month', 'beacon-events' ) };
+	var Panel = wp.editPost.PluginDocumentSettingPanel, TextControl = wp.components.TextControl, SelectControl = wp.components.SelectControl, ToggleControl = wp.components.ToggleControl, CheckboxControl = wp.components.CheckboxControl, Flex = wp.components.Flex, FlexItem = wp.components.FlexItem;
+	var DAYS = [ [ 'SU', 'Sun' ], [ 'MO', 'Mon' ], [ 'TU', 'Tue' ], [ 'WE', 'Wed' ], [ 'TH', 'Thu' ], [ 'FR', 'Fri' ], [ 'SA', 'Sat' ] ];
+	var NAMES = { SU: 'Sunday', MO: 'Monday', TU: 'Tuesday', WE: 'Wednesday', TH: 'Thursday', FR: 'Friday', SA: 'Saturday' };
 
 	function parse( rrule ) {
 		var r = { FREQ: '', INTERVAL: 1, BYDAY: [], COUNT: '', UNTIL: '' };
@@ -40,57 +28,20 @@
 		if ( r.COUNT ) s += ';COUNT=' + parseInt( r.COUNT, 10 ); else if ( r.UNTIL ) s += ';UNTIL=' + r.UNTIL.replace( /-/g, '' );
 		return s;
 	}
-	function and( l ) {
-		if ( l.length < 2 ) return l[ 0 ] || '';
-		/* translators: a list: 1: "Monday, Tuesday", 2: "Friday" → "Monday, Tuesday and Friday" */
-		return sprintf( __( '%1$s and %2$s', 'beacon-events' ), l.slice( 0, -1 ).join( ', ' ), l[ l.length - 1 ] );
-	}
-	function on( what, days ) {
-		/* translators: 1: "Every week", "Every month"…, 2: the days ("Monday and Thursday", "the second Tuesday") */
-		return sprintf( __( '%1$s on %2$s', 'beacon-events' ), what, days );
-	}
-	// "2TU,4TU" → "the second and fourth Tuesday", "1MO,3WE" → "the first Monday and the third Wednesday"
-	function posText( bypos ) {
-		var by = {}, order = [];
-		String( bypos ).split( ',' ).forEach( function ( p ) {
-			var m = /^(-?\d)([A-Z]{2})$/.exec( p ); if ( ! m ) return;
-			var day = NAMES[ m[ 2 ] ] || m[ 2 ];
-			if ( ! by[ day ] ) { by[ day ] = []; order.push( day ); }
-			by[ day ].push( ORDX[ m[ 1 ] ] || m[ 1 ] );
-		} );
-		/* translators: 1: ordinals ("second and fourth"), 2: weekday → "the second and fourth Tuesday" */
-		return and( order.map( function ( day ) { return sprintf( __( 'the %1$s %2$s', 'beacon-events' ), and( by[ day ] ), day ); } ) );
-	}
-	function untilText( ymd ) {
-		return wp.date && wp.date.dateI18n && CFG.dateFormat ? wp.date.dateI18n( CFG.dateFormat, ymd + 'T12:00:00' ) : ymd;
-	}
 	function describe( r ) {
 		if ( ! r.FREQ ) return __( 'Does not repeat', 'beacon-events' );
-		var n = r.INTERVAL || 1, s;
-		/* translators: %d: number of days, 2 or more */
-		if ( r.FREQ === 'DAILY' ) s = n === 1 ? __( 'Every day', 'beacon-events' ) : sprintf( _n( 'Every %d day', 'Every %d days', n, 'beacon-events' ), n );
-		/* translators: %d: number of weeks, 2 or more */
-		else if ( r.FREQ === 'WEEKLY' ) s = n === 1 ? __( 'Every week', 'beacon-events' ) : sprintf( _n( 'Every %d week', 'Every %d weeks', n, 'beacon-events' ), n );
-		/* translators: %d: number of months, 2 or more */
-		else if ( r.FREQ === 'MONTHLY' ) s = n === 1 ? __( 'Every month', 'beacon-events' ) : sprintf( _n( 'Every %d month', 'Every %d months', n, 'beacon-events' ), n );
-		/* translators: %d: number of years, 2 or more */
-		else s = n === 1 ? __( 'Every year', 'beacon-events' ) : sprintf( _n( 'Every %d year', 'Every %d years', n, 'beacon-events' ), n );
-		if ( r.FREQ === 'MONTHLY' && r.BYPOS ) {
-			s = on( s, posText( r.BYPOS ) );
-		} else if ( r.FREQ === 'WEEKLY' && r.BYDAY.length ) {
-			// the site's week order, as on the event page: "Saturday and Sunday", not RRULE's "Sunday and Saturday"
-			var first = parseInt( CFG.weekStart, 10 ) || 0;
-			var days = r.BYDAY.filter( function ( d ) { return NAMES[ d ]; } ).sort( function ( a, b ) { return ( ( CODES.indexOf( a ) - first + 7 ) % 7 ) - ( ( CODES.indexOf( b ) - first + 7 ) % 7 ); } );
-			if ( days.length ) s = on( s, and( days.map( function ( d ) { return NAMES[ d ]; } ) ) );
-		}
-		/* translators: %d: how many dates the series has */
-		if ( r.COUNT ) s += ', ' + sprintf( _n( '%d time', '%d times', parseInt( r.COUNT, 10 ), 'beacon-events' ), parseInt( r.COUNT, 10 ) );
-		/* translators: %s: last date of the series */
-		if ( r.UNTIL && ! r.COUNT ) s += ', ' + sprintf( __( 'until %s', 'beacon-events' ), untilText( r.UNTIL ) );
+		var unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[ r.FREQ ];
+		var s = r.INTERVAL === 1 ? 'Every ' + unit : 'Every ' + r.INTERVAL + ' ' + unit + 's';
+		var days = r.FREQ === 'WEEKLY' ? r.BYDAY.map( function ( d ) { return NAMES[ d ]; } ).filter( Boolean ) : [];
+		if ( r.FREQ === 'MONTHLY' && r.BYPOS ) { var m = /^(-?\d)([A-Z]{2})$/.exec( r.BYPOS ); if ( m ) days = [ ( { '1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '5': 'fifth', '-1': 'last' }[ m[ 1 ] ] || m[ 1 ] ) + ' ' + ( NAMES[ m[ 2 ] ] || m[ 2 ] ) ]; }
+		if ( days.length ) s += ' on ' + ( days.length > 1 ? days.slice( 0, -1 ).join( ', ' ) + ' and ' + days[ days.length - 1 ] : days[ 0 ] );
+		if ( r.COUNT ) s += ', ' + r.COUNT + ' times';
+		if ( r.UNTIL && ! r.COUNT ) s += ', until ' + r.UNTIL;
 		return s;
 	}
 
-	var ComboboxControl = wp.components.ComboboxControl;
+	var CFG = window.beaconPanel || {};
+	var sprintf = wp.i18n.sprintf, ComboboxControl = wp.components.ComboboxControl;
 	var MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 	function pad( n ) { return ( n < 10 ? '0' : '' ) + n; }
 	function ymdOf( d ) { return d.getFullYear() + '-' + pad( d.getMonth() + 1 ) + '-' + pad( d.getDate() ); }
@@ -160,10 +111,7 @@
 		var meta = useSelect( function ( sel ) { return sel( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {}; }, [] );
 		var editPost = useDispatch( 'core/editor' ).editPost;
 		var set = function ( k, v ) { var m = {}; m[ k ] = v; editPost( { meta: m } ); };
-		var details = []; try { details = JSON.parse( meta._beacon_details || '[]' ); } catch ( x ) { details = []; } if ( ! Array.isArray( details ) ) { details = []; }
-		var setDetails = function ( d ) { set( '_beacon_details', d.length ? JSON.stringify( d ) : '' ); };
-		var setDetail = function ( i, patch ) { var n = details.slice(); n[ i ] = Object.assign( {}, n[ i ], patch ); setDetails( n ); };
-		var r = parse( meta._beacon_rrule ); r.BYPOS = r.BYDAY.length && r.BYDAY.every( function ( d ) { return /^-?\d[A-Z]{2}$/.test( d ); } ) ? r.BYDAY.join( ',' ) : '';
+		var r = parse( meta._beacon_rrule ); var posMatch = /^-?\d[A-Z]{2}$/.exec( r.BYDAY[ 0 ] || '' ); r.BYPOS = posMatch ? posMatch[ 0 ] : '';
 		var setRule = function ( patch ) { var n = Object.assign( {}, r, patch ); set( '_beacon_rrule', build( n ) ); };
 		var allDay = meta._beacon_all_day === '1';
 		var startYmd = ( meta._beacon_start || '' ).slice( 0, 10 );
@@ -181,25 +129,19 @@
 		var ovStatus = function ( ymd ) { var o = ov[ ymd ]; if ( ! o ) return 'scheduled'; return o.status === 'cancelled' ? 'cancelled' : ( o.start ? 'moved' : 'scheduled' ); };
 		var dateRows = occ && occ.length ? el( 'div', { className: 'beacon-dates-panel', style: { marginTop: '12px' } },
 			el( 'p', { style: { fontWeight: 600, margin: '0 0 4px' } }, __( 'Upcoming dates', 'beacon-events' ) ),
-			el( 'p', { style: { color: '#50575e', margin: '0 0 8px', fontSize: '12px' } }, __( 'Cancel one date (it stays listed as cancelled), move it, or give it its own ticket link. Dates reflect the last save.', 'beacon-events' ) ),
+			el( 'p', { style: { color: '#50575e', margin: '0 0 8px', fontSize: '12px' } }, __( 'Cancel one date (it stays listed as cancelled) or move it. Dates reflect the last save.', 'beacon-events' ) ),
 			occ.map( function ( o ) {
 				var st = ovStatus( o.orig ), cur = ov[ o.orig ] || {};
 				return el( 'div', { key: o.orig, style: { borderTop: '1px solid #dcdcde', padding: '6px 0' } },
 					el( SelectControl, { label: o.orig === o.start.slice( 0, 10 ) ? o.label : o.orig, value: st, options: [ { label: __( 'As scheduled', 'beacon-events' ), value: 'scheduled' }, { label: __( 'Cancelled', 'beacon-events' ), value: 'cancelled' }, { label: __( 'Moved', 'beacon-events' ), value: 'moved' } ], onChange: function ( v ) {
-						// a date's own ticket link survives moving it or putting it back as scheduled
 						if ( v === 'cancelled' ) setOv( o.orig, { status: 'cancelled' } );
-						else if ( v === 'moved' ) setOv( o.orig, { start: cur.start || o.start, end: cur.end || o.end, link: cur.link } );
-						else setOv( o.orig, cur.link ? { link: cur.link } : null );
+						else if ( v === 'moved' ) setOv( o.orig, { start: cur.start || o.start, end: cur.end || o.end } );
+						else setOv( o.orig, null );
 					} } ),
 					st === 'moved' ? el( F, {},
-						el( DateField, { name: 'ov-start-' + o.orig, label: __( 'New start', 'beacon-events' ), value: ( cur.start || o.start ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: v.replace( 'T', ' ' ).slice( 0, 16 ), end: cur.end || o.end, link: cur.link } ); } } ),
-						el( DateField, { name: 'ov-end-' + o.orig, label: __( 'New end', 'beacon-events' ), value: ( cur.end || o.end ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: cur.start || o.start, end: v.replace( 'T', ' ' ).slice( 0, 16 ), link: cur.link } ); } } )
-					) : null,
-					st !== 'cancelled' ? el( TextControl, { label: __( 'Ticket link for this date', 'beacon-events' ), placeholder: __( 'Same as the event', 'beacon-events' ), value: cur.link || '', onChange: function ( v ) {
-						var c = Object.assign( {}, cur );
-						if ( v ) { c.link = v; } else { delete c.link; }
-						setOv( o.orig, Object.keys( c ).length ? c : null );
-					} } ) : null
+						el( DateField, { name: 'ov-start-' + o.orig, label: __( 'New start', 'beacon-events' ), value: ( cur.start || o.start ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: v.replace( 'T', ' ' ).slice( 0, 16 ), end: cur.end || o.end } ); } } ),
+						el( DateField, { name: 'ov-end-' + o.orig, label: __( 'New end', 'beacon-events' ), value: ( cur.end || o.end ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: cur.start || o.start, end: v.replace( 'T', ' ' ).slice( 0, 16 ) } ); } } )
+					) : null
 				);
 			} )
 		) : null;
@@ -235,12 +177,11 @@
 			if ( sd ) {
 				var nth = Math.ceil( sd.getDate() / 7 ), dow = codes[ sd.getDay() ], wname = NAMES[ dow ];
 				if ( nth <= 4 ) { monthly.push( { value: nth + dow, label: sprintf( __( 'Monthly on the %1$s %2$s', 'beacon-events' ), ORD[ String( nth ) ], wname ) } ); }
-				// the pair people mean by "first and third Thursday" / "second and fourth Tuesday", including this date's week
-				if ( nth <= 4 ) { var a = nth % 2 ? 1 : 2; monthly.push( { value: a + dow + ',' + ( a + 2 ) + dow, label: sprintf( __( 'Monthly on the %1$s and %2$s %3$s', 'beacon-events' ), ORD[ String( a ) ], ORD[ String( a + 2 ) ], wname ) } ); }
 				if ( sd.getDate() + 7 > new Date( sd.getFullYear(), sd.getMonth() + 1, 0 ).getDate() ) { monthly.push( { value: '-1' + dow, label: sprintf( __( 'Monthly on the last %s', 'beacon-events' ), wname ) } ); }
 			}
 			if ( r.BYPOS && ! monthly.some( function ( o ) { return o.value === r.BYPOS; } ) ) {
-				monthly.push( { value: r.BYPOS, label: on( __( 'Every month', 'beacon-events' ), posText( r.BYPOS ) ) } );
+				var mm = /^(-?\d)([A-Z]{2})$/.exec( r.BYPOS );
+				monthly.push( { value: r.BYPOS, label: mm ? sprintf( __( 'Monthly on the %1$s %2$s', 'beacon-events' ), ORD[ mm[ 1 ] ] || mm[ 1 ], NAMES[ mm[ 2 ] ] || mm[ 2 ] ) : r.BYPOS } );
 			}
 		}
 		// Ends: never / after a number of times / on a date, one at a time
@@ -252,33 +193,15 @@
 		var parsedSkip = parseDates( skipTxt, startYmd );
 		var commitSkip = function () { var p = parseDates( skipTxt, startYmd ); set( '_beacon_exdates', p.ok.join( ',' ) ); if ( ! p.bad.length ) { setSkipTxt( p.ok.join( ', ' ) ); } };
 		var fmtDay = function ( ymd ) { var d = new Date( +ymd.slice( 0, 4 ), +ymd.slice( 5, 7 ) - 1, +ymd.slice( 8, 10 ) ); return d.toLocaleDateString( undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' } ); };
-		// The site's own zone is the FIRST option (and what the field shows by default): the list used to start at "Africa/Abidjan",
-		// and a stray click or Enter in the open list saved that zone (real site 2026-10-16: a Berlin class shown as "19:00 GMT").
-		var SITE_TZ = '__site__';
-		var zones = [ { value: SITE_TZ, label: sprintf( __( 'Site time zone (%s)', 'beacon-events' ), ( CFG.siteTz || 'UTC' ).replace( /_/g, ' ' ) ) } ].concat( ( CFG.zones || [] ).filter( function ( z ) { return z !== CFG.siteTz; } ).map( function ( z ) { return { value: z, label: z.replace( /_/g, ' ' ) }; } ) );
+		var zones = ( CFG.zones || [] ).map( function ( z ) { return { value: z, label: z.replace( /_/g, ' ' ) }; } );
 		return el( Panel, { name: 'beacon-when', title: __( 'When', 'beacon-events' ), initialOpen: true },
 			whenFields,
 			el( ToggleControl, { label: __( 'All day', 'beacon-events' ), checked: allDay, onChange: setAllDay } ),
-			ComboboxControl && zones.length ? el( ComboboxControl, { label: __( 'Time zone', 'beacon-events' ), help: __( 'Change it only when this event happens somewhere else.', 'beacon-events' ), value: meta._beacon_tz && meta._beacon_tz !== CFG.siteTz ? meta._beacon_tz : SITE_TZ, options: zones, onChange: function ( v ) { set( '_beacon_tz', v && v !== SITE_TZ ? v : '' ); } } ) : null,
-			ComboboxControl && zones.length && meta._beacon_tz && meta._beacon_tz !== CFG.siteTz ? el( 'p', { className: 'beacon-tz-note', role: 'status', style: { margin: '-8px 0 12px', fontSize: '12px', color: '#996800' } }, sprintf( __( 'This event\'s times are in %1$s, not the site\'s time zone (%2$s). Pick "Site time zone" if that was a mistake.', 'beacon-events' ), meta._beacon_tz.replace( /_/g, ' ' ), ( CFG.siteTz || 'UTC' ).replace( /_/g, ' ' ) ) ) : null,
+			ComboboxControl && zones.length ? el( ComboboxControl, { label: __( 'Time zone', 'beacon-events' ), help: sprintf( __( 'Leave empty to use the site\'s (%s). Set it when this event happens somewhere else.', 'beacon-events' ), CFG.siteTz || 'UTC' ), value: meta._beacon_tz && meta._beacon_tz !== CFG.siteTz ? meta._beacon_tz : '', options: zones, onChange: function ( v ) { set( '_beacon_tz', v || '' ); } } ) : null,
 			el( ToggleControl, { label: __( 'Online event', 'beacon-events' ), checked: meta._beacon_online === '1', onChange: function ( v ) { set( '_beacon_online', v ? '1' : '0' ); } } ),
 			meta._beacon_online === '1' ? el( TextControl, { label: __( 'Meeting link', 'beacon-events' ), type: 'url', value: meta._beacon_online_url || '', placeholder: 'https://zoom.us/j/…', onChange: function ( v ) { set( '_beacon_online_url', v ); }, onBlur: function () { var v = withScheme( meta._beacon_online_url ); if ( v !== ( meta._beacon_online_url || '' ) ) { set( '_beacon_online_url', v ); } } } ) : null,
 			el( TextControl, { label: __( 'Tickets & info link', 'beacon-events' ), help: __( 'Optional: a button to your Eventbrite, Square or other page.', 'beacon-events' ), type: 'url', value: meta._beacon_link || '', placeholder: 'https://', onChange: function ( v ) { set( '_beacon_link', v ); }, onBlur: function () { var v = withScheme( meta._beacon_link ); if ( v !== ( meta._beacon_link || '' ) ) { set( '_beacon_link', v ); } } } ),
-			( ! CFG.pro && CFG.proUrl && isTicketSite( meta._beacon_link ) ) ? el( 'p', { className: 'beacon-pro-hint', style: { margin: '4px 0 12px', fontSize: '12px', color: '#50575e' } }, __( 'Selling tickets there? Beacon Events Pro takes bookings on this event page through your own Stripe account or WooCommerce, with no per-ticket fee on top.', 'beacon-events' ) + ' ', el( 'a', { href: CFG.proUrl }, __( 'See what Pro adds', 'beacon-events' ) ) ) : null,
 			meta._beacon_link ? el( TextControl, { label: __( 'Button text', 'beacon-events' ), value: meta._beacon_link_label || '', placeholder: __( 'Tickets & info', 'beacon-events' ), onChange: function ( v ) { set( '_beacon_link_label', v ); } } ) : null,
-			el( TextControl, { label: __( 'Cost', 'beacon-events' ), help: __( 'Optional. Shown as you write it on the event page and in lists.', 'beacon-events' ), value: meta._beacon_cost || '', placeholder: __( 'e.g. $15, Free or $10 – $20', 'beacon-events' ), onChange: function ( v ) { set( '_beacon_cost', v ); } } ),
-			el( 'div', { className: 'beacon-more-details' },
-				el( 'p', { style: { fontWeight: 600, margin: '8px 0 4px' } }, __( 'More details', 'beacon-events' ) ),
-				details.map( function ( d, i ) {
-					return el( Flex, { key: 'd' + i, align: 'flex-end', gap: 2, style: { marginBottom: '8px' } },
-						el( FlexItem, { style: { flex: '1 1 40%' } }, el( TextControl, { label: __( 'Label', 'beacon-events' ), value: d.label || '', placeholder: __( 'Teacher', 'beacon-events' ), onChange: function ( v ) { setDetail( i, { label: v } ); } } ) ),
-						el( FlexItem, { style: { flex: '1 1 60%' } }, el( TextControl, { label: __( 'Value', 'beacon-events' ), value: d.value || '', placeholder: __( 'Lea Smith', 'beacon-events' ), onChange: function ( v ) { setDetail( i, { value: v } ); } } ) ),
-						el( Button, { variant: 'tertiary', isDestructive: true, label: __( 'Remove this detail', 'beacon-events' ), icon: 'no-alt', onClick: function () { var n = details.slice(); n.splice( i, 1 ); setDetails( n ); } } )
-					);
-				} ),
-				el( Button, { variant: 'secondary', onClick: function () { setDetails( details.concat( [ { label: '', value: '' } ] ) ); } }, __( 'Add a detail', 'beacon-events' ) ),
-				el( 'p', { className: 'components-base-control__help', style: { marginTop: '8px' } }, __( 'Optional rows for the event page, such as who is teaching or the age range. A row needs both a label and a value.', 'beacon-events' ) )
-			),
 			el( SelectControl, { label: __( 'Repeats', 'beacon-events' ), value: r.FREQ, options: [ { label: __( 'Does not repeat', 'beacon-events' ), value: '' }, { label: __( 'Daily', 'beacon-events' ), value: 'DAILY' }, { label: __( 'Weekly', 'beacon-events' ), value: 'WEEKLY' }, { label: __( 'Monthly', 'beacon-events' ), value: 'MONTHLY' }, { label: __( 'Yearly', 'beacon-events' ), value: 'YEARLY' } ], onChange: function ( v ) { setRule( { FREQ: v } ); } } ),
 			r.FREQ ? el( F, {},
 				el( NumberField, { label: __( 'Every (interval)', 'beacon-events' ), min: 1, max: 52, value: r.INTERVAL, onChange: function ( n ) { setRule( { INTERVAL: n } ); } } ),
@@ -316,8 +239,7 @@
 	}
 	// Open the panel by default the first time; after that, respect whatever the user leaves it as.
 	try {
-		var store = wp.data.select( 'core/editor' ) && wp.data.select( 'core/editor' ).isEditorPanelOpened ? 'core/editor' : 'core/edit-post'; // core/edit-post's copies are deprecated since WP 6.5
-		var sel = wp.data.select( store ), disp = wp.data.dispatch( store ), key = 'beacon-when/beacon-when';
+		var sel = wp.data.select( 'core/edit-post' ), disp = wp.data.dispatch( 'core/edit-post' ), key = 'beacon-when/beacon-when';
 		if ( sel && disp && ! sel.isEditorPanelOpened( key ) && ! window.localStorage.getItem( 'beacon-when-seen' ) ) { disp.toggleEditorPanelOpened( key ); window.localStorage.setItem( 'beacon-when-seen', '1' ); }
 	} catch ( e ) {}
 } )( window.wp );
