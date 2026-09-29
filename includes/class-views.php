@@ -400,8 +400,38 @@ final class Views {
 		return wp_timezone(); }
 	private static function utc( \DateTimeImmutable $d ): string {
 		return $d->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ); }
-	private static function local( string $utc ): \DateTimeImmutable {
-		return ( new \DateTimeImmutable( $utc, new \DateTimeZone( 'UTC' ) ) )->setTimezone( self::tz() ); }
+	/** An occurrence in the zone it is shown in: the event's own (as the organizer entered it), else the site's. */
+	private static function local( string $utc, int $event_id = 0 ): \DateTimeImmutable {
+		return ( new \DateTimeImmutable( $utc, new \DateTimeZone( 'UTC' ) ) )->setTimezone( $event_id ? self::event_tz( $event_id ) : self::tz() ); }
+
+	private static function event_tz( int $id ): \DateTimeZone {
+		static $cache = array();
+		if ( ! isset( $cache[ $id ] ) ) {
+			$name = (string) get_post_meta( $id, Events::META['tz'], true );
+			try {
+				$cache[ $id ] = $name !== '' ? new \DateTimeZone( $name ) : self::tz();
+			} catch ( \Exception $x ) {
+				$cache[ $id ] = self::tz(); }
+		}
+		return $cache[ $id ];
+	}
+
+	/** " EDT" when an event's clock differs from the site's at that moment, so visitors know whose time it is; else ''. */
+	private static function zone_label( \DateTimeImmutable $d ): string {
+		return $d->getOffset() === $d->setTimezone( self::tz() )->getOffset() ? '' : ' ' . $d->format( 'T' ); }
+
+	/** Rows whose date, in their event's own zone, falls in [ $from, $to ) — for views that fetch a day either side. */
+	private static function in_days( array $rows, string $from, string $to ): array {
+		return array_values(
+			array_filter(
+				$rows,
+				function ( $r ) use ( $from, $to ) {
+					$d = self::local( $r['start_utc'], (int) $r['event_id'] )->format( 'Y-m-d' );
+					return $d >= $from && $d < $to;
+				}
+			)
+		);
+	}
 
 	/** `category` accepts one slug or several separated by commas; an event matching any of them is shown. */
 	private static function filter_terms( array $rows, string $taxonomy, string $csv ): array {
@@ -427,14 +457,20 @@ final class Views {
 	}
 
 	private static function when( array $r ): string {
-		$s = self::local( $r['start_utc'] );
-		$e = self::local( $r['end_utc'] );
+		$s = self::local( $r['start_utc'], (int) $r['event_id'] );
+		$e = self::local( $r['end_utc'], (int) $r['event_id'] );
 		if ( (int) $r['all_day'] ) {
 			return esc_html__( 'All day', 'beacon-events' ); }
-		$t = wp_date( get_option( 'time_format' ), $s->getTimestamp() );
+		$t = wp_date( get_option( 'time_format' ), $s->getTimestamp(), $s->getTimezone() );
 		if ( $e > $s && $e->format( 'Y-m-d' ) === $s->format( 'Y-m-d' ) ) {
-			$t .= ' – ' . wp_date( get_option( 'time_format' ), $e->getTimestamp() ); }
-		return esc_html( $t );
+			$t .= ' – ' . wp_date( get_option( 'time_format' ), $e->getTimestamp(), $e->getTimezone() ); }
+		return esc_html( $t . self::zone_label( $s ) );
+	}
+
+	/** Start time only (month cells), in the event's zone. Escaped. */
+	private static function when_start( array $r ): string {
+		$s = self::local( $r['start_utc'], (int) $r['event_id'] );
+		return esc_html( wp_date( get_option( 'time_format' ), $s->getTimestamp(), $s->getTimezone() ) . self::zone_label( $s ) );
 	}
 
 	/** An event saved without a title still needs something to click. */
@@ -537,21 +573,23 @@ final class Views {
 			$out = '<ul class="beacon-list beacon-compact">';
 			foreach ( $rows as $r ) {
 				$id   = (int) $r['event_id'];
-				$s    = self::local( $r['start_utc'] );
-				$out .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . '</li>';
+				$s    = self::local( $r['start_utc'], $id );
+				$out .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . '</li>';
 			}
 			return $out . '</ul>';
 		}
+		// Group by each event's own date; rows come in UTC order, so sort by that date first (events in other zones).
+		usort( $rows, fn( $x, $y ) => array( self::local( $x['start_utc'], (int) $x['event_id'] )->format( 'Y-m-d' ), $x['start_utc'] ) <=> array( self::local( $y['start_utc'], (int) $y['event_id'] )->format( 'Y-m-d' ), $y['start_utc'] ) );
 		$out = '<div class="beacon-list">';
 		$day = '';
 		foreach ( $rows as $r ) {
-			$s = self::local( $r['start_utc'] );
+			$s = self::local( $r['start_utc'], (int) $r['event_id'] );
 			$d = $s->format( 'Y-m-d' );
 			if ( $d !== $day ) {
 				if ( $day ) {
 					$out .= '</ul></section>';
 				} $day = $d;
-				$out  .= '<section class="beacon-day"><h3 class="beacon-day-heading">' . esc_html( wp_date( 'l, F j', $s->getTimestamp() ) ) . '</h3><ul class="beacon-day-events">'; }
+				$out  .= '<section class="beacon-day"><h3 class="beacon-day-heading">' . esc_html( wp_date( 'l, F j', $s->getTimestamp(), $s->getTimezone() ) ) . '</h3><ul class="beacon-day-events">'; }
 			$id    = (int) $r['event_id'];
 			$venue = self::venue( $id );
 			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</li>';
@@ -598,7 +636,7 @@ final class Views {
 		$start = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
 		$start = $start->setTime( 0, 0 );
 		$end   = $start->modify( '+1 day' );
-		$rows  = self::filter_all( Events::upcoming( self::utc( $start ), self::utc( $end ), 200 ), $a );
+		$rows  = self::in_days( self::filter_all( Events::upcoming( self::utc( $start->modify( '-1 day' ) ), self::utc( $end->modify( '+1 day' ) ), 200 ), $a ), $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ) );
 		$nav   = fn( $d ) => esc_url( add_query_arg( 'beacon_day', $d->format( 'Y-m-d' ) ) );
 		$out   = '<div class="beacon-dayview"><header class="beacon-month-nav"><a class="beacon-prev" rel="nofollow" href="' . $nav( $start->modify( '-1 day' ) ) . '" aria-label="' . esc_attr__( 'Previous day', 'beacon-events' ) . '">‹</a><h3 class="beacon-month-title">' . esc_html( wp_date( 'l, F j, Y', $start->getTimestamp() ) ) . '</h3><a class="beacon-next" rel="nofollow" href="' . $nav( $end ) . '" aria-label="' . esc_attr__( 'Next day', 'beacon-events' ) . '">›</a></header>';
 		if ( ! empty( $a['from_month'] ) ) {
@@ -623,10 +661,10 @@ final class Views {
 		$first = $first->setTime( 0, 0 );
 		$next  = $first->modify( '+1 month' );
 		$prev  = $first->modify( '-1 month' );
-		$rows  = self::filter_all( Events::upcoming( self::utc( $first ), self::utc( $next ), 500 ), $a );
+		$rows  = self::in_days( self::filter_all( Events::upcoming( self::utc( $first->modify( '-1 day' ) ), self::utc( $next->modify( '+1 day' ) ), 500 ), $a ), $first->format( 'Y-m-d' ), $next->format( 'Y-m-d' ) );
 		$by    = array();
 		foreach ( $rows as $r ) {
-			$by[ self::local( $r['start_utc'] )->format( 'Y-m-d' ) ][] = $r; }
+			$by[ self::local( $r['start_utc'], (int) $r['event_id'] )->format( 'Y-m-d' ) ][] = $r; }
 		$start_dow  = (int) get_option( 'start_of_week', 0 );
 		$grid_start = $first->modify( '-' . ( ( (int) $first->format( 'w' ) - $start_dow + 7 ) % 7 ) . ' days' );
 		$nav        = fn( $d ) => esc_url( add_query_arg( 'beacon_month', $d->format( 'Y-m' ) ) );
@@ -646,7 +684,7 @@ final class Views {
 				$cls  = 'beacon-cell' . ( $d < $first || $d >= $next ? ' beacon-other-month' : '' ) . ( $ymd === $today ? ' beacon-today' : '' );
 				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '">' . esc_html( $d->format( 'j' ) ) . '</a>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
-					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '"><span class="beacon-cell-title">' . self::title( $r ) . '</span>' . ( (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . esc_html( wp_date( get_option( 'time_format' ), self::local( $r['start_utc'] )->getTimestamp() ) ) . '</span>' ) . self::badge( $r ) . '</a>'; }
+					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '"><span class="beacon-cell-title">' . self::title( $r ) . '</span>' . ( (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . self::when_start( $r ) . '</span>' ) . self::badge( $r ) . '</a>'; }
 				$out .= '</td>';
 				$d    = $d->modify( '+1 day' );
 			}
@@ -673,7 +711,7 @@ final class Views {
 			$tz = self::tz(); }
 		$s    = new \DateTimeImmutable( $e['start'], $tz );
 		$en   = $e['end'] ? new \DateTimeImmutable( $e['end'], $tz ) : null;
-		$when = $e['all_day'] ? wp_date( get_option( 'date_format' ), $s->getTimestamp() ) : wp_date( get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $s->getTimestamp() ) . ( $en ? ' – ' . wp_date( $en->format( 'Y-m-d' ) === $s->format( 'Y-m-d' ) ? get_option( 'time_format' ) : get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $en->getTimestamp() ) : '' );
+		$when = $e['all_day'] ? wp_date( get_option( 'date_format' ), $s->getTimestamp(), $tz ) . ( $en && $en->format( 'Y-m-d' ) !== $s->format( 'Y-m-d' ) ? ' – ' . wp_date( get_option( 'date_format' ), $en->getTimestamp(), $tz ) : '' ) : wp_date( get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $s->getTimestamp(), $tz ) . ( $en ? ' – ' . wp_date( $en->format( 'Y-m-d' ) === $s->format( 'Y-m-d' ) ? get_option( 'time_format' ) : get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $en->getTimestamp(), $tz ) : '' ) . self::zone_label( $s );
 		$rows = '<div class="beacon-detail"><span class="beacon-detail-label">' . esc_html__( 'When', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . esc_html( $when ) . '</span></div>';
 		if ( $e['rrule'] ) {
 			$rows .= '<div class="beacon-detail"><span class="beacon-detail-label">' . esc_html__( 'Repeats', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . esc_html( Recurrence::describe( $e['rrule'] ) ) . '</span></div>'; }

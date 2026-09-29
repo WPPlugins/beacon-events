@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.14.0
+Stable tag: 0.14.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -142,6 +142,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 5. Import from The Events Calendar, Events Manager, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing deleted.
 
 == Changelog ==
+
+= 0.14.1 =
+* Fixed: events whose own timezone differs from the site's were shown in the site's time in lists, the month grid, the day view and on the event page (the one-line summary already used the event's zone), and an all-day event could land on the day before in the month grid. Every view now shows an event in its own timezone, with the zone's abbreviation (for example EDT) only when its clock differs from the site's. The month and day views also catch events near midnight in other zones.
 
 = 0.14.0 =
 * Getting started without a single admin notice: a "Get started" link on the Plugins screen, and a short guide on the Events screen while you have no events of your own. From it you can add five sample events (titled "Sample:", published so you see the calendar working, removed in one click along with the venues and categories they created), create a "Calendar" page with a month view, filters and the next five events, or import straight away when events from another calendar plugin are found.
