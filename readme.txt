@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.20.2
+Stable tag: 0.20.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,6 +169,11 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.20.3 =
+* A heading or paragraph above a list, week, day or compact list now gets your theme's normal spacing. Before, only the month grid did, and the heading sat right on top of the first date.
+* Titles line up in lists and the day view. The time column is now wide enough for times like "10:30 am – 12:30 pm", so rows with longer times no longer push their titles to the right. Sites with a 24-hour clock get a narrower column.
+* A wrapped row no longer starts a new line with the "·" before the venue, or with the ticket link on its own.
 
 = 0.20.2 =
 * Lists with long event titles read cleanly. The title, venue and ticket link now wrap together beside the time, instead of breaking into separate lines where the venue line started with a stray "·". Phones stack the time above the event; the weekly schedule keeps its time column on phones too.
