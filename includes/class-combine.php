@@ -135,6 +135,17 @@ final class Combine {
 		$dates = array_column( $rows, 1 );
 		if ( count( $rows ) < 3 ) {
 			return null; }
+		// Copies that each carry their own ticket link (a registration page per date, the way Blackbaud, Altru or
+		// Eventbrite sessions work) can't become one event with one link: every date's visitors would land on the
+		// first date's page. Those stay as they are.
+		$links = array();
+		foreach ( array_merge( array_column( $rows, 0 ), $dupes ) as $id ) {
+			$l = (string) get_post_meta( (int) $id, Events::META['link'], true );
+			if ( $l !== '' ) {
+				$links[ $l ] = true; }
+		}
+		if ( count( $links ) > 1 ) {
+			return null; }
 		$first = $dates[0];
 		$last  = end( $dates );
 		$until = str_replace( '-', '', $last );
