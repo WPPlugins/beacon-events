@@ -365,7 +365,7 @@ final class Views {
 			$out .= '</select>';
 		}
 		$out .= '<input type="search" name="bf_q" value="' . esc_attr( $cur( 'bf_q' ) ) . '" placeholder="' . esc_attr__( 'Search events', 'beacon-events' ) . '" aria-label="' . esc_attr__( 'Search events', 'beacon-events' ) . '">';
-		$out .= '<span class="beacon-view-switch"><label><input type="radio" name="bf_view" value="list" ' . checked( ! in_array( $view, array( 'week', 'month' ), true ), true, false ) . '> ' . esc_html__( 'List', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="week" ' . checked( $view === 'week', true, false ) . '> ' . esc_html__( 'Week', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="month" ' . checked( $view === 'month', true, false ) . '> ' . esc_html__( 'Month', 'beacon-events' ) . '</label></span>';
+		$out .= '<span class="beacon-view-switch" role="radiogroup" aria-label="' . esc_attr__( 'View', 'beacon-events' ) . '"><label><input type="radio" name="bf_view" value="list" ' . checked( ! in_array( $view, array( 'week', 'month' ), true ), true, false ) . '> ' . esc_html__( 'List', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="week" ' . checked( $view === 'week', true, false ) . '> ' . esc_html__( 'Week', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="month" ' . checked( $view === 'month', true, false ) . '> ' . esc_html__( 'Month', 'beacon-events' ) . '</label></span>';
 		$out .= '<button type="submit" class="beacon-apply wp-element-button">' . esc_html__( 'Apply', 'beacon-events' ) . '</button></form>';
 		return $out;
 	}
@@ -814,7 +814,8 @@ final class Views {
 			for ( $i = 0; $i < 7; $i++ ) {
 				$ymd  = $d->format( 'Y-m-d' );
 				$cls  = 'beacon-cell' . ( $d < $first || $d >= $next ? ' beacon-other-month' : '' ) . ( $ymd === $today ? ' beacon-today' : '' );
-				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '">' . esc_html( $d->format( 'j' ) ) . '</a>';
+				// the full date as the link's name: a screen reader otherwise hears "31, link" with no month
+				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '" aria-label="' . esc_attr( wp_date( (string) get_option( 'date_format' ), $d->getTimestamp(), $d->getTimezone() ) ) . '"' . ( $ymd === $today ? ' aria-current="date"' : '' ) . '>' . esc_html( $d->format( 'j' ) ) . '</a>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
 					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '"><span class="beacon-cell-title">' . self::title( $r ) . '</span>' . ( (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . self::when_start( $r ) . '</span>' ) . self::badge( $r ) . '</a>'; }
 				$out .= '</td>';

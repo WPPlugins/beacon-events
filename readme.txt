@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.20.5
+Stable tag: 0.20.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,7 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
 * **Views that look like your site.** List, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
+* **Accessible.** The month view is a real table with column headers, each day link carries its full date for screen readers, and on Twenty Twenty-Five every view passes axe-core's automated WCAG 2.1 AA checks, colour contrast included.
 * **Sell tickets where you like.** Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
 * **Up and running in a minute.** Click "Get started": add a few sample events to see the calendar working (one click removes them), and let it make a Calendar page for you.
 * **Every event in its own timezone.** A class in Boston shows 10 am Boston time even if your site is set to Chicago, with the zone's abbreviation when they differ.
@@ -169,6 +170,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.20.6 =
+* Accessibility, checked with axe-core against WCAG 2.1 AA. The month grid's days from the next or previous month and the week view's "No events" were too faint to read (3.0:1 and 3.5:1, against the 4.5:1 minimum). Each day number in the month grid now tells screen readers its full date ("31" alone gave no month), today's is marked as the current date, and the List / Week / Month switch is a named group.
 
 = 0.20.5 =
 * Fixed: on a busy calendar, an event page's "Add to calendar (.ics)" file, or a category's or venue's calendar feed, could come out empty. The export read the site's next 1,000 dates first and only then picked the event, category or venue, so other events could use up all 1,000.
