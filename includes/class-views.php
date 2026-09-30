@@ -524,7 +524,7 @@ final class Views {
 	private static function venue( int $id ): string {
 		$v = get_the_terms( $id, 'beacon_venue' );
 		if ( get_post_meta( $id, Events::META['online'], true ) === '1' ) {
-			return esc_html__( 'Online', 'beacon-events' ) . ( $v && ! is_wp_error( $v ) ? ' + ' . esc_html( $v[0]->name ) : '' ); }
+			return $v && ! is_wp_error( $v ) ? esc_html( self::online_prefix( $v[0]->name ) . $v[0]->name ) : esc_html__( 'Online', 'beacon-events' ); }
 		return $v && ! is_wp_error( $v ) ? esc_html( $v[0]->name ) : '';
 	}
 
@@ -545,7 +545,13 @@ final class Views {
 		if ( ! $v || is_wp_error( $v ) ) {
 			return $online ? __( 'Online', 'beacon-events' ) : ''; }
 		$addr = self::plain( (string) get_term_meta( $v[0]->term_id, 'beacon_address', true ) );
-		return ( $online ? __( 'Online', 'beacon-events' ) . ' + ' : '' ) . self::plain( $v[0]->name ) . ( $addr ? ', ' . $addr : '' );
+		return ( $online ? self::online_prefix( $v[0]->name ) : '' ) . self::plain( $v[0]->name ) . ( $addr ? ', ' . $addr : '' );
+	}
+
+	/** "Online + " before an online event's venue, unless the venue's own name already says so ("Online (Zoom Webinar)"). */
+	private static function online_prefix( string $name ): string {
+		$word = __( 'Online', 'beacon-events' );
+		return false !== stripos( $name, $word ) || false !== stripos( $name, 'online' ) ? '' : $word . ' + ';
 	}
 
 	/** The "Where" value: name, address, and a map link — no API key, no embed, nothing loaded from third parties. */
@@ -643,7 +649,7 @@ final class Views {
 			foreach ( $rows as $r ) {
 				$id   = (int) $r['event_id'];
 				$s    = self::local( $r['start_utc'], $id );
-				$out .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . '</li>';
+				$out .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . '</span></li>';
 			}
 			return $out . '</ul>';
 		}
@@ -661,7 +667,7 @@ final class Views {
 				$out  .= '<section class="beacon-day"><h3 class="beacon-day-heading">' . esc_html( wp_date( 'l, F j', $s->getTimestamp(), $s->getTimezone() ) ) . '</h3><ul class="beacon-day-events">'; }
 			$id    = (int) $r['event_id'];
 			$venue = self::venue( $id );
-			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . self::row_link( $r ) . '</li>';
+			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . self::row_link( $r ) . '</span></li>';
 		}
 		return $out . '</ul></section></div>';
 	}
@@ -716,7 +722,7 @@ final class Views {
 		foreach ( $rows as $r ) {
 			$id    = (int) $r['event_id'];
 			$venue = self::venue( $id );
-			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</li>';
+			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</span></li>';
 		}
 		return $out . '</ul></div>';
 	}
@@ -763,7 +769,7 @@ final class Views {
 				$id    = (int) $r['event_id'];
 				$venue = self::venue( $id );
 				$time  = (int) $r['all_day'] ? esc_html__( 'All day', 'beacon-events' ) : self::when_start( $r ); // the full range is on the event page
-				$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . $time . '</span> <a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</li>';
+				$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . $time . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( get_permalink( $id ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? ' <span class="beacon-venue">' . $venue . '</span>' : '' ) . '</span></li>';
 			}
 			$out .= '</ul></section>';
 		}

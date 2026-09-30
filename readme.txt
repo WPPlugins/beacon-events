@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.20.1
+Stable tag: 0.20.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,6 +169,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.20.2 =
+* Lists with long event titles read cleanly. The title, venue and ticket link now wrap together beside the time, instead of breaking into separate lines where the venue line started with a stray "·". Phones stack the time above the event; the weekly schedule keeps its time column on phones too.
+* An online event whose venue is already called something like "Online (Zoom Webinar)" no longer shows as "Online + Online (Zoom Webinar)" in lists, calendar files and Google Calendar links.
 
 = 0.20.1 =
 * Combining events entered one date at a time can take copies that sell tickets when Beacon Events Pro 0.9.0 or later is active: their bookings move to the same dates of the repeating event. Without Pro those copies are left alone, as before.
