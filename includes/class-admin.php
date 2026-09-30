@@ -144,7 +144,40 @@ final class Admin {
 		) as $k => $l ) {
 			echo '<label><input type="checkbox" name="beacon[byday][]" value="' . esc_attr( $k ) . '" ' . checked( in_array( $k, $r['BYDAY'], true ), true, false ) . '> ' . esc_html( $l ) . '</label>'; }
 		echo '</div>';
-		echo '<div><label>' . esc_html__( 'Monthly on', 'beacon-events' ) . '</label><input type="text" name="beacon[bypos]" placeholder="' . esc_attr__( 'e.g. 2TU = second Tuesday, -1FR = last Friday', 'beacon-events' ) . '" value="' . esc_attr( ( $r['BYDAY'] && preg_match( '/^-?\d[A-Z]{2}$/', $r['BYDAY'][0] ) ) ? $r['BYDAY'][0] : '' ) . '"></div>';
+		// Monthly: the choices people mean, worked out from the start date (as in the block editor), not "2TU" syntax
+		// (0.19.0 and earlier had a text box that silently ignored "second Tuesday").
+		$ord  = array(
+			1 => __( 'first', 'beacon-events' ),
+			2 => __( 'second', 'beacon-events' ),
+			3 => __( 'third', 'beacon-events' ),
+			4 => __( 'fourth', 'beacon-events' ),
+		);
+		$mo   = array( '' => __( 'Same day of the month as the start', 'beacon-events' ) );
+		$sdt  = $e['start'] ? date_create( $e['start'] ) : false;
+		if ( $sdt ) {
+			$nth   = (int) ceil( (int) $sdt->format( 'j' ) / 7 );
+			$code  = strtoupper( substr( $sdt->format( 'D' ), 0, 2 ) );
+			$wname = date_i18n( 'l', strtotime( $sdt->format( 'Y-m-d' ) . ' 12:00' ) );
+			/* translators: %d: day of the month */
+			$mo[''] = sprintf( __( 'Monthly on day %d', 'beacon-events' ), (int) $sdt->format( 'j' ) );
+			if ( $nth <= 4 ) {
+				/* translators: 1: first/second/…, 2: weekday */
+				$mo[ $nth . $code ] = sprintf( __( 'Monthly on the %1$s %2$s', 'beacon-events' ), $ord[ $nth ], $wname );
+				$a                  = $nth % 2 ? 1 : 2;
+				/* translators: 1: first/second, 2: third/fourth, 3: weekday */
+				$mo[ $a . $code . ',' . ( $a + 2 ) . $code ] = sprintf( __( 'Monthly on the %1$s and %2$s %3$s', 'beacon-events' ), $ord[ $a ], $ord[ $a + 2 ], $wname );
+			}
+			if ( (int) $sdt->format( 'j' ) + 7 > (int) $sdt->format( 't' ) ) {
+				/* translators: %s: weekday */
+				$mo[ '-1' . $code ] = sprintf( __( 'Monthly on the last %s', 'beacon-events' ), $wname ); }
+		}
+		$cur = ( $r['BYDAY'] && preg_match( '/^-?\d[A-Z]{2}$/', $r['BYDAY'][0] ) ) ? implode( ',', $r['BYDAY'] ) : '';
+		if ( $cur !== '' && ! isset( $mo[ $cur ] ) ) { // a rule from an import or an older version stays selectable
+			$mo[ $cur ] = 'Monthly' . substr( Recurrence::describe( 'FREQ=MONTHLY;BYDAY=' . $cur ), strlen( 'Every month' ) ); }
+		echo '<div><label for="beacon-bypos">' . esc_html__( 'Monthly on', 'beacon-events' ) . '</label><select id="beacon-bypos" name="beacon[bypos]">';
+		foreach ( $mo as $k => $l ) {
+			echo '<option value="' . esc_attr( $k ) . '" ' . selected( $cur, $k, false ) . '>' . esc_html( $l ) . '</option>'; }
+		echo '</select></div>';
 		echo '<div><label>' . esc_html__( 'Ends after (times)', 'beacon-events' ) . '</label><input type="number" min="1" name="beacon[count]" value="' . esc_attr( $r['COUNT'] ?? '' ) . '"></div>';
 		echo '<div><label>' . esc_html__( 'Or ends on', 'beacon-events' ) . '</label><input type="date" name="beacon[until]" value="' . esc_attr( $r['UNTIL'] ?? '' ) . '"></div>';
 		echo '<div class="beacon-full"><label>' . esc_html__( 'Skip these dates', 'beacon-events' ) . '</label><input type="text" name="beacon[exdates]" value="' . esc_attr( $e['exdates'] ) . '" placeholder="2026-12-25, 2027-01-01"></div>';
@@ -281,7 +314,8 @@ final class Admin {
 			$pos  = strtoupper( sanitize_text_field( $in['bypos'] ?? '' ) );
 			if ( $freq === 'WEEKLY' && $days ) {
 				$rule .= ';BYDAY=' . implode( ',', $days ); }
-			if ( $freq === 'MONTHLY' && preg_match( '/^-?[1-5][A-Z]{2}$/', $pos ) ) {
+			$pos = implode( ',', array_filter( explode( ',', $pos ), fn( $p ) => (bool) preg_match( '/^(-1|[1-5])(SU|MO|TU|WE|TH|FR|SA)$/', $p ) ) );
+			if ( $freq === 'MONTHLY' && $pos !== '' ) {
 				$rule .= ';BYDAY=' . $pos; }
 			if ( ! empty( $in['count'] ) ) {
 				$rule .= ';COUNT=' . max( 1, (int) $in['count'] ); } elseif ( ! empty( $in['until'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $in['until'] ) ) {

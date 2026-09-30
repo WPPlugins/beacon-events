@@ -225,22 +225,25 @@ final class Source_MEC {
 			case 'advanced':   // "Sun.1" = first Sunday of the month, "Fri.l" = last Friday
 				$tokens = array_values( array_filter( (array) $m( 'mec_advanced_days' ) ) );
 				$parts  = array();
-				if ( $tokens && preg_match( '/^([A-Za-z]{3})\.(\d|l)$/', (string) $tokens[0], $t ) ) {
-					$map = array(
-						'mon' => 'MO',
-						'tue' => 'TU',
-						'wed' => 'WE',
-						'thu' => 'TH',
-						'fri' => 'FR',
-						'sat' => 'SA',
-						'sun' => 'SU',
-					);
-					$day = $map[ strtolower( $t[1] ) ] ?? '';
-					if ( $day ) {
-						$parts = array( 'FREQ=MONTHLY', 'INTERVAL=1', 'BYDAY=' . ( $t[2] === 'l' ? '-1' : $t[2] ) . $day ); }
-					if ( count( $tokens ) > 1 ) {
-						$note = __( 'repeats on several weekdays of the month; only the first one was carried over, so check its dates.', 'beacon-events' ); }
+				$map    = array(
+					'mon' => 'MO',
+					'tue' => 'TU',
+					'wed' => 'WE',
+					'thu' => 'TH',
+					'fri' => 'FR',
+					'sat' => 'SA',
+					'sun' => 'SU',
+				);
+				// every token is kept since 0.20.0 ("Tue.2" + "Tue.4" = second and fourth Tuesday)
+				$byday = array();
+				foreach ( $tokens as $tok ) {
+					if ( preg_match( '/^([A-Za-z]{3})\.([1-5]|l)$/', (string) $tok, $t ) && isset( $map[ strtolower( $t[1] ) ] ) ) {
+						$byday[] = ( $t[2] === 'l' ? '-1' : $t[2] ) . $map[ strtolower( $t[1] ) ]; }
 				}
+				if ( $byday ) {
+					$parts = array( 'FREQ=MONTHLY', 'INTERVAL=1', 'BYDAY=' . implode( ',', array_unique( $byday ) ) ); }
+				if ( count( $byday ) !== count( $tokens ) ) {
+					$note = __( 'some of its weekdays of the month could not be read and were left out, so check its dates.', 'beacon-events' ); }
 				break;
 			case 'custom_days':
 				return array( '', $ex, __( 'repeats on a list of specific dates, which Beacon cannot express as a rule; only the first date was imported.', 'beacon-events' ) );

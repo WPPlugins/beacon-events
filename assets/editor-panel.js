@@ -28,12 +28,24 @@
 		if ( r.COUNT ) s += ';COUNT=' + parseInt( r.COUNT, 10 ); else if ( r.UNTIL ) s += ';UNTIL=' + r.UNTIL.replace( /-/g, '' );
 		return s;
 	}
+	// "2TU,4TU" → "the second and fourth Tuesday", "1MO,3WE" → "the first Monday and the third Wednesday"
+	function posText( bypos ) {
+		var ordw = { '1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '5': 'fifth', '-1': 'last' }, by = {}, order = [];
+		var and = function ( l ) { return l.length > 1 ? l.slice( 0, -1 ).join( ', ' ) + ' and ' + l[ l.length - 1 ] : ( l[ 0 ] || '' ); };
+		String( bypos ).split( ',' ).forEach( function ( p ) {
+			var m = /^(-?\d)([A-Z]{2})$/.exec( p ); if ( ! m ) return;
+			var day = NAMES[ m[ 2 ] ] || m[ 2 ];
+			if ( ! by[ day ] ) { by[ day ] = []; order.push( day ); }
+			by[ day ].push( ordw[ m[ 1 ] ] || m[ 1 ] );
+		} );
+		return and( order.map( function ( day ) { return 'the ' + and( by[ day ] ) + ' ' + day; } ) );
+	}
 	function describe( r ) {
 		if ( ! r.FREQ ) return __( 'Does not repeat', 'beacon-events' );
 		var unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[ r.FREQ ];
 		var s = r.INTERVAL === 1 ? 'Every ' + unit : 'Every ' + r.INTERVAL + ' ' + unit + 's';
 		var days = r.FREQ === 'WEEKLY' ? r.BYDAY.map( function ( d ) { return NAMES[ d ]; } ).filter( Boolean ) : [];
-		if ( r.FREQ === 'MONTHLY' && r.BYPOS ) { var m = /^(-?\d)([A-Z]{2})$/.exec( r.BYPOS ); if ( m ) days = [ ( { '1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '5': 'fifth', '-1': 'last' }[ m[ 1 ] ] || m[ 1 ] ) + ' ' + ( NAMES[ m[ 2 ] ] || m[ 2 ] ) ]; }
+		if ( r.FREQ === 'MONTHLY' && r.BYPOS ) { s += ' on ' + posText( r.BYPOS ); days = []; }
 		if ( days.length ) s += ' on ' + ( days.length > 1 ? days.slice( 0, -1 ).join( ', ' ) + ' and ' + days[ days.length - 1 ] : days[ 0 ] );
 		if ( r.COUNT ) s += ', ' + r.COUNT + ' times';
 		if ( r.UNTIL && ! r.COUNT ) s += ', until ' + r.UNTIL;
@@ -111,7 +123,7 @@
 		var meta = useSelect( function ( sel ) { return sel( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {}; }, [] );
 		var editPost = useDispatch( 'core/editor' ).editPost;
 		var set = function ( k, v ) { var m = {}; m[ k ] = v; editPost( { meta: m } ); };
-		var r = parse( meta._beacon_rrule ); var posMatch = /^-?\d[A-Z]{2}$/.exec( r.BYDAY[ 0 ] || '' ); r.BYPOS = posMatch ? posMatch[ 0 ] : '';
+		var r = parse( meta._beacon_rrule ); r.BYPOS = r.BYDAY.length && r.BYDAY.every( function ( d ) { return /^-?\d[A-Z]{2}$/.test( d ); } ) ? r.BYDAY.join( ',' ) : '';
 		var setRule = function ( patch ) { var n = Object.assign( {}, r, patch ); set( '_beacon_rrule', build( n ) ); };
 		var allDay = meta._beacon_all_day === '1';
 		var startYmd = ( meta._beacon_start || '' ).slice( 0, 10 );
@@ -183,11 +195,12 @@
 			if ( sd ) {
 				var nth = Math.ceil( sd.getDate() / 7 ), dow = codes[ sd.getDay() ], wname = NAMES[ dow ];
 				if ( nth <= 4 ) { monthly.push( { value: nth + dow, label: sprintf( __( 'Monthly on the %1$s %2$s', 'beacon-events' ), ORD[ String( nth ) ], wname ) } ); }
+				// the pair people mean by "first and third Thursday" / "second and fourth Tuesday", including this date's week
+				if ( nth <= 4 ) { var a = nth % 2 ? 1 : 2; monthly.push( { value: a + dow + ',' + ( a + 2 ) + dow, label: sprintf( __( 'Monthly on the %1$s and %2$s %3$s', 'beacon-events' ), ORD[ String( a ) ], ORD[ String( a + 2 ) ], wname ) } ); }
 				if ( sd.getDate() + 7 > new Date( sd.getFullYear(), sd.getMonth() + 1, 0 ).getDate() ) { monthly.push( { value: '-1' + dow, label: sprintf( __( 'Monthly on the last %s', 'beacon-events' ), wname ) } ); }
 			}
 			if ( r.BYPOS && ! monthly.some( function ( o ) { return o.value === r.BYPOS; } ) ) {
-				var mm = /^(-?\d)([A-Z]{2})$/.exec( r.BYPOS );
-				monthly.push( { value: r.BYPOS, label: mm ? sprintf( __( 'Monthly on the %1$s %2$s', 'beacon-events' ), ORD[ mm[ 1 ] ] || mm[ 1 ], NAMES[ mm[ 2 ] ] || mm[ 2 ] ) : r.BYPOS } );
+				monthly.push( { value: r.BYPOS, label: 'Monthly on ' + posText( r.BYPOS ) } );
 			}
 		}
 		// Ends: never / after a number of times / on a date, one at a time

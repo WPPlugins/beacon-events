@@ -153,6 +153,9 @@ final class Combine {
 			$lastw = array_unique( array_map( fn( $d ) => (int) gmdate( 't', (int) strtotime( $d . ' 12:00 UTC' ) ) - (int) substr( $d, 8, 2 ) < 7, $dates ) );
 			if ( count( $nth ) === 1 && reset( $nth ) <= 4 ) {
 				$candidates[] = 'FREQ=MONTHLY;INTERVAL=1;BYDAY=' . reset( $nth ) . $dow; }
+			if ( count( $nth ) === 2 && max( $nth ) <= 4 ) { // "second and fourth Tuesday", "first and third Thursday"; three or more weeks read as weekly with a gap
+				sort( $nth );
+				$candidates[] = 'FREQ=MONTHLY;INTERVAL=1;BYDAY=' . implode( ',', array_map( fn( $n ) => $n . $dow, $nth ) ); }
 			if ( $lastw === array( true ) ) {
 				$candidates[] = 'FREQ=MONTHLY;INTERVAL=1;BYDAY=-1' . $dow; }
 		}

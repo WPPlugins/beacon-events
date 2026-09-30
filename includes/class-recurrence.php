@@ -132,35 +132,44 @@ final class Recurrence {
 			return $out;
 		}
 
-		if ( $r['FREQ'] === 'MONTHLY' && $r['BYDAY'] && preg_match( '/^(-?\d)([A-Z]{2})$/', $r['BYDAY'][0], $m ) ) {
-			// e.g. 2TU = second Tuesday, -1FR = last Friday
-			$pos = (int) $m[1];
-			$dow = self::$days[ $m[2] ] ?? null;
-			if ( $dow === null ) {
-				return array( $start );
-			}
+		if ( $r['FREQ'] === 'MONTHLY' && $r['BYDAY'] && preg_match( '/^-?\d[A-Z]{2}$/', $r['BYDAY'][0] ) ) {
+			// By position in the month: 2TU = second Tuesday, -1FR = last Friday; several at once ("2TU,4TU" = second
+			// and fourth Tuesday) all count. A month without a fifth Tuesday has no 5TU date (PHP's "fifth tuesday of
+			// this month" would roll into the next month, so it is checked).
 			$names = array( 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday' );
 			$ord   = array( 'first', 'second', 'third', 'fourth', 'fifth' );
+			$specs = array();
+			foreach ( $r['BYDAY'] as $b ) {
+				if ( preg_match( '/^(-?\d)([A-Z]{2})$/', $b, $m ) && isset( self::$days[ $m[2] ] ) && ( (int) $m[1] === -1 || ( (int) $m[1] >= 1 && (int) $m[1] <= 5 ) ) ) {
+					$specs[] = array( (int) $m[1], self::$days[ $m[2] ] ); }
+			}
+			if ( ! $specs ) {
+				return array( $start );
+			}
 			$month = $cur->modify( 'first day of this month' );
 			if ( $jump ) {
 				$gap   = $month->diff( $from->modify( 'first day of this month' ) );
 				$month = $month->modify( '+' . ( intdiv( $gap->y * 12 + $gap->m, $r['INTERVAL'] ) * $r['INTERVAL'] ) . ' months' );
 			}
-			while ( $guard++ < 1200 ) {
-				$d = $pos > 0 ? $month->modify( $ord[ $pos - 1 ] . ' ' . $names[ $dow ] . ' of this month' )
-								: $month->modify( 'last ' . $names[ $dow ] . ' of this month' );
-				if ( $d >= $cur && $d <= $end ) {
-					$ymd = $d->format( 'Y-m-d' );
+			while ( $guard++ < 1200 && $month <= $end ) {
+				$in = array();
+				foreach ( $specs as list( $pos, $dow ) ) {
+					$d = $pos > 0 ? $month->modify( $ord[ $pos - 1 ] . ' ' . $names[ $dow ] . ' of this month' )
+									: $month->modify( 'last ' . $names[ $dow ] . ' of this month' );
+					if ( $d->format( 'Y-m' ) === $month->format( 'Y-m' ) ) {
+						$in[ $d->format( 'Y-m-d' ) ] = $d; }
+				}
+				ksort( $in );
+				foreach ( $in as $ymd => $d ) {
+					if ( $d < $cur || $d > $end ) {
+						continue; }
 					++$count;
 					if ( $d >= $from && ! isset( $ex[ $ymd ] ) ) {
 						$out[] = $ymd;
 					}
 					if ( count( $out ) >= self::MAX_OCCURRENCES || ( $r['COUNT'] && $count >= $r['COUNT'] ) ) {
-						break;
+						return $out;
 					}
-				}
-				if ( $d > $end ) {
-					break;
 				}
 				$month = $month->modify( '+' . $r['INTERVAL'] . ' months' );
 			}
@@ -241,7 +250,27 @@ final class Recurrence {
 			'FR' => 'Friday',
 			'SA' => 'Saturday',
 		);
-		if ( $r['BYDAY'] ) {
+		$and = fn( array $l ) => count( $l ) > 1 ? implode( ', ', array_slice( $l, 0, -1 ) ) . ' and ' . end( $l ) : (string) reset( $l );
+		if ( $r['FREQ'] === 'MONTHLY' && $r['BYDAY'] && preg_match( '/^-?\d[A-Z]{2}$/', $r['BYDAY'][0] ) ) {
+			// "the second and fourth Tuesday", "the first Monday and the third Wednesday"
+			$ord = array(
+				'1'  => 'first',
+				'2'  => 'second',
+				'3'  => 'third',
+				'4'  => 'fourth',
+				'5'  => 'fifth',
+				'-1' => 'last',
+			);
+			$by  = array();
+			foreach ( $r['BYDAY'] as $d ) {
+				if ( preg_match( '/^(-?\d)([A-Z]{2})$/', $d, $m ) ) {
+					$by[ $names[ $m[2] ] ?? $m[2] ][] = $ord[ $m[1] ] ?? $m[1]; }
+			}
+			$bits = array();
+			foreach ( $by as $day => $ords ) {
+				$bits[] = 'the ' . $and( $ords ) . ' ' . $day; }
+			$s .= ' on ' . $and( $bits );
+		} elseif ( $r['BYDAY'] ) {
 			$parts = array();
 			foreach ( $r['BYDAY'] as $d ) {
 				if ( preg_match( '/^(-?\d)([A-Z]{2})$/', $d, $m ) ) {

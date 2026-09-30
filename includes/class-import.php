@@ -514,11 +514,11 @@ final class Import {
 			if ( $days ) {
 				$parts[] = 'BYDAY=' . implode( ',', $days ); }
 		} elseif ( $r['FREQ'] === 'MONTHLY' && $r['BYDAY'] ) {
-			if ( preg_match( '/^-?[1-5][A-Z]{2}$/', $r['BYDAY'][0] ) ) {
-				$parts[] = 'BYDAY=' . $r['BYDAY'][0];
-				if ( count( $r['BYDAY'] ) > 1 ) {
-					$extra[] = 'BYDAY'; }
-			} else {
+			// "2TU,4TU" (second and fourth Tuesday) is kept whole since 0.20.0; only entries Beacon can't expand go
+			$pos = array_values( array_filter( $r['BYDAY'], fn( $d ) => (bool) preg_match( '/^(-1|[1-5])(SU|MO|TU|WE|TH|FR|SA)$/', $d ) ) );
+			if ( $pos ) {
+				$parts[] = 'BYDAY=' . implode( ',', $pos ); }
+			if ( count( $pos ) !== count( $r['BYDAY'] ) ) {
 				$extra[] = 'BYDAY'; }
 		} elseif ( $r['BYMONTHDAY'] ) {
 			$parts[] = 'BYMONTHDAY=' . $r['BYMONTHDAY']; }

@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.19.0
+Stable tag: 0.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ https://www.youtube.com/watch?v=_X5LTwl0Y3I
 
 Recurring rules use the iCalendar RRULE standard, the same format Google Calendar and Outlook use, so a rule like "second Tuesday of the month" round-trips with calendar apps.
 
-* **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday"), yearly — with an end date or a count, dates you can skip, single dates you can cancel or move, and a ticket link per date when each date has its own registration page.
+* **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday", "the first and third Thursday"), yearly — with an end date or a count, dates you can skip, single dates you can cancel or move, and a ticket link per date when each date has its own registration page.
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
 * **Views that look like your site.** List, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
@@ -169,6 +169,12 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.20.0 =
+* Monthly on two weeks of the month: "the first and third Thursday", "the second and fourth Tuesday". Choose it under Repeats → Monthly, in the block editor or the classic editor. Calendar feeds and imports (Modern Events Calendar's advanced repeats too) keep rules like these whole; before, only the first week was kept and half the dates went missing.
+* Combining events entered one date at a time recognizes these schedules. Tried on a real historical society's calendar: 15 tour listings on the 2nd and 4th Tuesday became one repeating event.
+* The classic editor's "Monthly on" is now a choice worked out from the start date ("Monthly on the second Tuesday", "on the last Friday", "on the second and fourth Tuesday") instead of a box that wanted codes like 2TU and quietly ignored anything else.
+* Fixed: a rule on a fifth weekday (the fifth Tuesday, say) put a date into the next month when a month had only four of them.
 
 = 0.19.0 =
 * A ticket link per date. Registration systems such as Blackbaud, Altru or Eventbrite sessions have a page for each date, which kept programs like these as one event per date. Now each upcoming date of a repeating event can carry its own link (block editor and classic editor): list rows link each date to its page, the event page lists the next dates with their links, and calendar files carry them.
