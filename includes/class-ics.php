@@ -189,12 +189,17 @@ final class Ics {
 				'post_content' => wp_kses_post( nl2br( $desc ) ),
 			);
 			if ( $existing ) {
-				$data['ID'] = (int) $existing[0];
-				$id         = wp_update_post( $data, true );
-				++$entry['updated'];
-			} else {
-				$id = wp_insert_post( $data, true );
-				++$entry['created']; }
+				$data['ID'] = (int) $existing[0]; }
+			// Feeds sync from cron, where WordPress runs kses over titles (no user) and stores "Q&A Night" as
+			// "Q&amp;A Night", which the editor then shows. The title is plain text with its tags stripped: keep it as
+			// written. (wp_insert_post unslashes, so slash it first or "AC\DC" loses its backslash.)
+			$kses = has_filter( 'title_save_pre', 'wp_filter_kses' );
+			if ( false !== $kses ) {
+				remove_filter( 'title_save_pre', 'wp_filter_kses', $kses ); }
+			$id = $existing ? wp_update_post( wp_slash( $data ), true ) : wp_insert_post( wp_slash( $data ), true );
+			if ( false !== $kses ) {
+				add_filter( 'title_save_pre', 'wp_filter_kses', $kses ); }
+			$existing ? ++$entry['updated'] : ++$entry['created'];
 			if ( is_wp_error( $id ) ) {
 				$entry['errors'][] = $id->get_error_message();
 				continue; }

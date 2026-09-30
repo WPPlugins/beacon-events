@@ -161,8 +161,8 @@ final class Source_CSV {
 			'rrule'      => $rrule,
 			'exdates'    => array_values( array_filter( array_map( fn( $d ) => preg_match( '/^\d{4}-\d{2}-\d{2}$/', trim( $d ) ) ? trim( $d ) : '', preg_split( '/[|;,]/', $g( 'skip_dates' ) !== '' ? $g( 'skip_dates' ) : $g( 'exdates' ) ) ) ) ),
 			'online'     => in_array( strtolower( $g( 'online' ) ), array( '1', 'yes', 'true', 'y' ), true ),
-			'online_url' => esc_url_raw( $g( 'online_url' ) ),
-			'link'       => esc_url_raw( $g( 'link' ) ),
+			'online_url' => Events::sanitize_url( $g( 'online_url' ) ),
+			'link'       => Events::sanitize_url( $g( 'link' ) ),
 			'link_label' => $g( 'link_label' ),
 			'venue'      => $g( 'venue' ) !== '' ? array(
 				'name'    => $g( 'venue' ),
@@ -170,7 +170,7 @@ final class Source_CSV {
 			) : null,
 			'organizers' => $orgs,
 			'categories' => $cats,
-			'image_url'  => esc_url_raw( $g( 'image_url' ) !== '' ? $g( 'image_url' ) : $g( 'image' ) ),
+			'image_url'  => Events::sanitize_url( $g( 'image_url' ) !== '' ? $g( 'image_url' ) : $g( 'image' ) ),
 			'extra'      => array(),
 			'note'       => $note,
 		);

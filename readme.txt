@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.18.6
+Stable tag: 0.18.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.18.7 =
+* Fixed: events synced from Google Calendar or another feed had "&" saved as "&amp;" in their titles (the editor showed "Q&amp;A Night"), and a backslash was dropped ("AC\DC" became "ACDC"). Titles are stored as written now.
+* CSV import: ticket, online and image links typed without "https://" get it, as in the editor.
 
 = 0.18.6 =
 * Fixed: titles and venue names with "&" or an apostrophe showed as HTML codes ("Paint &#038; Sip") in "Add to Google Calendar", in .ics calendar files and feeds, and in the event data search engines read. They are plain text now.
