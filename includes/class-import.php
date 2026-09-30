@@ -677,8 +677,11 @@ final class Import {
 		if ( preg_match( '#^events/categor(?:y|ies)/([^/]+)#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && ! class_exists( 'EM_Event' ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( preg_match( '#^event/([^/]+)/?$#', $path, $m ) && is_404() && ( $series = Combine::series_for_slug( sanitize_title( $m[1] ) ) ) ) {
-			// a single copy that was combined into a repeating event
+			// a single copy that was combined into a repeating event; links from emails keep their query (a cancel or
+			// payment-return link carries its token there)
 			$to = (string) get_permalink( $series );
+			if ( $_GET ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- passed on unchanged to the same site
+				$to = add_query_arg( urlencode_deep( map_deep( wp_unslash( $_GET ), 'sanitize_text_field' ) ), $to ); } // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		} elseif ( preg_match( '#^event/([^/]+)/(?:\d{4}-\d{2}-\d{2}|all)/?$#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && is_404() ) {
 			// Events Calendar Pro gives every date of a series its own URL (/event/<slug>/2026-10-06/) and an "all dates"
 			// page (/event/<slug>/all/); Beacon has one page per event

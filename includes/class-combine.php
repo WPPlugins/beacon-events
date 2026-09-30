@@ -71,8 +71,12 @@ final class Combine {
 
 	/** What makes two one-off events "the same event on another date"; '' = never combine this one. */
 	private static function key( int $id ): string {
-		if ( get_post_meta( $id, '_beacon_rsvp', true ) === '1' || get_post_meta( $id, '_beacon_feed', true ) !== '' ) {
-			return ''; } // tickets/attendees hang off each copy; feed events would be recreated by the next sync
+		if ( get_post_meta( $id, '_beacon_feed', true ) !== '' ) {
+			return ''; } // feed events would be recreated by the next sync
+		// Bookings hang off each copy: only an add-on that moves them onto the series (Beacon Events Pro does) may
+		// combine copies with tickets, and then only copies whose ticket setup matches (it adds that to the key).
+		if ( get_post_meta( $id, '_beacon_rsvp', true ) === '1' && ! apply_filters( 'beacon_combine_tickets', false ) ) {
+			return ''; }
 		$e = Events::get( $id );
 		$s = date_create( (string) $e['start'] );
 		$f = date_create( (string) ( $e['end'] ?: $e['start'] ) );
@@ -81,7 +85,7 @@ final class Combine {
 		$title = strtolower( trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( get_the_title( $id ) ) ) ) );
 		if ( $title === '' ) {
 			return ''; }
-		return md5( (string) wp_json_encode( array( $title, $s->format( 'H:i' ), (int) round( ( $f->getTimestamp() - $s->getTimestamp() ) / 60 ), (string) $e['tz'], (int) $e['all_day'], (int) ! empty( $e['online'] ) ) ) );
+		return md5( (string) wp_json_encode( array( $title, $s->format( 'H:i' ), (int) round( ( $f->getTimestamp() - $s->getTimestamp() ) / 60 ), (string) $e['tz'], (int) $e['all_day'], (int) ! empty( $e['online'] ), (array) apply_filters( 'beacon_combine_key_parts', array(), $id ) ) ) );
 	}
 
 	/** The venue ids of an event as "3,7" ('' = no venue set). */
@@ -388,7 +392,7 @@ final class Combine {
 		if ( ! $groups ) {
 			return; }
 		echo '<h2>' . esc_html__( 'Repeating events entered one date at a time', 'beacon-events' ) . '</h2>';
-		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time and length (and the same venue, where one is set) on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Each date keeps its own ticket link when the copies had different ones. Events with tickets or RSVPs are left out.', 'beacon-events' ) . '</p>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time and length (and the same venue, where one is set) on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Each date keeps its own ticket link when the copies had different ones.', 'beacon-events' ) . ' ' . ( apply_filters( 'beacon_combine_tickets', false ) ? esc_html__( 'Copies that sell tickets are combined too when their ticket setup matches, and their bookings move to the same dates of the repeating event.', 'beacon-events' ) : esc_html__( 'Events with tickets or RSVPs are left out.', 'beacon-events' ) ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( self::ACTION );
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';

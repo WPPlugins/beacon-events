@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.20.0
+Stable tag: 0.20.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,6 +169,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.20.1 =
+* Combining events entered one date at a time can take copies that sell tickets when Beacon Events Pro 0.9.0 or later is active: their bookings move to the same dates of the repeating event. Without Pro those copies are left alone, as before.
+* A link to a combined copy keeps its query when it redirects, so a cancel or payment-return link in an older email still works.
 
 = 0.20.0 =
 * Monthly on two weeks of the month: "the first and third Thursday", "the second and fourth Tuesday". Choose it under Repeats → Monthly, in the block editor or the classic editor. Calendar feeds and imports (Modern Events Calendar's advanced repeats too) keep rules like these whole; before, only the first week was kept and half the dates went missing.
