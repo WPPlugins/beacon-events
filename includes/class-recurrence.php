@@ -272,7 +272,14 @@ final class Recurrence {
 			$s .= ' on ' . $and( $bits );
 		} elseif ( $r['BYDAY'] ) {
 			$parts = array();
-			foreach ( $r['BYDAY'] as $d ) {
+			$byday = $r['BYDAY'];
+			if ( ! preg_grep( '/\d/', $byday ) ) {
+				// plain weekdays in the site's week order: "Saturday and Sunday", not RRULE's "Sunday and Saturday"
+				$first = function_exists( 'get_option' ) ? (int) get_option( 'start_of_week', 1 ) : 1;
+				$pos   = array_flip( array_keys( $names ) );
+				usort( $byday, fn( $a, $b ) => ( ( ( $pos[ $a ] ?? 0 ) - $first + 7 ) % 7 ) <=> ( ( ( $pos[ $b ] ?? 0 ) - $first + 7 ) % 7 ) );
+			}
+			foreach ( $byday as $d ) {
 				if ( preg_match( '/^(-?\d)([A-Z]{2})$/', $d, $m ) ) {
 					$ord     = array(
 						'1'  => 'first',
@@ -295,7 +302,8 @@ final class Recurrence {
 			$s .= ", {$r['COUNT']} times";
 		}
 		if ( $r['UNTIL'] ) {
-			$s .= ', until ' . $r['UNTIL'];
+			// visitors read this on the event page: the site's date format, not "2026-10-25"
+			$s .= ', until ' . ( function_exists( 'wp_date' ) ? wp_date( (string) get_option( 'date_format', 'F j, Y' ), (int) strtotime( $r['UNTIL'] . ' 12:00 UTC' ), new \DateTimeZone( 'UTC' ) ) : $r['UNTIL'] );
 		}
 		return $s;
 	}

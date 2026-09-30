@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.21.0
+Stable tag: 0.21.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.21.1 =
+* The "Repeats" line on an event page gives the end date in your site's date format ("until October 25, 2026", was "until 2026-10-25") and lists weekdays in your week's order ("Saturday and Sunday", was "Sunday and Saturday").
 
 = 0.21.0 =
 * Combining events entered one date at a time now recognizes copies that carry their own date in the title, such as "Pick Your Own Project – October 1, 2026", "Take A Spin – Sunday, October 4th, 3pm-5pm" or "Chef's Table Class 10/2/26". They group by the rest of the title, and the repeating event is named without the date (its old address keeps working). Only the event's own date comes out, so a title like "Talk: October 1918" is left alone. Tried on four studios' real public calendars: 12 weekly cooking classes, 12 Sunday wheel sessions, 8 private lessons and 16 open-studio sessions each became one repeating event.
