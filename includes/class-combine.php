@@ -57,11 +57,13 @@ final class Combine {
 		}
 		$out = array();
 		foreach ( $by as $members ) {
-			if ( count( $members ) < 3 ) {
-				continue; }
-			$g = self::analyze( $members );
-			if ( $g ) {
-				$out[] = $g; }
+			foreach ( self::by_venue( $members ) as $set ) {
+				if ( count( $set ) < 3 ) {
+					continue; }
+				$g = self::analyze( $set );
+				if ( $g ) {
+					$out[] = $g; }
+			}
 		}
 		usort( $out, fn( $a, $b ) => count( $b['ids'] ) <=> count( $a['ids'] ) );
 		return array_slice( $out, 0, $limit );
@@ -76,13 +78,36 @@ final class Combine {
 		$f = date_create( (string) ( $e['end'] ?: $e['start'] ) );
 		if ( ! $s || ! $f ) {
 			return ''; }
-		$venues = wp_get_object_terms( $id, 'beacon_venue', array( 'fields' => 'ids' ) );
-		$venues = is_wp_error( $venues ) ? array() : array_map( 'intval', $venues );
-		sort( $venues );
 		$title = strtolower( trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( get_the_title( $id ) ) ) ) );
 		if ( $title === '' ) {
 			return ''; }
-		return md5( (string) wp_json_encode( array( $title, $s->format( 'H:i' ), (int) round( ( $f->getTimestamp() - $s->getTimestamp() ) / 60 ), (string) $e['tz'], (int) $e['all_day'], (int) ! empty( $e['online'] ), $venues ) ) );
+		return md5( (string) wp_json_encode( array( $title, $s->format( 'H:i' ), (int) round( ( $f->getTimestamp() - $s->getTimestamp() ) / 60 ), (string) $e['tz'], (int) $e['all_day'], (int) ! empty( $e['online'] ) ) ) );
+	}
+
+	/** The venue ids of an event as "3,7" ('' = no venue set). */
+	private static function venue_key( int $id ): string {
+		$v = wp_get_object_terms( $id, 'beacon_venue', array( 'fields' => 'ids' ) );
+		$v = is_wp_error( $v ) ? array() : array_map( 'intval', $v );
+		sort( $v );
+		return implode( ',', $v );
+	}
+
+	/**
+	 * Split one event's copies by venue. Copies entered without a venue belong with the rest when the others agree on
+	 * one venue (people skip the field on some copies: "Knee-high Naturalists (at ODC)" says where it is); when the
+	 * copies name different venues they are different series, and the ones without a venue are left alone.
+	 *
+	 * @return int[][]
+	 */
+	private static function by_venue( array $ids ): array {
+		$sets = array();
+		foreach ( $ids as $id ) {
+			$sets[ self::venue_key( (int) $id ) ][] = (int) $id; }
+		$bare = $sets[''] ?? array();
+		unset( $sets[''] );
+		if ( count( $sets ) <= 1 ) {
+			return array( array_merge( $sets ? reset( $sets ) : array(), $bare ) ); }
+		return array_values( $sets );
 	}
 
 	/** The best rule for these events' dates, or null when the dates are too irregular to call a series. */
@@ -95,9 +120,21 @@ final class Combine {
 				$rows[] = array( (int) $id, $d->format( 'Y-m-d' ), (string) $e['start'] ); }
 		}
 		usort( $rows, fn( $a, $b ) => array( $a[1], $a[0] ) <=> array( $b[1], $b[0] ) );
+		// Same title, time and length twice on one day is the same event listed twice: it goes with the series (and to
+		// the trash) instead of blocking it. The earliest copy of each date stays the one that counts.
+		$seen  = array();
+		$dupes = array();
+		foreach ( $rows as $i => $r ) {
+			if ( isset( $seen[ $r[1] ] ) ) {
+				$dupes[] = $r[0];
+				unset( $rows[ $i ] );
+			} else {
+				$seen[ $r[1] ] = true; }
+		}
+		$rows  = array_values( $rows );
 		$dates = array_column( $rows, 1 );
-		if ( count( $rows ) < 3 || count( array_unique( $dates ) ) !== count( $dates ) ) {
-			return null; } // two copies on one day are not one series
+		if ( count( $rows ) < 3 ) {
+			return null; }
 		$first = $dates[0];
 		$last  = end( $dates );
 		$until = str_replace( '-', '', $last );
@@ -142,7 +179,8 @@ final class Combine {
 			return null; }
 		$text = Recurrence::describe( preg_replace( '/;UNTIL=\d+/', '', $best['rule'] ) );
 		return array(
-			'ids'     => array_column( $rows, 0 ),
+			'ids'     => array_merge( array_column( $rows, 0 ), $dupes ),
+			'dupes'   => count( $dupes ),
 			'dates'   => $dates,
 			'rule'    => $best['rule'],
 			'exdates' => $best['exdates'],
@@ -165,7 +203,8 @@ final class Combine {
 		if ( count( $ids ) < 3 ) {
 			return 0; }
 		$keys = array_unique( array_map( array( __CLASS__, 'key' ), $ids ) );
-		if ( count( $keys ) !== 1 || reset( $keys ) === '' ) {
+		$sets = self::by_venue( $ids );
+		if ( count( $keys ) !== 1 || reset( $keys ) === '' || count( $sets ) !== 1 || count( $sets[0] ) !== count( $ids ) ) {
 			return 0; } // changed since the page was shown
 		foreach ( $ids as $id ) {
 			if ( get_post_status( $id ) !== 'publish' || (string) get_post_meta( $id, Events::META['rrule'], true ) !== '' ) {
@@ -195,6 +234,8 @@ final class Combine {
 				update_post_meta( $series, Events::META['link'], get_post_meta( $c, Events::META['link'], true ) );
 				update_post_meta( $series, Events::META['link_label'], get_post_meta( $c, Events::META['link_label'], true ) );
 			}
+			if ( self::venue_key( $series ) === '' && self::venue_key( $c ) !== '' ) {
+				wp_set_object_terms( $series, array_map( 'intval', explode( ',', self::venue_key( $c ) ) ), 'beacon_venue' ); }
 			foreach ( array( 'beacon_category', 'beacon_organizer' ) as $tax ) {
 				$t = wp_get_object_terms( $c, $tax, array( 'fields' => 'ids' ) );
 				if ( $t && ! is_wp_error( $t ) ) {
@@ -261,7 +302,7 @@ final class Combine {
 		if ( ! $groups ) {
 			return; }
 		echo '<h2>' . esc_html__( 'Repeating events entered one date at a time', 'beacon-events' ) . '</h2>';
-		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time, length and venue on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Events with tickets or RSVPs are left out.', 'beacon-events' ) . '</p>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time and length (and the same venue, where one is set) on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Events with tickets or RSVPs are left out.', 'beacon-events' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( self::ACTION );
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';
@@ -269,6 +310,7 @@ final class Combine {
 		foreach ( $groups as $g ) {
 			$span = wp_date( 'M j, Y', (int) strtotime( $g['dates'][0] . ' 12:00' ) ) . ' – ' . wp_date( 'M j, Y', (int) strtotime( end( $g['dates'] ) . ' 12:00' ) );
 			$skip = $g['exdates'] ? ' · ' . sprintf( /* translators: %d: number of skipped dates */ _n( '%d date skipped', '%d dates skipped', count( $g['exdates'] ), 'beacon-events' ), count( $g['exdates'] ) ) : '';
+			$skip .= ! empty( $g['dupes'] ) ? ' · ' . sprintf( /* translators: %d: number of duplicate listings */ _n( '%d listed twice', '%d listed twice', (int) $g['dupes'], 'beacon-events' ), (int) $g['dupes'] ) : '';
 			echo '<tr><th scope="row" class="check-column"><input type="checkbox" name="groups[]" value="' . esc_attr( implode( '-', $g['ids'] ) ) . '" checked></th>';
 			echo '<td><a href="' . esc_url( (string) get_edit_post_link( $g['ids'][0] ) ) . '">' . esc_html( $g['title'] ) . '</a></td>';
 			echo '<td>' . esc_html( $g['text'] ) . '</td>';

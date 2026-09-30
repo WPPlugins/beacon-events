@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.18.7
+Stable tag: 0.18.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.18.8 =
+* Combining repeating events entered one date at a time (Events → Import / Export, or `wp beacon combine`): copies entered without a venue now join the copies that have it, and the repeating event takes that venue. An event listed twice on the same day is folded in instead of stopping the combine. Copies at different venues are still kept as separate events. Found on a real nature center's calendar, where only half of a fortnightly program combined.
 
 = 0.18.7 =
 * Fixed: events synced from Google Calendar or another feed had "&" saved as "&amp;" in their titles (the editor showed "Q&amp;A Night"), and a backslash was dropped ("AC\DC" became "ACDC"). Titles are stored as written now.
