@@ -62,7 +62,22 @@ final class Combine {
 					continue; }
 				$g = self::analyze( $set );
 				if ( $g ) {
-					$out[] = $g; }
+					$out[] = $g;
+					continue;
+				}
+				// A stray date on another weekday (one Saturday session in a run of Sundays) spoils the whole set: each
+				// weekday's dates can still be a series of their own, and the stray one stays a one-off.
+				$wd = array();
+				foreach ( $set as $id ) {
+					$d = date_create( (string) Events::get( (int) $id )['start'] );
+					if ( $d ) {
+						$wd[ $d->format( 'w' ) ][] = (int) $id; }
+				}
+				foreach ( count( $wd ) > 1 ? $wd : array() as $sub ) {
+					$g = count( $sub ) >= 3 ? self::analyze( $sub ) : null;
+					if ( $g ) {
+						$out[] = $g; }
+				}
 			}
 		}
 		usort( $out, fn( $a, $b ) => count( $b['ids'] ) <=> count( $a['ids'] ) );
@@ -82,10 +97,39 @@ final class Combine {
 		$f = date_create( (string) ( $e['end'] ?: $e['start'] ) );
 		if ( ! $s || ! $f ) {
 			return ''; }
-		$title = strtolower( trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( get_the_title( $id ) ) ) ) );
+		// copies that carry their own date in the title ("… – October 1, 2026") match on the rest of it
+		$title = mb_strtolower( trim( (string) preg_replace( '/\s+/u', ' ', self::base_title( Views::plain( get_the_title( $id ) ), $s ) ) ) );
 		if ( $title === '' ) {
 			return ''; }
 		return md5( (string) wp_json_encode( array( $title, $s->format( 'H:i' ), (int) round( ( $f->getTimestamp() - $s->getTimestamp() ) / 60 ), (string) $e['tz'], (int) $e['all_day'], (int) ! empty( $e['online'] ), (array) apply_filters( 'beacon_combine_key_parts', array(), $id ) ) ) );
+	}
+
+	/**
+	 * A title with the event's own date taken out, for copies that carry their date in the title: "Pick Your Own
+	 * Project – October 1, 2026" → "Pick Your Own Project", "Take A Spin – Sunday, October 4th, 3pm-5pm" → "Take A
+	 * Spin", "Chef's Table Class 10/2/26" → "Chef's Table Class". Only the date this event is on is removed (with a
+	 * weekday, year or time next to it), so "Talk: October 1918" or a date that names something else stays.
+	 */
+	public static function base_title( string $title, \DateTimeInterface $on ): string {
+		$ts    = $on->getTimestamp();
+		$tz    = $on->getTimezone();
+		$alt   = fn( array $words ) => implode( '|', array_map( fn( $w ) => preg_quote( $w, '/' ), array_unique( array_filter( $words ) ) ) );
+		$month = $alt( array( $on->format( 'F' ), $on->format( 'M' ), wp_date( 'F', $ts, $tz ), wp_date( 'M', $ts, $tz ) ) );
+		$wday  = $alt( array( $on->format( 'l' ), $on->format( 'D' ), wp_date( 'l', $ts, $tz ), wp_date( 'D', $ts, $tz ) ) );
+		list( $j, $n, $y, $yy ) = explode( ' ', $on->format( 'j n Y y' ) );
+		$day   = "0?$j(?:st|nd|rd|th)?(?!\\d)";
+		$year  = "(?:,?\\s*(?:$y|'$yy)(?!\\d))?";
+		$named = "(?:(?:$month)\\.?\\s+$day$year|$day\\s+(?:of\\s+)?(?:$month)\\.?$year)";
+		$clock = '\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m\\.?';
+		$time  = "(?:\\s*(?:,|@|\\bat\\b|-|–|—)?\\s*$clock(?:\\s*(?:-|–|—|\\bto\\b)\\s*$clock)?)?";
+		// 10/2/26 anywhere; a bare 10/2 only at the end (a "1/2 OFF" special on January 2 is not a date)
+		$num   = "(?<![\\d\\/])(?:0?$n\\/0?$j\\/(?:$y|$yy)|0?$n-0?$j-(?:$y|$yy)|$y-0?$n-0?$j|0?$n\\/0?$j(?=$time\\)?\\s*$))(?![\\d\\/])";
+		$lead  = '(?:\\s*(?:[-–—|:,]|\\bon\\b|\\bstarting\\b|\\bbeginning\\b)\\s*)*';
+		$out   = preg_replace( "/$lead\\(?(?:(?:$wday)\\.?,?\\s+)?(?:$named|$num)$time\\)?/iu", ' ', $title, 1, $found );
+		if ( ! $found || null === $out ) {
+			return $title; }
+		$out = trim( (string) preg_replace( array( '/\\(\\s*\\)/u', '/\\s{2,}/u', '/^[\\s\\-–—|:,]+|[\\s\\-–—|:,(]+$/u' ), array( '', ' ', '' ), $out ) );
+		return mb_strlen( $out ) >= 3 ? $out : $title;
 	}
 
 	/** The venue ids of an event as "3,7" ('' = no venue set). */
@@ -192,8 +236,15 @@ final class Combine {
 			'rule'    => $best['rule'],
 			'exdates' => $best['exdates'],
 			'text'    => $text,
-			'title'   => get_the_title( $rows[0][0] ),
+			'title'   => self::series_title( (int) $rows[0][0] ),
 		);
+	}
+
+	/** The title a combined event takes: the first copy's, less the date it carried ("… – October 1, 2026"). Plain text. */
+	private static function series_title( int $id ): string {
+		$d = date_create( (string) Events::get( $id )['start'] );
+		$t = Views::plain( (string) get_post_field( 'post_title', $id, 'raw' ) );
+		return $d ? self::base_title( $t, $d ) : $t;
 	}
 
 	private static function tz( int $id ): \DateTimeZone {
@@ -222,6 +273,19 @@ final class Combine {
 			return 0; }
 		$series = (int) $g['ids'][0];
 		$copies = array_slice( $g['ids'], 1 );
+		// copies titled with their own date: the repeating event takes the title without it (a new slug too; WordPress
+		// keeps the old one redirecting)
+		if ( $g['title'] !== Views::plain( (string) get_post_field( 'post_title', $series, 'raw' ) ) ) {
+			wp_update_post(
+				wp_slash(
+					array(
+						'ID'         => $series,
+						'post_title' => $g['title'],
+						'post_name'  => sanitize_title( $g['title'] ),
+					)
+				)
+			);
+		}
 		update_post_meta( $series, Events::META['rrule'], $g['rule'] );
 		update_post_meta( $series, Events::META['exdates'], implode( ',', $g['exdates'] ) );
 		// Each copy's ticket link, by its date (a copy listed twice lends its link when the kept one has none). When the
@@ -392,7 +456,7 @@ final class Combine {
 		if ( ! $groups ) {
 			return; }
 		echo '<h2>' . esc_html__( 'Repeating events entered one date at a time', 'beacon-events' ) . '</h2>';
-		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time and length (and the same venue, where one is set) on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Each date keeps its own ticket link when the copies had different ones.', 'beacon-events' ) . ' ' . ( apply_filters( 'beacon_combine_tickets', false ) ? esc_html__( 'Copies that sell tickets are combined too when their ticket setup matches, and their bookings move to the same dates of the repeating event.', 'beacon-events' ) : esc_html__( 'Events with tickets or RSVPs are left out.', 'beacon-events' ) ) . '</p>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time and length (and the same venue, where one is set) on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. A date in the title ("– October 1, 2026") is left out when comparing, and the repeating event is named without it. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Each date keeps its own ticket link when the copies had different ones.', 'beacon-events' ) . ' ' . ( apply_filters( 'beacon_combine_tickets', false ) ? esc_html__( 'Copies that sell tickets are combined too when their ticket setup matches, and their bookings move to the same dates of the repeating event.', 'beacon-events' ) : esc_html__( 'Events with tickets or RSVPs are left out.', 'beacon-events' ) ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( self::ACTION );
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';

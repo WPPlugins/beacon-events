@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.20.6
+Stable tag: 0.21.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,7 +106,7 @@ No. The stylesheet only does layout. Colours, fonts and spacing inherit from you
 
 = My old calendar had every weekly class as a separate event. Can I turn them into one repeating event? =
 
-Yes. After an import (or any time), Events → Import / Export lists the events that look like one series entered date by date: same title, time, length and venue, on a regular pattern such as every Tuesday, every other Saturday, the second Tuesday of the month or three days in a row. Tick the ones you want and click Combine. The earliest copy becomes the repeating event, a missing week becomes a skipped date, the other copies go to the trash, and their old links redirect to the new event. Events with tickets or RSVPs are left alone. From the command line: `wp beacon combine --dry-run`, then `wp beacon combine`.
+Yes. After an import (or any time), Events → Import / Export lists the events that look like one series entered date by date: same title, time, length and venue, on a regular pattern such as every Tuesday, every other Saturday, the second Tuesday of the month or three days in a row. Copies that carry their own date in the title ("Pick Your Own Project – October 1, 2026", "Chef's Table Class 10/2/26") count as the same title, and the repeating event is named without the date. Tick the ones you want and click Combine. The earliest copy becomes the repeating event, a missing week becomes a skipped date, the other copies go to the trash, and their old links redirect to the new event. Events with tickets or RSVPs are left alone. From the command line: `wp beacon combine --dry-run`, then `wp beacon combine`.
 
 = Can I move my events from The Events Calendar or Events Manager? =
 Yes, and the migration is one click. Events → Import / Export finds what either plugin stored in your database (it works even if that plugin is already deactivated) and copies events, venues with addresses, organizers, categories, featured images, timezones and recurring rules across. Nothing is deleted. Run it again later and it updates what it imported instead of making duplicates. Old event, venue and category links are redirected to the imported items, including Events Calendar Pro's page for each date of a series (/event/yoga/2026-10-06/) and its week, photo, map and summary views, which go to your calendar page.
@@ -170,6 +170,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.21.0 =
+* Combining events entered one date at a time now recognizes copies that carry their own date in the title, such as "Pick Your Own Project – October 1, 2026", "Take A Spin – Sunday, October 4th, 3pm-5pm" or "Chef's Table Class 10/2/26". They group by the rest of the title, and the repeating event is named without the date (its old address keeps working). Only the event's own date comes out, so a title like "Talk: October 1918" is left alone. Tried on four studios' real public calendars: 12 weekly cooking classes, 12 Sunday wheel sessions, 8 private lessons and 16 open-studio sessions each became one repeating event.
+* One session on a different weekday no longer hides a series. Twelve Sunday sessions and one Saturday with the same title become a Sunday series, and the Saturday stays on its own.
 
 = 0.20.6 =
 * Accessibility, checked with axe-core against WCAG 2.1 AA. The month grid's days from the next or previous month and the week view's "No events" were too faint to read (3.0:1 and 3.5:1, against the 4.5:1 minimum). Each day number in the month grid now tells screen readers its full date ("31" alone gave no month), today's is marked as the current date, and the List / Week / Month switch is a named group.
