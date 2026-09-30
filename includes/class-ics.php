@@ -389,26 +389,47 @@ final class Ics {
 
 	/* ---------------- export ---------------- */
 
-	/** ?beacon_ical=all → next 12 months of occurrences; ?beacon_ical=<id> → that event's occurrences. */
+	/** ?beacon_ical=all → next 12 months of occurrences (up to 5,000); ?beacon_ical=<id> → that event's occurrences. */
 	public static function maybe_export(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export; no state changes.
 		if ( ! isset( $_GET['beacon_ical'] ) ) {
 			return; }
 		$which = sanitize_text_field( wp_unslash( $_GET['beacon_ical'] ) );
 		// phpcs:enable
-		$now  = gmdate( 'Y-m-d H:i:s' );
-		$rows = Events::upcoming( $now, gmdate( 'Y-m-d H:i:s', strtotime( '+12 months' ) ), 1000 );
-		$rows = array_values( array_filter( $rows, fn( $r ) => ( $r['status'] ?? 'scheduled' ) !== 'cancelled' ) );   // a cancelled date should leave the subscriber's calendar
-		if ( $which !== 'all' ) {
-			$rows = array_values( array_filter( $rows, fn( $r ) => (int) $r['event_id'] === (int) $which ) ); }
-		// ?beacon_category=slug (or beacon_venue / beacon_organizer): one term's feed, as linked from its page.
+		// One event, or ?beacon_category=slug (or beacon_venue / beacon_organizer) as linked from a term's page: pick those
+		// events BEFORE the date limit. Filtering afterwards (0.20.4 and earlier) left an event page's .ics, or a small
+		// category's feed, empty on a busy calendar whose first 1,000 dates belonged to other events.
+		$only = 'all' === $which ? null : array_filter( array( (int) $which ) ); // "?beacon_ical=foo" → id 0 → an empty calendar
 		foreach ( Views::TAX_ATTR as $tax => $attr ) {
 			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export
 			$slug = isset( $_GET[ 'beacon_' . $attr ] ) ? sanitize_title( wp_unslash( $_GET[ 'beacon_' . $attr ] ) ) : '';
 			// phpcs:enable
 			if ( $slug ) {
-				$rows = array_values( array_filter( $rows, fn( $r ) => has_term( $slug, $tax, (int) $r['event_id'] ) ) ); }
+				$term = get_term_by( 'slug', $slug, $tax );
+				$in   = $term ? array_map( 'intval', (array) get_objects_in_term( (int) $term->term_id, $tax ) ) : array();
+				$only = null === $only ? $in : array_values( array_intersect( $only, $in ) );
+			}
 		}
+		// Up to 5,000 dates (a year of a studio running a dozen classes a day, about 1.5 MB), read in pages that double,
+		// keeping those events' dates, until there are enough or the year runs out.
+		$keep = null === $only ? null : array_flip( $only );
+		$from = gmdate( 'Y-m-d H:i:s' );
+		$to   = gmdate( 'Y-m-d H:i:s', strtotime( '+12 months' ) );
+		$rows = array();
+		$page = 2000;
+		$off  = 0;
+		while ( null === $keep || $keep ) {
+			$chunk = Events::upcoming( $from, $to, $page, array(), $off );
+			foreach ( $chunk as $r ) {
+				if ( ( null === $keep || isset( $keep[ (int) $r['event_id'] ] ) ) && ( $r['status'] ?? 'scheduled' ) !== 'cancelled' ) { // a cancelled date should leave the subscriber's calendar
+					$rows[] = $r; }
+			}
+			$off  += $page;
+			$page *= 2;
+			if ( count( $rows ) >= 5000 || count( $chunk ) < $page / 2 || $off >= 100000 ) {
+				break; }
+		}
+		$rows = array_slice( $rows, 0, 5000 );
 		// RFC 5545 §3.3.11: normalise every line break to \n and escape it. A bare CR would otherwise
 		// end the content line, letting a site name or venue inject arbitrary ICS properties.
 		$esc = static function ( $s ) {

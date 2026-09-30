@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.20.4
+Stable tag: 0.20.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,6 +169,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.20.5 =
+* Fixed: on a busy calendar, an event page's "Add to calendar (.ics)" file, or a category's or venue's calendar feed, could come out empty. The export read the site's next 1,000 dates first and only then picked the event, category or venue, so other events could use up all 1,000.
+* The whole-site calendar feed now carries up to 5,000 dates over the next 12 months, up from 1,000. A studio running a few classes a day ran past 1,000 within months, so subscribers stopped seeing classes further out.
 
 = 0.20.4 =
 * The filter bar (categories, venues, search) uses your theme's font and size instead of the browser's small default, and its fields and Apply button share one height. Block themes give Apply their own button style.
