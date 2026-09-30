@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.20.3
+Stable tag: 0.20.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,6 +169,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.20.4 =
+* The filter bar (categories, venues, search) uses your theme's font and size instead of the browser's small default, and its fields and Apply button share one height. Block themes give Apply their own button style.
 
 = 0.20.3 =
 * A heading or paragraph above a list, week, day or compact list now gets your theme's normal spacing. Before, only the month grid did, and the heading sat right on top of the first date.

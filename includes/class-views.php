@@ -366,7 +366,7 @@ final class Views {
 		}
 		$out .= '<input type="search" name="bf_q" value="' . esc_attr( $cur( 'bf_q' ) ) . '" placeholder="' . esc_attr__( 'Search events', 'beacon-events' ) . '" aria-label="' . esc_attr__( 'Search events', 'beacon-events' ) . '">';
 		$out .= '<span class="beacon-view-switch"><label><input type="radio" name="bf_view" value="list" ' . checked( ! in_array( $view, array( 'week', 'month' ), true ), true, false ) . '> ' . esc_html__( 'List', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="week" ' . checked( $view === 'week', true, false ) . '> ' . esc_html__( 'Week', 'beacon-events' ) . '</label> <label><input type="radio" name="bf_view" value="month" ' . checked( $view === 'month', true, false ) . '> ' . esc_html__( 'Month', 'beacon-events' ) . '</label></span>';
-		$out .= '<button type="submit">' . esc_html__( 'Apply', 'beacon-events' ) . '</button></form>';
+		$out .= '<button type="submit" class="beacon-apply wp-element-button">' . esc_html__( 'Apply', 'beacon-events' ) . '</button></form>';
 		return $out;
 	}
 
