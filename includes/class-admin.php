@@ -155,8 +155,8 @@ final class Admin {
 		// Per-date changes: cancel one date or move it, without touching the rule. Rows come from the last save.
 		$occ = $e['rrule'] ? Events::occurrences_for_edit( $post->ID, 8 ) : array();
 		if ( $occ ) {
-			echo '<h4 class="beacon-dates-title">' . esc_html__( 'Upcoming dates', 'beacon-events' ) . '</h4><p class="description">' . esc_html__( 'Cancel a single date (it stays listed as cancelled) or move it to another time. Dates reflect the last save.', 'beacon-events' ) . '</p>';
-			echo '<table class="widefat striped beacon-dates"><thead><tr><th>' . esc_html__( 'Date', 'beacon-events' ) . '</th><th>' . esc_html__( 'Status', 'beacon-events' ) . '</th><th>' . esc_html__( 'Moved to (start)', 'beacon-events' ) . '</th><th>' . esc_html__( 'Moved to (end)', 'beacon-events' ) . '</th></tr></thead><tbody>';
+			echo '<h4 class="beacon-dates-title">' . esc_html__( 'Upcoming dates', 'beacon-events' ) . '</h4><p class="description">' . esc_html__( 'Cancel a single date (it stays listed as cancelled), move it to another time, or give it its own ticket link (when each date has its own registration page). Dates reflect the last save.', 'beacon-events' ) . '</p>';
+			echo '<table class="widefat striped beacon-dates"><thead><tr><th>' . esc_html__( 'Date', 'beacon-events' ) . '</th><th>' . esc_html__( 'Status', 'beacon-events' ) . '</th><th>' . esc_html__( 'Moved to (start)', 'beacon-events' ) . '</th><th>' . esc_html__( 'Moved to (end)', 'beacon-events' ) . '</th><th>' . esc_html__( 'Ticket link for this date', 'beacon-events' ) . '</th></tr></thead><tbody>';
 			foreach ( $occ as $o ) {
 				$ov  = $e['overrides'][ $o['orig'] ] ?? array();
 				$n   = 'beacon[ov][' . esc_attr( $o['orig'] ) . ']';
@@ -167,7 +167,7 @@ final class Admin {
 					'moved'     => __( 'Moved', 'beacon-events' ),
 				) as $k => $l ) {
 					echo '<option value="' . esc_attr( $k ) . '" ' . selected( $o['status'], $k, false ) . '>' . esc_html( $l ) . '</option>'; }
-				echo '</select></td><td><input type="datetime-local" name="' . $n . '[start]" value="' . esc_attr( str_replace( ' ', 'T', $ov['start'] ?? $o['start'] ) ) . '"></td><td><input type="datetime-local" name="' . $n . '[end]" value="' . esc_attr( str_replace( ' ', 'T', $ov['end'] ?? $o['end'] ) ) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- $n escaped above
+				echo '</select></td><td><input type="datetime-local" name="' . $n . '[start]" value="' . esc_attr( str_replace( ' ', 'T', $ov['start'] ?? $o['start'] ) ) . '"></td><td><input type="datetime-local" name="' . $n . '[end]" value="' . esc_attr( str_replace( ' ', 'T', $ov['end'] ?? $o['end'] ) ) . '"></td><td><input type="text" inputmode="url" class="widefat" name="' . $n . '[link]" value="' . esc_attr( $ov['link'] ?? '' ) . '" placeholder="' . esc_attr__( 'Same as the event', 'beacon-events' ) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- $n escaped above
 			}
 			echo '</tbody></table>';
 		}
@@ -302,13 +302,20 @@ final class Admin {
 			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $ymd ) || ! is_array( $row ) ) {
 				continue; }
 			$status = $row['status'] ?? 'scheduled';
+			// read raw like the event's own links above: sanitize_text_field would strip %xx out of the address
+			$link = Events::sanitize_url( (string) ( $raw_links['ov'][ $ymd ]['link'] ?? '' ) );
 			if ( $status === 'cancelled' ) {
 				$ov[ $ymd ] = array( 'status' => 'cancelled' );
 			} elseif ( $status === 'moved' && $dt( $row['start'] ?? '' ) ) {
-				$ov[ $ymd ] = array(
-					'start' => $dt( $row['start'] ),
-					'end'   => $dt( $row['end'] ?? '' ),
+				$ov[ $ymd ] = array_filter(
+					array(
+						'start' => $dt( $row['start'] ),
+						'end'   => $dt( $row['end'] ?? '' ),
+						'link'  => $link,
+					)
 				);
+			} elseif ( $link !== '' ) {
+				$ov[ $ymd ] = array( 'link' => $link );
 			} else {
 				unset( $ov[ $ymd ] ); }
 		}

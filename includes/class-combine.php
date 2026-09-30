@@ -135,17 +135,6 @@ final class Combine {
 		$dates = array_column( $rows, 1 );
 		if ( count( $rows ) < 3 ) {
 			return null; }
-		// Copies that each carry their own ticket link (a registration page per date, the way Blackbaud, Altru or
-		// Eventbrite sessions work) can't become one event with one link: every date's visitors would land on the
-		// first date's page. Those stay as they are.
-		$links = array();
-		foreach ( array_merge( array_column( $rows, 0 ), $dupes ) as $id ) {
-			$l = (string) get_post_meta( (int) $id, Events::META['link'], true );
-			if ( $l !== '' ) {
-				$links[ $l ] = true; }
-		}
-		if ( count( $links ) > 1 ) {
-			return null; }
 		$first = $dates[0];
 		$last  = end( $dates );
 		$until = str_replace( '-', '', $last );
@@ -228,6 +217,48 @@ final class Combine {
 		$copies = array_slice( $g['ids'], 1 );
 		update_post_meta( $series, Events::META['rrule'], $g['rule'] );
 		update_post_meta( $series, Events::META['exdates'], implode( ',', $g['exdates'] ) );
+		// Each copy's ticket link, by its date (a copy listed twice lends its link when the kept one has none). When the
+		// links differ — a registration page per date, the way Blackbaud, Altru or Eventbrite sessions work — every date
+		// keeps its own link and the event itself gets none; one shared link stays the event's link, as before.
+		$by_date = array();
+		foreach ( $g['ids'] as $id ) {
+			$l = (string) get_post_meta( (int) $id, Events::META['link'], true );
+			$d = substr( (string) Events::get( (int) $id )['start'], 0, 10 );
+			if ( $l !== '' && empty( $by_date[ $d ] ) ) {
+				$by_date[ $d ] = $l; }
+		}
+		$per_date = count( array_unique( $by_date ) ) > 1;
+		// The other way people keep a page per date: a "click here to register" link pasted into each copy's
+		// description, pointing at that date's page on the registration system. Those links become the dates' own,
+		// and in the kept description the link now jumps to the event page's list of dates.
+		$in_text = $per_date ? array() : self::description_links( $g['ids'] );
+		if ( $in_text ) {
+			$per_date = true;
+			$by_date  = $in_text['by_date'];
+			$own      = $by_date[ substr( (string) Events::get( $series )['start'], 0, 10 ) ] ?? '';
+			if ( $own !== '' ) {
+				$content = preg_replace_callback(
+					'/(href=)(["\'])(https?:\/\/[^"\']+)\2/i',
+					fn( $m ) => html_entity_decode( $m[3] ) === $own ? $m[1] . $m[2] . '#beacon-dates' . $m[2] : $m[0],
+					(string) get_post_field( 'post_content', $series, 'raw' )
+				);
+				wp_update_post(
+					wp_slash(
+						array(
+							'ID'           => $series,
+							'post_content' => $content,
+						)
+					)
+				);
+			}
+		}
+		if ( $per_date ) {
+			$ov = Events::get( $series )['overrides'];
+			foreach ( $by_date as $d => $l ) {
+				$ov[ $d ] = array_merge( $ov[ $d ] ?? array(), array( 'link' => Events::sanitize_url( $l ) ) ); }
+			update_post_meta( $series, Events::META['overrides'], Events::sanitize_overrides( $ov ) );
+			update_post_meta( $series, Events::META['link'], '' );
+		}
 		// the series keeps its own description, image and link; where it has none, the first copy that has one fills it
 		foreach ( $copies as $c ) {
 			$post = get_post( $series );
@@ -241,10 +272,12 @@ final class Combine {
 			}
 			if ( ! has_post_thumbnail( $series ) && has_post_thumbnail( $c ) ) {
 				set_post_thumbnail( $series, get_post_thumbnail_id( $c ) ); }
-			if ( array_key_exists( 'link', Events::META ) && (string) get_post_meta( $series, Events::META['link'], true ) === '' && (string) get_post_meta( $c, Events::META['link'], true ) !== '' ) {
+			if ( ! $per_date && (string) get_post_meta( $series, Events::META['link'], true ) === '' && (string) get_post_meta( $c, Events::META['link'], true ) !== '' ) {
 				update_post_meta( $series, Events::META['link'], get_post_meta( $c, Events::META['link'], true ) );
 				update_post_meta( $series, Events::META['link_label'], get_post_meta( $c, Events::META['link_label'], true ) );
 			}
+			if ( $per_date && (string) get_post_meta( $series, Events::META['link_label'], true ) === '' && (string) get_post_meta( $c, Events::META['link_label'], true ) !== '' ) {
+				update_post_meta( $series, Events::META['link_label'], get_post_meta( $c, Events::META['link_label'], true ) ); }
 			if ( self::venue_key( $series ) === '' && self::venue_key( $c ) !== '' ) {
 				wp_set_object_terms( $series, array_map( 'intval', explode( ',', self::venue_key( $c ) ) ), 'beacon_venue' ); }
 			foreach ( array( 'beacon_category', 'beacon_organizer' ) as $tax ) {
@@ -277,6 +310,45 @@ final class Combine {
 		/** Fires after one-off copies were combined into a repeating event. */
 		do_action( 'beacon_events_combined', $series, $copies );
 		return $series;
+	}
+
+	/**
+	 * A registration page per date pasted into the copies' descriptions: the one link each copy has to some host
+	 * (Blackbaud Altru, Eventbrite…), different on every date. Returns ['host' => …, 'by_date' => [Y-m-d => url]] or
+	 * [] when no host fits (a shared link, several links to one host in a copy, or fewer than three dates).
+	 */
+	private static function description_links( array $ids ): array {
+		$per = array();
+		foreach ( $ids as $id ) {
+			$d = substr( (string) Events::get( (int) $id )['start'], 0, 10 );
+			preg_match_all( '/href=(["\'])(https?:\/\/[^"\']+)\1/i', (string) get_post_field( 'post_content', (int) $id, 'raw' ), $m );
+			$hosts = array();
+			foreach ( array_unique( array_map( 'html_entity_decode', $m[2] ) ) as $u ) {
+				$h = strtolower( (string) wp_parse_url( $u, PHP_URL_HOST ) );
+				if ( $h !== '' ) {
+					$hosts[ $h ][] = $u; }
+			}
+			foreach ( $hosts as $h => $list ) {
+				if ( count( $list ) > 1 ) {
+					$per[ $h ]['many'] = true; // several links to that host in one copy: not "the" registration link
+				} elseif ( empty( $per[ $h ]['by_date'][ $d ] ) ) {
+					$per[ $h ]['by_date'][ $d ] = $list[0]; // a date listed twice: the first copy that has one
+				}
+			}
+		}
+		$best = array();
+		foreach ( $per as $h => $p ) {
+			$by = $p['by_date'] ?? array();
+			if ( ! empty( $p['many'] ) || count( $by ) < 3 || count( array_unique( $by ) ) !== count( $by ) ) {
+				continue; }
+			if ( count( $by ) > count( $best['by_date'] ?? array() ) ) {
+				$best = array(
+					'host'    => $h,
+					'by_date' => $by,
+				);
+			}
+		}
+		return $best;
 	}
 
 	/** @return array{slugs: array<string,int>, uids: array<string,int>} */
@@ -313,7 +385,7 @@ final class Combine {
 		if ( ! $groups ) {
 			return; }
 		echo '<h2>' . esc_html__( 'Repeating events entered one date at a time', 'beacon-events' ) . '</h2>';
-		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time and length (and the same venue, where one is set) on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Events with tickets or RSVPs are left out.', 'beacon-events' ) . '</p>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( 'These events have the same title, time and length (and the same venue, where one is set) on a regular pattern, which is how a weekly class ends up when the old calendar charged for repeating events. Combine them and each becomes one repeating event you edit once; a missing date becomes a skipped date. The earliest one is kept, the others go to the trash (you can restore them), and their old links redirect. Each date keeps its own ticket link when the copies had different ones. Events with tickets or RSVPs are left out.', 'beacon-events' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( self::ACTION );
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';

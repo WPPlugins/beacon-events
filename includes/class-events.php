@@ -165,9 +165,11 @@ final class Events {
 
 	/**
 	 * Overrides live in one JSON meta keyed by the occurrence's ORIGINAL date (the date the rule produced):
-	 *   {"2026-10-20":{"status":"cancelled"},"2026-10-27":{"start":"2026-10-28 19:00","end":"2026-10-28 20:00"}}
+	 *   {"2026-10-20":{"status":"cancelled"},"2026-10-27":{"start":"2026-10-28 19:00","end":"2026-10-28 20:00"},
+	 *    "2026-11-03":{"link":"https://…"}}
 	 * A cancelled date stays visible as cancelled (unlike a skipped date, which disappears); a moved one is shown
-	 * and exported at its new time. Anything malformed is dropped rather than saved.
+	 * and exported at its new time; a date can carry its own ticket link (registration systems such as Blackbaud,
+	 * Altru or Eventbrite sessions have a page per date), moved or not. Anything malformed is dropped rather than saved.
 	 */
 	public static function decode_overrides( string $json ): array {
 		$raw = $json ? json_decode( $json, true ) : null;
@@ -180,12 +182,18 @@ final class Events {
 				continue; }
 			if ( ( $o['status'] ?? '' ) === 'cancelled' ) {
 				$out[ $ymd ] = array( 'status' => 'cancelled' );
-			} elseif ( $dt( $o['start'] ?? '' ) ) {
-				$out[ $ymd ] = array(
-					'start' => $dt( $o['start'] ),
-					'end'   => $dt( $o['end'] ?? '' ),
-				);
+				continue;
 			}
+			$one = array();
+			if ( $dt( $o['start'] ?? '' ) ) {
+				$one['start'] = $dt( $o['start'] );
+				$one['end']   = $dt( $o['end'] ?? '' );
+			}
+			$link = isset( $o['link'] ) && is_string( $o['link'] ) ? self::sanitize_url( $o['link'] ) : '';
+			if ( $link !== '' ) {
+				$one['link'] = $link; }
+			if ( $one ) {
+				$out[ $ymd ] = $one; }
 		}
 		ksort( $out );
 		return $out;
@@ -239,6 +247,31 @@ final class Events {
 		return implode( ',', $out );
 	}
 
+	/** Decoded overrides of one event, remembered for the request (views ask once per listed date). */
+	private static function overrides_of( int $id ): array {
+		static $memo = array();
+		$json = (string) get_post_meta( $id, self::META['overrides'], true );
+		$key  = $id . ':' . md5( $json );
+		if ( ! isset( $memo[ $key ] ) ) {
+			$memo[ $key ] = self::decode_overrides( $json ); }
+		return $memo[ $key ];
+	}
+
+	/** The ticket / info link for one date (by the rule's original date): its own if it has one, else the event's. */
+	public static function link_for( int $id, string $ymd ): string {
+		$ov = self::overrides_of( $id );
+		return (string) ( $ov[ $ymd ]['link'] ?? get_post_meta( $id, self::META['link'], true ) );
+	}
+
+	/** True when some date of this event has its own link (the single page then lists dates with their links). */
+	public static function has_date_links( int $id ): bool {
+		foreach ( self::overrides_of( $id ) as $o ) {
+			if ( ! empty( $o['link'] ) ) {
+				return true; }
+		}
+		return false;
+	}
+
 	/** Meta sanitizer: whatever comes in (REST or form), only well-formed overrides are stored, as canonical JSON. */
 	public static function sanitize_overrides( $value ): string {
 		$arr = self::decode_overrides( is_string( $value ) ? $value : (string) wp_json_encode( $value ) );
@@ -264,6 +297,7 @@ final class Events {
 				'start'  => $s->format( 'Y-m-d H:i' ),
 				'end'    => $f->format( 'Y-m-d H:i' ),
 				'status' => $r['status'],
+				'link'   => (string) ( $e['overrides'][ $r['orig_ymd'] ]['link'] ?? '' ),
 				'label'  => wp_date( get_option( 'date_format' ) . ( $e['all_day'] ? '' : ', ' . get_option( 'time_format' ) ), $s->getTimestamp(), $tz ),
 			);
 		}

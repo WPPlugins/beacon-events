@@ -129,19 +129,25 @@
 		var ovStatus = function ( ymd ) { var o = ov[ ymd ]; if ( ! o ) return 'scheduled'; return o.status === 'cancelled' ? 'cancelled' : ( o.start ? 'moved' : 'scheduled' ); };
 		var dateRows = occ && occ.length ? el( 'div', { className: 'beacon-dates-panel', style: { marginTop: '12px' } },
 			el( 'p', { style: { fontWeight: 600, margin: '0 0 4px' } }, __( 'Upcoming dates', 'beacon-events' ) ),
-			el( 'p', { style: { color: '#50575e', margin: '0 0 8px', fontSize: '12px' } }, __( 'Cancel one date (it stays listed as cancelled) or move it. Dates reflect the last save.', 'beacon-events' ) ),
+			el( 'p', { style: { color: '#50575e', margin: '0 0 8px', fontSize: '12px' } }, __( 'Cancel one date (it stays listed as cancelled), move it, or give it its own ticket link. Dates reflect the last save.', 'beacon-events' ) ),
 			occ.map( function ( o ) {
 				var st = ovStatus( o.orig ), cur = ov[ o.orig ] || {};
 				return el( 'div', { key: o.orig, style: { borderTop: '1px solid #dcdcde', padding: '6px 0' } },
 					el( SelectControl, { label: o.orig === o.start.slice( 0, 10 ) ? o.label : o.orig, value: st, options: [ { label: __( 'As scheduled', 'beacon-events' ), value: 'scheduled' }, { label: __( 'Cancelled', 'beacon-events' ), value: 'cancelled' }, { label: __( 'Moved', 'beacon-events' ), value: 'moved' } ], onChange: function ( v ) {
+						// a date's own ticket link survives moving it or putting it back as scheduled
 						if ( v === 'cancelled' ) setOv( o.orig, { status: 'cancelled' } );
-						else if ( v === 'moved' ) setOv( o.orig, { start: cur.start || o.start, end: cur.end || o.end } );
-						else setOv( o.orig, null );
+						else if ( v === 'moved' ) setOv( o.orig, { start: cur.start || o.start, end: cur.end || o.end, link: cur.link } );
+						else setOv( o.orig, cur.link ? { link: cur.link } : null );
 					} } ),
 					st === 'moved' ? el( F, {},
-						el( DateField, { name: 'ov-start-' + o.orig, label: __( 'New start', 'beacon-events' ), value: ( cur.start || o.start ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: v.replace( 'T', ' ' ).slice( 0, 16 ), end: cur.end || o.end } ); } } ),
-						el( DateField, { name: 'ov-end-' + o.orig, label: __( 'New end', 'beacon-events' ), value: ( cur.end || o.end ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: cur.start || o.start, end: v.replace( 'T', ' ' ).slice( 0, 16 ) } ); } } )
-					) : null
+						el( DateField, { name: 'ov-start-' + o.orig, label: __( 'New start', 'beacon-events' ), value: ( cur.start || o.start ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: v.replace( 'T', ' ' ).slice( 0, 16 ), end: cur.end || o.end, link: cur.link } ); } } ),
+						el( DateField, { name: 'ov-end-' + o.orig, label: __( 'New end', 'beacon-events' ), value: ( cur.end || o.end ).replace( ' ', 'T' ), onChange: function ( v ) { setOv( o.orig, { start: cur.start || o.start, end: v.replace( 'T', ' ' ).slice( 0, 16 ), link: cur.link } ); } } )
+					) : null,
+					st !== 'cancelled' ? el( TextControl, { label: __( 'Ticket link for this date', 'beacon-events' ), placeholder: __( 'Same as the event', 'beacon-events' ), value: cur.link || '', onChange: function ( v ) {
+						var c = Object.assign( {}, cur );
+						if ( v ) { c.link = v; } else { delete c.link; }
+						setOv( o.orig, Object.keys( c ).length ? c : null );
+					} } ) : null
 				);
 			} )
 		) : null;

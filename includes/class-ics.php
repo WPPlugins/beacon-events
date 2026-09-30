@@ -431,7 +431,7 @@ final class Ics {
 			}
 			$loc  = Views::location( $id );
 			$join = get_post_meta( $id, Events::META['online'], true ) === '1' ? (string) get_post_meta( $id, Events::META['online_url'], true ) : '';
-			$link = (string) get_post_meta( $id, Events::META['link'], true );
+			$link = Events::link_for( $id, (string) ( $r['orig_ymd'] ?? '' ) ); // a date's own registration page, else the event's
 			$desc = array_filter(
 				array(
 					$join ? __( 'Join online:', 'beacon-events' ) . ' ' . $join : '',
