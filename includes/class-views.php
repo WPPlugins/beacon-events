@@ -24,6 +24,7 @@ final class Views {
 		add_action( 'wp_head', array( __CLASS__, 'schema' ) );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots_meta' ) );
 		add_filter( 'robots_txt', array( __CLASS__, 'robots_txt' ), 10, 2 );
+		add_action( 'template_redirect', array( __CLASS__, 'print_page' ), 1 );
 		add_filter( 'get_the_archive_description', array( __CLASS__, 'archive_description' ) );
 	}
 
@@ -233,6 +234,10 @@ final class Views {
 				'type'    => 'boolean',
 				'default' => false,
 			),
+			'printLink' => array(
+				'type'    => 'boolean',
+				'default' => true,
+			),
 		);
 		wp_register_script( 'beacon-events-editor', BEACON_URL . 'assets/editor.js', array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-server-side-render', 'wp-i18n' ), BEACON_VERSION, true );
 		register_block_type(
@@ -271,6 +276,7 @@ final class Views {
 					'month'     => '',
 					'day'       => '',
 					'week'      => '',
+					'print'     => '',
 				),
 				$atts,
 				'beacon_events'
@@ -316,7 +322,7 @@ final class Views {
 		}
 		// a month grid's day numbers link to that day; ?beacon_day=YYYY-MM-DD switches the same block to the day view
 		$bd = isset( $_GET['beacon_day'] ) ? sanitize_text_field( wp_unslash( $_GET['beacon_day'] ) ) : '';
-		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $bd ) ) {
+		if ( self::valid_date( $bd ) ) {
 			if ( $view === 'month' ) {
 				$view            = 'day';
 				$a['from_month'] = true;
@@ -327,7 +333,7 @@ final class Views {
 		}
 		// ?beacon_week=YYYY-MM-DD (any day of the week) moves a week view
 		$bw = isset( $_GET['beacon_week'] ) ? sanitize_text_field( wp_unslash( $_GET['beacon_week'] ) ) : '';
-		if ( $view === 'week' && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $bw ) ) {
+		if ( $view === 'week' && self::valid_date( $bw ) ) {
 			$a['week'] = $bw; }
 		// phpcs:enable
 		if ( $view === 'week' ) {
@@ -424,6 +430,17 @@ final class Views {
 
 	private static function tz(): \DateTimeZone {
 		return wp_timezone(); }
+	/**
+	 * A real calendar date: "Y-m-d", or "Y-m" with $month_only. Navigation dates come from the URL and the block, and
+	 * DateTimeImmutable throws on "2026-13-01" or "2026-12-32" — an uncaught throw there was a 500 for the whole page.
+	 */
+	private static function valid_date( string $s, bool $month_only = false ): bool {
+		$m = array();
+		if ( $month_only ) {
+			return (bool) preg_match( '/^(\d{4})-(\d{2})$/', $s, $m ) && checkdate( (int) $m[2], 1, (int) $m[1] );
+		}
+		return (bool) preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $s, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
+	}
 	private static function utc( \DateTimeImmutable $d ): string {
 		return $d->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ); }
 	/** An occurrence in the zone it is shown in: the event's own (as the organizer entered it), else the site's. */
@@ -681,7 +698,7 @@ final class Views {
 	}
 
 	/** Query args that only re-slice the calendar page: every date and filter combination would otherwise be a new URL for crawlers. */
-	const NAV_ARGS = array( 'beacon_day', 'beacon_week', 'beacon_month', 'bf_cat', 'bf_venue', 'bf_q', 'bf_view' );
+	const NAV_ARGS = array( 'beacon_day', 'beacon_week', 'beacon_month', 'bf_cat', 'bf_venue', 'bf_q', 'bf_view', 'beacon_print' );
 
 	/** Calendar navigation and filter pages: noindex, but keep following links to the events themselves. */
 	public static function robots_meta( array $robots ): array {
@@ -716,7 +733,7 @@ final class Views {
 	/** One day. ?beacon_day=YYYY-MM-DD navigates; reached from a month grid's day numbers or view="day". */
 	public static function day( array $a ): string {
 		$req   = (string) ( $a['day'] ?? '' );
-		$start = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
+		$start = self::valid_date( $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
 		$start = $start->setTime( 0, 0 );
 		$end   = $start->modify( '+1 day' );
 		$rows  = self::in_days( self::fetch( self::utc( $start->modify( '-1 day' ) ), self::utc( $end->modify( '+1 day' ) ), 1000, $a ), $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ) );
@@ -741,7 +758,7 @@ final class Views {
 	 */
 	public static function week( array $a ): string {
 		$req       = (string) ( $a['week'] ?? '' );
-		$day       = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
+		$day       = self::valid_date( $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
 		$day       = $day->setTime( 0, 0 );
 		$start_dow = (int) get_option( 'start_of_week', 0 );
 		$start     = $day->modify( '-' . ( ( (int) $day->format( 'w' ) - $start_dow + 7 ) % 7 ) . ' days' );
@@ -784,16 +801,34 @@ final class Views {
 		return $out . '</div></div>';
 	}
 
+	/** The first day of the month a month view shows: ?beacon_month=YYYY-MM, else the block's month, else this month. */
+	private static function month_first( array $a ): \DateTimeImmutable {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only month navigation; no state changes.
+		$req = isset( $_GET['beacon_month'] ) ? sanitize_text_field( wp_unslash( $_GET['beacon_month'] ) ) : (string) ( $a['month'] ?? '' );
+		// phpcs:enable
+		$first = self::valid_date( $req, true ) ? new \DateTimeImmutable( $req . '-01', self::tz() ) : new \DateTimeImmutable( 'first day of this month', self::tz() );
+		return $first->setTime( 0, 0 );
+	}
+
+	/** The month's dates that pass the view's filters, each on its event's own local day. */
+	private static function month_rows( array $a, \DateTimeImmutable $first ): array {
+		$next = $first->modify( '+1 month' );
+		return self::in_days( self::fetch( self::utc( $first->modify( '-1 day' ) ), self::utc( $next->modify( '+1 day' ) ), 5000, $a ), $first->format( 'Y-m-d' ), $next->format( 'Y-m-d' ) );
+	}
+
+	/** Whether a month view shows its "Print this month" link: block toggle, shortcode print="no", filter beacon_print_link. */
+	private static function print_link_on( array $a ): bool {
+		$on = ! ( array_key_exists( 'printLink', $a ) && ! $a['printLink'] )
+			&& ! in_array( strtolower( (string) ( $a['print'] ?? '' ) ), array( 'no', '0', 'false', 'off' ), true );
+		return (bool) apply_filters( 'beacon_print_link', $on, $a );
+	}
+
 	/** Month grid. ?beacon_month=YYYY-MM navigates; no JS required. */
 	public static function month( array $a ): string {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only month navigation; no state changes.
-		$req   = isset( $_GET['beacon_month'] ) ? sanitize_text_field( wp_unslash( $_GET['beacon_month'] ) ) : (string) ( $a['month'] ?? '' );
-		$first = preg_match( '/^\d{4}-\d{2}$/', $req ) ? new \DateTimeImmutable( $req . '-01', self::tz() ) : new \DateTimeImmutable( 'first day of this month', self::tz() );
-		// phpcs:enable
-		$first = $first->setTime( 0, 0 );
+		$first = self::month_first( $a );
 		$next  = $first->modify( '+1 month' );
 		$prev  = $first->modify( '-1 month' );
-		$rows  = self::in_days( self::fetch( self::utc( $first->modify( '-1 day' ) ), self::utc( $next->modify( '+1 day' ) ), 5000, $a ), $first->format( 'Y-m-d' ), $next->format( 'Y-m-d' ) );
+		$rows  = self::month_rows( $a, $first );
 		$by    = array();
 		foreach ( $rows as $r ) {
 			$by[ self::local( $r['start_utc'], (int) $r['event_id'] )->format( 'Y-m-d' ) ][] = $r; }
@@ -817,14 +852,127 @@ final class Views {
 				// the full date as the link's name: a screen reader otherwise hears "31, link" with no month
 				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '" aria-label="' . esc_attr( wp_date( (string) get_option( 'date_format' ), $d->getTimestamp(), $d->getTimezone() ) ) . '"' . ( $ymd === $today ? ' aria-current="date"' : '' ) . '>' . esc_html( $d->format( 'j' ) ) . '</a>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
-					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '"><span class="beacon-cell-title">' . self::title( $r ) . '</span>' . ( (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . self::when_start( $r ) . '</span>' ) . self::badge( $r ) . '</a>'; }
+					$time  = (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . self::when_start( $r ) . '</span>';
+					$title = '<span class="beacon-cell-title">' . self::title( $r ) . '</span>';
+					// on paper the time leads, inline, so a wrapped title uses the cell's full width
+					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( get_permalink( (int) $r['event_id'] ) ) . '">' . ( empty( $a['printing'] ) ? $title . $time : ( $time ? $time . ' ' : '' ) . $title ) . self::badge( $r ) . '</a>'; }
 				$out .= '</td>';
 				$d    = $d->modify( '+1 day' );
 			}
 			$out .= '</tr>';
 		}
-		return $out . '</tbody></table></div>';
+		$out .= '</tbody></table>';
+		if ( self::print_link_on( $a ) ) {
+			// the print page rebuilds this view from the URL alone, so the block's own filters travel with the link
+			$args = array_filter(
+				array(
+					'beacon_print' => 'month',
+					'beacon_month' => $first->format( 'Y-m' ),
+					'bp_cat'       => (string) ( $a['category'] ?? '' ),
+					'bp_venue'     => (string) ( $a['venue'] ?? '' ),
+					'bp_org'       => (string) ( $a['organizer'] ?? '' ),
+					'bp_q'         => (string) ( $a['q'] ?? '' ),
+				),
+				'strlen'
+			);
+			$out .= '<p class="beacon-month-tools"><a class="beacon-print-link" rel="nofollow" href="' . esc_url( add_query_arg( array_map( 'rawurlencode', $args ), remove_query_arg( array( 'beacon_day', 'beacon_week' ) ) ) ) . '">' . esc_html__( 'Print this month', 'beacon-events' ) . '</a></p>';
+		}
+		return $out . '</div>';
 	}
+
+	const PRINT_ARGS = array( 'beacon_print', 'bp_cat', 'bp_venue', 'bp_org', 'bp_q' );
+
+	/**
+	 * ?beacon_print=month: the month grid as its own page, without the theme's header, menus or sidebars, laid out for
+	 * one landscape sheet with the category colours kept and a key to them. Read-only, published events only.
+	 */
+	public static function print_page(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only page of public events; nothing changes state
+		$g = fn( string $k ) => isset( $_GET[ $k ] ) ? sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) : '';
+		// phpcs:enable
+		if ( 'month' !== $g( 'beacon_print' ) || is_404() ) {
+			return;
+		}
+		$slugs = fn( string $csv ) => implode( ',', array_filter( array_map( 'sanitize_title', explode( ',', $csv ) ) ) );
+		$a     = array(
+			'view'      => 'month',
+			'category'  => $slugs( $g( 'bp_cat' ) ),
+			'venue'     => $slugs( $g( 'bp_venue' ) ),
+			'organizer' => $slugs( $g( 'bp_org' ) ),
+			'q'         => $g( 'bp_q' ),
+			'print'     => 'no',
+			'printing'  => true,
+		);
+		$first = self::month_first( $a );
+		$site  = self::plain( get_bloginfo( 'name' ) );
+		$month = wp_date( 'F Y', $first->getTimestamp() );
+		$back  = remove_query_arg( self::PRINT_ARGS );
+		$obj   = get_queried_object(); // the calendar's own address for the foot of the sheet
+		$page  = $obj instanceof \WP_Post ? get_permalink( $obj ) : ( $obj instanceof \WP_Term ? get_term_link( $obj ) : home_url( '/' ) );
+		$page  = is_string( $page ) ? $page : home_url( '/' );
+		// what the sheet is filtered to, by name: "Yoga · Main Hall"
+		$names = array();
+		foreach ( self::TAX_ATTR as $tax => $attr ) {
+			foreach ( array_filter( explode( ',', $a[ $attr ] ) ) as $slug ) {
+				$t = get_term_by( 'slug', $slug, $tax );
+				if ( $t ) {
+					$names[] = self::plain( $t->name ); }
+			}
+		}
+		if ( '' !== $a['q'] ) {
+			/* translators: %s: the search words the calendar was filtered by */
+			$names[] = sprintf( __( 'matching "%s"', 'beacon-events' ), $a['q'] );
+		}
+		// a key to the colours on this sheet: each event's first coloured category, as the grid colours it
+		$key = array();
+		foreach ( self::month_rows( $a, $first ) as $r ) {
+			$terms = get_the_terms( (int) $r['event_id'], 'beacon_category' );
+			foreach ( ( $terms && ! is_wp_error( $terms ) ) ? $terms : array() as $t ) {
+				$c = sanitize_hex_color( (string) get_term_meta( $t->term_id, 'beacon_color', true ) );
+				if ( $c ) {
+					$key[ $t->term_id ] = array( self::plain( $t->name ), $c );
+					break;
+				}
+			}
+		}
+		self::register_assets();
+		wp_add_inline_style( 'beacon-events', self::PRINT_CSS );
+		status_header( 200 );
+		header( 'Content-Type: text/html; charset=' . get_option( 'blog_charset' ) );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		echo '<!doctype html><html ';
+		language_attributes();
+		echo '><head><meta charset="' . esc_attr( get_option( 'blog_charset' ) ) . '"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>' . esc_html( $month . ' – ' . $site ) . '</title>';
+		wp_print_styles( 'beacon-events' );
+		echo '</head><body class="beacon-print-page"><p class="beacon-print-bar"><button type="button" onclick="window.print()">' . esc_html__( 'Print', 'beacon-events' ) . '</button> <a href="' . esc_url( $back ) . '">' . esc_html__( '← Back to the calendar', 'beacon-events' ) . '</a></p>';
+		echo '<p class="beacon-print-site">' . esc_html( $site ) . ( $names ? ' · ' . esc_html( implode( ' · ', $names ) ) : '' ) . '</p>';
+		echo self::month( $a ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- month() escapes every value it puts in its markup, as for the block.
+		if ( count( $key ) > 1 ) {
+			echo '<ul class="beacon-print-key">';
+			foreach ( $key as $k ) {
+				echo '<li style="--beacon-color:' . esc_attr( $k[1] ) . '">' . esc_html( $k[0] ) . '</li>';
+			}
+			echo '</ul>';
+		}
+		echo '<p class="beacon-print-foot">' . esc_html( preg_replace( '#^https?://#', '', $page ) ) . '</p></body></html>';
+		exit;
+	}
+
+	/** Styles for the print page only (added inline there, so beacon.css stays as small as it is). */
+	const PRINT_CSS = 'body.beacon-print-page{margin:0;padding:16px 20px;background:#fff;color:#111;font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}'
+		. '.beacon-print-bar{display:flex;gap:14px;align-items:center;margin:0 0 14px;font-size:14px}.beacon-print-bar button{font:inherit;padding:6px 16px;cursor:pointer}'
+		. '.beacon-print-site{margin:0 0 2px;color:#444}.beacon-print-page .beacon-month-title{font-size:22px}.beacon-print-page a{color:inherit;text-decoration:none}'
+		. '.beacon-print-page .beacon-grid th{font-size:12px;padding:3px 4px;border-bottom:1px solid #888}'
+		. '.beacon-print-page .beacon-cell{height:6.3em;padding:2px 4px;border:1px solid #aaa;font-size:11px}.beacon-print-page .beacon-daynum{font-weight:700;pointer-events:none}'
+		. '.beacon-print-page .beacon-cell-event{display:block;margin:1px 0 2px;font-size:11px;line-height:1.2}'
+		. '.beacon-print-page .beacon-cell-event:not([style*="--beacon-color"]){border-left:3px solid transparent;padding-left:.3em}'
+		. '.beacon-print-page .beacon-cell-title{display:inline;overflow:visible}.beacon-print-page .beacon-cell-time{display:inline;font-size:inherit;font-weight:600;opacity:1;white-space:nowrap}'
+		. '.beacon-print-page .beacon-badge{font-size:9px;padding:0 3px;margin-left:3px;border-radius:3px;vertical-align:baseline}'
+		. '.beacon-print-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:12px}'
+		. '.beacon-print-key li::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;background:var(--beacon-color)}'
+		. '.beacon-print-foot{margin:6px 0 0;font-size:11px;color:#555}'
+		. '@page{size:landscape;margin:8mm}'
+		. '@media print{body.beacon-print-page{padding:0}.beacon-print-bar,.beacon-print-page .beacon-prev,.beacon-print-page .beacon-next{display:none}.beacon-print-page .beacon-month-title{font-size:18px}.beacon-print-page .beacon-cell{height:4.6em}.beacon-print-page *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.beacon-print-page .beacon-grid tr{break-inside:avoid}}';
 
 	/** On a single event page, prepend when/where — theme-agnostic, no template override needed. */
 	public static function single_details( string $content ): string {

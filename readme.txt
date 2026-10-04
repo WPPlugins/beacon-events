@@ -4,25 +4,26 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.21.1
+Stable tag: 0.22.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Free events calendar with recurring events, Google Calendar and ICS sync, and one-click import from The Events Calendar or Events Manager.
+Free events calendar for one-off and recurring events, with Google Calendar sync and one-click import from The Events Calendar or Events Manager.
 
 == Description ==
 
-Beacon Events is an events calendar that does the basics properly and doesn't charge you for them. **[See it running](https://beacon-events.duckdns.org/demo/)** on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
+Beacon Events is an events calendar for single events and repeating ones alike: a one-night workshop, a show's run, a weekly class. It does the basics properly and doesn't charge you for them. **[See it running](https://beacon-events.duckdns.org/demo/)** on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
 
 https://www.youtube.com/watch?v=_X5LTwl0Y3I
 
-**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios, gyms and music schools with a weekly class schedule, shown as a timetable. Libraries and schools with story times, term dates and board meetings. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries and farms with tastings, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
+**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, fitness and dance studios, gyms and music schools with a weekly class schedule, shown as a timetable. Libraries and schools with story times, term dates and board meetings. Senior living communities and community centers with a monthly activity calendar that also goes up on the noticeboard. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries and farms with tastings, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Clubs, meetups and volunteer groups, bars and venues with a weekly music night, and anyone running online events on Zoom or Google Meet.
 
 Recurring rules use the iCalendar RRULE standard, the same format Google Calendar and Outlook use, so a rule like "second Tuesday of the month" round-trips with calendar apps.
 
 * **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday", "the first and third Thursday"), yearly — with an end date or a count, dates you can skip, single dates you can cancel or move, and a ticket link per date when each date has its own registration page.
 * **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
 * **Views that look like your site.** List, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
+* **A month you can print.** Under every month view, "Print this month" opens the month on a page of its own, laid out for one landscape sheet: times first, full titles, your category colours with a key, and the calendar's address at the foot. Handy for a noticeboard or the front desk.
 * **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
 * **Accessible.** The month view is a real table with column headers, each day link carries its full date for screen readers, and on Twenty Twenty-Five every view passes axe-core's automated WCAG 2.1 AA checks, colour contrast included.
 * **Sell tickets where you like.** Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
@@ -55,6 +56,7 @@ One database table, `{prefix}beacon_occurrences`, holding the expanded dates of 
 `[beacon_events view="week"]` — this week as a timetable, with previous/next links. It starts on the day set in Settings → General ("Week Starts On").
 `[beacon_events view="day"]` — today, with previous/next links.
 `venue="slug"` and `organizer="slug"` work like `category`.
+`print="no"` — hides the "Print this month" link under a month view.
 
 = Block =
 
@@ -88,9 +90,15 @@ Recurring events and a week view: free here. In The Events Calendar the free ver
 
 What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including photo and map (Beacon has list, week, month and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Meetup and Eventbrite events. If you rely on those, stay where you are.
 
+= Can people print the calendar? =
+Yes. Every month view has a "Print this month" link under the grid. It opens that month on its own page, without your theme's header and menus, sized for one landscape sheet (a very busy month carries on to a second page), with times first, full titles, your category colours and a key to them. It prints what the view shows, so a calendar filtered to one category prints just that category. To hide the link, switch off "Print this month" link in the block's settings, add `print="no"` to the shortcode, or use the `beacon_print_link` filter to turn it off everywhere.
+
 = Can I show a weekly class schedule (timetable)? =
 
 Yes. Put the Events block on a page and choose **Week**, or use `[beacon_events view="week"]`. Each day of the week gets a column with its classes in time order, all-day events first; on a phone, or in a narrow column, the days stack into rows and empty days are hidden. Enter each class once as a repeating event ("every Monday and Thursday at 6 pm"), cancel a holiday or move one class without touching the rest, and add `filters="1"` so visitors can pick a category (yoga, spin, kids) or a studio. Each class can carry a "Book" button to the booking system you already use.
+
+= Can it run a senior living community's activity calendar? =
+Yes. Enter each repeating activity once (chair yoga every Monday and Wednesday, bingo on the first Friday, a birthday party on the last Thursday of the month), give each kind of activity a category colour, and put a month view on a page. Families see the calendar online, and the "Print this month" link gives staff a landscape page with the colours and a key for the noticeboard. One date can be cancelled or moved without touching the rest, and a community with several locations can give each one its own venue and let visitors filter by it.
 
 = Does it work as a church calendar? =
 Yes. Enter the weekly service once as a recurring event, add special services and holidays as single events, and cancel or move one date when plans change. The month view and the upcoming list go on any page, and members can add the whole calendar to their phone with the subscribe link.
@@ -170,6 +178,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.22.0 =
+* New: "Print this month" under every month view. It opens the month on a page of its own (no theme header, menus or sidebars), laid out for one landscape sheet: times first, full titles, category colours with a key, and the calendar's address at the foot. It prints what the view shows, filters included. Hide it with the block's new "Print this month" link toggle, `print="no"` on the shortcode, or the `beacon_print_link` filter.
+* Fixed: a month, week or day view whose address held an impossible date (`?beacon_month=2026-13`, `?beacon_day=2026-12-32`) failed with WordPress's "critical error" page instead of showing the calendar. Those addresses now show the current month, week or day.
 
 = 0.21.1 =
 * The "Repeats" line on an event page gives the end date in your site's date format ("until October 25, 2026", was "until 2026-10-25") and lists weekdays in your week's order ("Saturday and Sunday", was "Sunday and Saturday").
