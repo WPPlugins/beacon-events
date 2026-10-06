@@ -9,6 +9,7 @@ use Beacon\Import\Source_CSV;
 use Beacon\Import\Source_EM;
 use Beacon\Import\Source_EVENTON;
 use Beacon\Import\Source_MEC;
+use Beacon\Import\Source_SC;
 use Beacon\Import\Source_TEC;
 use Beacon\Import\Source_WPEM;
 use Beacon\Import\Source_WPEMS;
@@ -45,6 +46,7 @@ final class Import {
 			Source_WPEM::KEY  => Source_WPEM::class,
 			Source_EVENTON::KEY => Source_EVENTON::class,
 			Source_WPEMS::KEY => Source_WPEMS::class,
+			Source_SC::KEY    => Source_SC::class,
 			Source_CSV::KEY   => Source_CSV::class,
 		);
 	}
@@ -691,10 +693,13 @@ final class Import {
 		} elseif ( ( preg_match( '#^events/(month|list|today|day|week|photo|map|summary|upcoming|past|tag)(/|$)#', $path ) || preg_match( '#^events/\d{4}-\d{2}(-\d{2})?/?$#', $path ) ) && ! class_exists( 'Tribe__Events__Main' ) && is_404() ) {
 			// The Events Calendar's views, its /events/2026-10-06/ day URLs and tag pages → the calendar
 			$to = self::calendar_url();
+		} elseif ( ! function_exists( 'sugar_calendar' ) && preg_match( '#^events/calendar/([^/]+)#', $path, $m ) ) {
+			// Sugar Calendar's calendars were imported as categories
+			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( preg_match( '#^locations/([^/]+)/?$#', $path, $m ) && ! class_exists( 'EM_Location' ) ) {
 			$to = self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) );
-		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) && ! is_singular( array( 'mec-events', 'ajde_events', 'tp_event' ) ) ) {
-			// (MEC, EventON and WP Events Manager use /events/<slug> too: leave their pages alone while they are still active)
+		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) && ! is_singular( array( 'mec-events', 'ajde_events', 'tp_event', 'sc_event' ) ) ) {
+			// (MEC, EventON, WP Events Manager and Sugar Calendar use /events/<slug> too: leave their pages alone while they are still active)
 			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
 			if ( $p && $p->post_status === 'publish' ) {
 				$to = (string) get_permalink( $p ); }
@@ -754,7 +759,7 @@ final class Import {
 	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
 		$term = get_term_by( 'slug', $slug, $taxonomy );
 		if ( ! $term ) {
-			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_wpems_slug', '_beacon_csv_slug' ) as $key ) {
+			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_wpems_slug', '_beacon_sugarcalendar_slug', '_beacon_csv_slug' ) as $key ) {
 				$found = get_terms(
 					array(
 						'taxonomy'   => $taxonomy,
