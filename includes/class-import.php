@@ -10,6 +10,7 @@ use Beacon\Import\Source_EM;
 use Beacon\Import\Source_EVENTON;
 use Beacon\Import\Source_MEC;
 use Beacon\Import\Source_SC;
+use Beacon\Import\Source_ETN;
 use Beacon\Import\Source_TEC;
 use Beacon\Import\Source_WPEM;
 use Beacon\Import\Source_WPEMS;
@@ -47,6 +48,7 @@ final class Import {
 			Source_EVENTON::KEY => Source_EVENTON::class,
 			Source_WPEMS::KEY => Source_WPEMS::class,
 			Source_SC::KEY    => Source_SC::class,
+			Source_ETN::KEY   => Source_ETN::class,
 			Source_CSV::KEY   => Source_CSV::class,
 		);
 	}
@@ -499,6 +501,29 @@ final class Import {
 		return wp_timezone_string();
 	}
 
+	/**
+	 * A location kept as one free-text box (Sugar Calendar, Eventin). "Main Library, 12 Main St, Springfield" or a first line with the
+	 * address below become name + address; text with no street number is a name alone.
+	 */
+	public static function place_from_text( string $loc ): array {
+		$lines = array_values( array_filter( array_map( 'trim', preg_split( '/\R/', $loc ) ), 'strlen' ) );
+		if ( count( $lines ) > 1 ) {
+			return array(
+				'name'    => $lines[0],
+				'address' => implode( ', ', array_slice( $lines, 1 ) ),
+			); }
+		$parts = array_map( 'trim', explode( ',', $loc, 2 ) );
+		if ( 2 === count( $parts ) && ! preg_match( '/\d/', $parts[0] ) && preg_match( '/\d/', $parts[1] ) ) {
+			return array(
+				'name'    => $parts[0],
+				'address' => $parts[1],
+			); }
+		return array(
+			'name'    => $loc,
+			'address' => preg_match( '/^\d+\s+\S/', $loc ) ? $loc : '',
+		);
+	}
+
 	/** Keep only what Beacon expands; say so when something was dropped. */
 	public static function normalize_rrule( string $rrule, ?string &$note ): string {
 		$r    = Recurrence::parse( $rrule );
@@ -696,6 +721,22 @@ final class Import {
 		} elseif ( ! function_exists( 'sugar_calendar' ) && preg_match( '#^events/calendar/([^/]+)#', $path, $m ) ) {
 			// Sugar Calendar's calendars were imported as categories
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
+		} elseif ( ! class_exists( 'Wpeventin' ) && preg_match( '#^etn/(?:[^/]+/)?([^/]+)/?$#', $path, $m ) ) {
+			// Eventin: /etn/<slug>/, and one date of a series at /etn/<series>/<date-slug>/ → the series when it came
+			// over as one repeating event, else that date's own event
+			$slug = sanitize_title( $m[1] );
+			$p    = get_page_by_path( $slug, OBJECT, Events::CPT );
+			if ( ! $p ) {
+				$src = get_posts( array( 'name' => $slug, 'post_type' => Source_ETN::CPT, 'post_status' => 'any', 'numberposts' => 1 ) );
+				$par = $src && $src[0]->post_parent ? get_post( (int) $src[0]->post_parent ) : null;
+				$p   = $par ? get_page_by_path( $par->post_name, OBJECT, Events::CPT ) : null;
+			}
+			if ( $p && $p->post_status === 'publish' ) {
+				$to = (string) get_permalink( $p ); }
+		} elseif ( ! class_exists( 'Wpeventin' ) && preg_match( '#^etn_(category|tags)/([^/]+)#', $path, $m ) ) {
+			$to = 'category' === $m[1] ? self::term_link_by_slug( 'beacon_category', sanitize_title( $m[2] ) ) : self::calendar_url();
+		} elseif ( ! class_exists( 'Wpeventin' ) && is_404() && preg_match( '#^etn/?$#', $path ) ) {
+			$to = self::calendar_url();
 		} elseif ( preg_match( '#^locations/([^/]+)/?$#', $path, $m ) && ! class_exists( 'EM_Location' ) ) {
 			$to = self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) );
 		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) && ! is_singular( array( 'mec-events', 'ajde_events', 'tp_event', 'sc_event' ) ) ) {
@@ -759,7 +800,7 @@ final class Import {
 	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
 		$term = get_term_by( 'slug', $slug, $taxonomy );
 		if ( ! $term ) {
-			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_wpems_slug', '_beacon_sugarcalendar_slug', '_beacon_csv_slug' ) as $key ) {
+			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_wpems_slug', '_beacon_sugarcalendar_slug', '_beacon_eventin_slug', '_beacon_csv_slug' ) as $key ) {
 				$found = get_terms(
 					array(
 						'taxonomy'   => $taxonomy,

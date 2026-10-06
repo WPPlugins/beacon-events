@@ -121,7 +121,7 @@ final class Source_SC {
 				'address' => $loc,
 			);
 		} elseif ( '' !== $loc ) {
-			$venue = self::place( $loc );
+			$venue = Import::place_from_text( $loc );
 		}
 		$cats = array();
 		foreach ( Import::source_terms( (int) $p->ID, 'sc_event_category' ) as $tid ) {
@@ -167,29 +167,6 @@ final class Source_SC {
 			'thumbnail_id' => (int) get_post_thumbnail_id( $p->ID ),
 			'extra'        => array_filter( array( 'link' => esc_url_raw( (string) $m( 'url' ) ) ), 'strlen' ),
 			'note'         => $note,
-		);
-	}
-
-	/**
-	 * Sugar Calendar's location is one free-text box. "Main Library, 12 Main St, Springfield" or a first line with the
-	 * address below become name + address; text with no street number is a name alone.
-	 */
-	private static function place( string $loc ): array {
-		$lines = array_values( array_filter( array_map( 'trim', preg_split( '/\R/', $loc ) ), 'strlen' ) );
-		if ( count( $lines ) > 1 ) {
-			return array(
-				'name'    => $lines[0],
-				'address' => implode( ', ', array_slice( $lines, 1 ) ),
-			); }
-		$parts = array_map( 'trim', explode( ',', $loc, 2 ) );
-		if ( 2 === count( $parts ) && ! preg_match( '/\d/', $parts[0] ) && preg_match( '/\d/', $parts[1] ) ) {
-			return array(
-				'name'    => $parts[0],
-				'address' => $parts[1],
-			); }
-		return array(
-			'name'    => $loc,
-			'address' => preg_match( '/^\d+\s+\S/', $loc ) ? $loc : '',
 		);
 	}
 
