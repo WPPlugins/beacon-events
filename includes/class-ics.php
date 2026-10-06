@@ -451,7 +451,7 @@ final class Ics {
 				$out .= 'DTSTART:' . $fmt( $r['start_utc'] ) . "\r\nDTEND:" . $fmt( $r['end_utc'] ) . "\r\n";
 			}
 			$loc  = Views::location( $id );
-			$join = get_post_meta( $id, Events::META['online'], true ) === '1' ? (string) get_post_meta( $id, Events::META['online_url'], true ) : '';
+			$join = Events::public_join_url( $id ); // '' when the organizer keeps it for people who sign up
 			$link = Events::link_for( $id, (string) ( $r['orig_ymd'] ?? '' ) ); // a date's own registration page, else the event's
 			$desc = array_filter(
 				array(

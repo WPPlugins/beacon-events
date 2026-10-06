@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.22.0
+Stable tag: 0.23.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -89,6 +89,9 @@ Yes. That's the point.
 Recurring events and a week view: free here. In The Events Calendar the free version has month, list and day views, and recurring events and the other views come with a paid plan; the cheapest, Essentials, was $259 a year when we checked in September 2026. Tickets: Beacon Events Pro is $49 a year and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
 
 What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including photo and map (Beacon has list, week, month and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Meetup and Eventbrite events. If you rely on those, stay where you are.
+
+= Can I run online or hybrid events on Zoom or Google Meet? =
+Yes. Turn on **Online event** and paste the meeting link. The event page shows a "Join online" link, the calendar file carries it, and search engines are told the event is online, or online and in person when it also has a venue, with the link as its virtual location. If you'd rather not put the link on a public page, Beacon Events Pro can send it only to the people who sign up, in their confirmation and reminder emails; the event page then says the link is sent on sign-up.
 
 = Can people print the calendar? =
 Yes. Every month view has a "Print this month" link under the grid. It opens that month on its own page, without your theme's header and menus, sized for one landscape sheet (a very busy month carries on to a second page), with times first, full titles, your category colours and a key to them. It prints what the view shows, so a calendar filtered to one category prints just that category. To hide the link, switch off "Print this month" link in the block's settings, add `print="no"` to the shortcode, or use the `beacon_print_link` filter to turn it off everywhere.
@@ -178,6 +181,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.23.0 =
+* New: an online event's joining link can go only to the people who sign up. Turn it on with Beacon Events Pro ("Send the joining link only to people who sign up") and the Zoom or Meet link leaves the event page, the event's calendar file, your calendar feeds, the search-engine markup and the REST API for visitors; the page says the link is sent on sign-up, and the confirmation and reminder emails carry it. Developers: the `beacon_join_link_private` filter.
 
 = 0.22.0 =
 * New: "Print this month" under every month view. It opens the month on a page of its own (no theme header, menus or sidebars), laid out for one landscape sheet: times first, full titles, category colours with a key, and the calendar's address at the foot. It prints what the view shows, filters included. Hide it with the block's new "Print this month" link toggle, `print="no"` on the shortcode, or the `beacon_print_link` filter.

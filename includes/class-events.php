@@ -30,6 +30,7 @@ final class Events {
 		add_action( 'rest_after_insert_' . self::CPT, fn( $post ) => self::on_save( $post->ID, $post ), 20, 1 );
 		add_action( 'before_delete_post', array( __CLASS__, 'on_delete' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'rest' ) );
+		add_filter( 'rest_prepare_' . self::CPT, array( __CLASS__, 'rest_hide_join' ), 10, 2 );
 		add_action( self::REFRESH, array( __CLASS__, 'refresh_series' ) );
 		add_action(
 			'init',
@@ -302,6 +303,34 @@ final class Events {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether an online event's joining link is kept off public output (event page, .ics feeds, schema.org, REST) and
+	 * handed only to people who sign up. Off by default; Beacon Events Pro turns it on per event.
+	 */
+	public static function join_private( int $id ): bool {
+		return (bool) apply_filters( 'beacon_join_link_private', false, $id );
+	}
+
+	/** The joining link of an online event, or '' when there is none or it's private. */
+	public static function public_join_url( int $id ): string {
+		if ( get_post_meta( $id, self::META['online'], true ) !== '1' || self::join_private( $id ) ) {
+			return '';
+		}
+		return (string) get_post_meta( $id, self::META['online_url'], true );
+	}
+
+	/** Registered meta is public in the REST API; a private joining link stays visible only to people who can edit. */
+	public static function rest_hide_join( $response, $post ) {
+		if ( $response instanceof \WP_REST_Response && self::join_private( (int) $post->ID ) && ! current_user_can( 'edit_post', (int) $post->ID ) ) {
+			$data = $response->get_data();
+			if ( isset( $data['meta'][ self::META['online_url'] ] ) ) {
+				$data['meta'][ self::META['online_url'] ] = '';
+				$response->set_data( $data );
+			}
+		}
+		return $response;
 	}
 
 	public static function rest(): void {

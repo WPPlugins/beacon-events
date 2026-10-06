@@ -584,8 +584,9 @@ final class Views {
 		$v   = get_the_terms( $id, 'beacon_venue' );
 		$out = '';
 		if ( get_post_meta( $id, Events::META['online'], true ) === '1' ) {
-			$url = (string) get_post_meta( $id, Events::META['online_url'], true );
-			$out = esc_html__( 'Online', 'beacon-events' ) . ( $url ? ' <a class="beacon-join" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Join online', 'beacon-events' ) . '</a>' : '' );
+			$url = Events::public_join_url( $id );
+			$out = esc_html__( 'Online', 'beacon-events' ) . ( $url ? ' <a class="beacon-join" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Join online', 'beacon-events' ) . '</a>' : '' )
+				. ( Events::join_private( $id ) ? ' <span class="beacon-join-note">' . esc_html__( '(the joining link is sent when you sign up)', 'beacon-events' ) . '</span>' : '' );
 			if ( ! $v || is_wp_error( $v ) ) {
 				return $out; }
 			$out .= '<span class="beacon-address">';
@@ -1102,7 +1103,7 @@ final class Views {
 			$places[] = array_filter(
 				array(
 					'@type' => 'VirtualLocation',
-					'url'   => $e['online_url'] ?: get_permalink( $id ),
+					'url'   => Events::public_join_url( $id ) ?: get_permalink( $id ),
 				)
 			); }
 		if ( $venue ) {
