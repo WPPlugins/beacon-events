@@ -96,7 +96,7 @@ final class Import {
 		if ( $offset !== null && is_array( $state ) && $state['next'] !== null ) {
 			$total = max( 1, (int) $state['total'] );
 			$pct   = min( 100, (int) round( 100 * $state['processed'] / $total ) );
-			echo '<h2>' . esc_html( sprintf( /* translators: %s: source name */ __( 'Importing from %s…', 'beacon-events' ), self::label( $state['source'] ) ) ) . '</h2>';
+			echo '<h2>' . esc_html( sprintf( empty( $state['dry'] ) ? /* translators: %s: source name */ __( 'Importing from %s…', 'beacon-events' ) : /* translators: %s: source name */ __( 'Dry run: checking %s… (nothing is written)', 'beacon-events' ), self::label( $state['source'] ) ) ) . '</h2>';
 			echo '<p>' . esc_html( sprintf( /* translators: 1: events done, 2: total events */ __( '%1$d of %2$d', 'beacon-events' ), $state['processed'], $total ) ) . '</p>';
 			echo '<div style="max-width:40em;background:#dcdcde;height:14px;border-radius:7px"><div style="width:' . (int) $pct . '%;background:#2271b1;height:14px;border-radius:7px"></div></div>';
 			echo '<form id="beacon-import-continue" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -145,8 +145,11 @@ final class Import {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			wp_nonce_field( 'beacon_import' );
 			echo '<input type="hidden" name="action" value="beacon_import"><input type="hidden" name="source" value="' . esc_attr( $key ) . '"><input type="hidden" name="offset" value="0">';
-			submit_button( ! empty( $d['imported'] ) ? __( 'Import again (update)', 'beacon-events' ) : sprintf( /* translators: %d: event count */ __( 'Import %d events', 'beacon-events' ), (int) $d['events'] ), 'primary' );
-			echo '</form>';
+			echo '<p class="submit">';
+			submit_button( ! empty( $d['imported'] ) ? __( 'Import again (update)', 'beacon-events' ) : sprintf( /* translators: %d: event count */ __( 'Import %d events', 'beacon-events' ), (int) $d['events'] ), 'primary', 'submit', false );
+			echo ' ';
+			submit_button( __( 'Dry run first', 'beacon-events' ), 'secondary', 'dry', false, array( 'title' => __( 'Shows what the import would create, update, skip or simplify, without writing anything.', 'beacon-events' ) ) );
+			echo '</p></form>';
 		}
 		Combine::section();
 		// CSV in
@@ -177,6 +180,35 @@ final class Import {
 	}
 
 	private static function report( array $r ): void {
+		if ( ! empty( $r['dry'] ) ) {
+			echo '<div class="notice notice-info inline" style="margin:0 0 1em"><p><strong>' . esc_html__( 'Dry run, nothing was written.', 'beacon-events' ) . '</strong> ' . esc_html(
+				sprintf(
+					/* translators: 1: source, 2: would create, 3: would update, 4: skipped, 5: venues, 6: organizers, 7: categories, 8: time */
+					__( '%1$s: the import would create %2$d events and update %3$d (%4$d skipped), and add %5$d venues, %6$d organizers and %7$d categories. Checked %8$s.', 'beacon-events' ),
+					self::label( (string) ( $r['source'] ?? '' ) ),
+					$r['created'],
+					$r['updated'],
+					$r['skipped'],
+					$r['venues'],
+					$r['organizers'],
+					$r['categories'],
+					$r['finished']
+				)
+			) . '</p></div>';
+			$lines = array_merge( array_map( fn( $e ) => __( 'Error:', 'beacon-events' ) . ' ' . $e, $r['errors'] ), $r['notes'] );
+			if ( ! empty( $r['images'] ) ) {
+				$lines[] = sprintf( /* translators: %d: count */ __( '%d featured images would be downloaded.', 'beacon-events' ), $r['images'] ); }
+			if ( ! empty( $r['extras'] ) ) {
+				$lines[] = sprintf( /* translators: %d: count */ __( '%d events have fields Beacon has no place for yet (cost, website…); they would be kept in hidden meta (_beacon_import_extra).', 'beacon-events' ), $r['extras'] ); }
+			if ( ! empty( $r['tz_fallbacks'] ) ) {
+				$lines[] = sprintf( /* translators: %d: count */ __( '%d events have no usable named timezone; they would get the site timezone.', 'beacon-events' ), $r['tz_fallbacks'] ); }
+			if ( $lines ) {
+				echo '<ul style="list-style:disc;margin-left:1.4em;max-width:60em">';
+				foreach ( array_slice( $lines, 0, 60 ) as $l ) {
+					echo '<li>' . esc_html( $l ) . '</li>'; }
+				echo '</ul>'; }
+			return;
+		}
 		echo '<div class="notice notice-success inline" style="margin:0 0 1em"><p>' . esc_html(
 			sprintf(
 				/* translators: 1: source, 2: created, 3: updated, 4: skipped, 5: venues, 6: organizers, 7: categories, 8: time */
@@ -224,6 +256,9 @@ final class Import {
 			'tz_fallbacks' => 0,
 			'tickets'      => 0,
 			'attendees'    => 0,
+			'images'       => 0,
+			'dry'          => false,
+			'seen'         => array(),
 			'processed'    => 0,
 			'total'        => null,
 			'next'         => 0,
@@ -250,6 +285,9 @@ final class Import {
 		if ( ! is_array( $state ) || ( $state['source'] ?? '' ) !== $source ) {
 			$state  = self::fresh_state( $source );
 			$offset = 0;
+		}
+		if ( 0 === $offset ) {
+			$state['dry'] = ! empty( $_POST['dry'] ) && Source_CSV::KEY !== $source; // a dry run reads the other plugin only; CSV uploads always import
 		}
 		$args = array(
 			'post_type' => Events::CPT,
@@ -293,7 +331,9 @@ final class Import {
 		foreach ( $ids as $id ) {
 			try {
 				$n = $cls::map( $id, $state );
-				if ( $n ) {
+				if ( $n && ! empty( $state['dry'] ) ) {
+					self::preview_event( $n, $state );
+				} elseif ( $n ) {
 					self::import_event( $n, $state ); }
 			} catch ( \Throwable $t ) {
 				$state['errors'][] = '#' . $id . ': ' . $t->getMessage();
@@ -307,6 +347,7 @@ final class Import {
 
 	public static function finish( array $state ): void {
 		$state['finished'] = current_time( 'mysql' );
+		unset( $state['seen'] );
 		$state['errors']   = array_slice( $state['errors'], 0, 50 );
 		$state['notes']    = array_slice( $state['notes'], 0, 50 );
 		if ( ! empty( $state['file'] ) && file_exists( $state['file'] ) ) {
@@ -461,6 +502,81 @@ final class Import {
 		$filtered = apply_filters( 'beacon_import_after_event', $state, (int) $id, $n );
 		if ( is_array( $filtered ) ) {
 			$state = $filtered; }
+	}
+
+	/**
+	 * Dry run of one normalized event: everything import_event() would decide — create or update, combined copies left
+	 * alone, new venues / organizers / categories, timezone fallbacks, images to download, notes about simplified rules —
+	 * without writing anything to the database.
+	 */
+	public static function preview_event( array $n, array &$state ): void {
+		$n   = array_merge(
+			array(
+				'title'        => '',
+				'status'       => 'publish',
+				'tz'           => '',
+				'venue'        => null,
+				'organizers'   => array(),
+				'categories'   => array(),
+				'thumbnail_id' => 0,
+				'image_url'    => '',
+				'extra'        => array(),
+				'note'         => null,
+			),
+			$n
+		);
+		$uid = (string) $n['uid'];
+		// phpcs:disable WordPress.DB.SlowDBQuery -- one lookup per event, the same one the real import makes
+		$existing = get_posts(
+			array(
+				'post_type'      => Events::CPT,
+				'post_status'    => 'any',
+				'meta_key'       => '_beacon_uid',
+				'meta_value'     => $uid,
+				'fields'         => 'ids',
+				'posts_per_page' => 1,
+			)
+		);
+		// phpcs:enable
+		if ( ( ! $existing && Combine::series_for_uid( $uid ) ) || ( $existing && get_post_meta( (int) $existing[0], Combine::META, true ) ) ) {
+			++$state['skipped'];
+			if ( empty( $state['combined_note'] ) ) {
+				$state['combined_note'] = true;
+				$state['notes'][]       = __( 'Events you combined into repeating events would be left as they are.', 'beacon-events' );
+			}
+			return;
+		}
+		$existing ? ++$state['updated'] : ++$state['created'];
+		self::timezone( (string) $n['tz'], $state ); // counts the fallbacks, writes nothing
+		$new = function ( string $kind, string $name, bool $exists ) use ( &$state ): void {
+			$k = $kind . "\0" . strtolower( $name );
+			if ( '' !== $name && ! $exists && empty( $state['seen'][ $k ] ) ) {
+				$state['seen'][ $k ] = true;
+				++$state[ $kind ];
+			}
+		};
+		if ( is_array( $n['venue'] ) && ! empty( $n['venue']['name'] ) ) {
+			$v = trim( (string) $n['venue']['name'] );
+			$new( 'venues', $v, (bool) get_term_by( 'name', $v, 'beacon_venue' ) );
+		}
+		foreach ( (array) $n['organizers'] as $o ) {
+			$o = trim( (string) ( $o['name'] ?? '' ) );
+			$new( 'organizers', $o, (bool) get_term_by( 'name', $o, 'beacon_organizer' ) );
+		}
+		$cat = function ( array $c ) use ( &$cat, $new ): void {
+			if ( ! empty( $c['parent'] ) && is_array( $c['parent'] ) ) {
+				$cat( $c['parent'] ); }
+			$name = trim( (string) ( $c['name'] ?? '' ) );
+			$new( 'categories', $name, (bool) term_exists( $name, 'beacon_category' ) );
+		};
+		foreach ( (array) $n['categories'] as $c ) {
+			$cat( (array) $c ); }
+		if ( ! $n['thumbnail_id'] && $n['image_url'] && ! ( $existing && has_post_thumbnail( (int) $existing[0] ) ) ) {
+			++$state['images']; }
+		if ( ! empty( $n['extra'] ) ) {
+			++$state['extras']; }
+		if ( $n['note'] ) {
+			$state['notes'][] = sprintf( '"%s" (#%s): %s', $n['title'], $n['src_id'], $n['note'] ); }
 	}
 
 	/* ---------------- shared helpers ---------------- */

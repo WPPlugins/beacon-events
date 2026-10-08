@@ -108,13 +108,17 @@ final class CLI {
 	 * default: 40
 	 * ---
 	 *
+	 * [--dry-run]
+	 * : Show what the import would create, update, skip and simplify, without writing anything.
+	 *
 	 * ## EXAMPLES
 	 *
+	 *     wp beacon import tec --dry-run
 	 *     wp beacon import tec
 	 *     wp beacon import eventon --batch=100
 	 *
 	 * @param array $args  [ source ].
-	 * @param array $assoc [ batch ].
+	 * @param array $assoc [ batch, dry-run ].
 	 */
 	public function import( $args, $assoc ) {
 		$key     = (string) ( $args[0] ?? '' );
@@ -125,9 +129,10 @@ final class CLI {
 		if ( empty( $d['found'] ) ) {
 			\WP_CLI::error( sprintf( 'No %s events found on this site.', $sources[ $key ]::label() ) ); }
 		$batch = max( 1, (int) ( $assoc['batch'] ?? 40 ) );
-		$state = Import::fresh_state( $key );
-		$off   = 0;
-		$bar   = \WP_CLI\Utils\make_progress_bar( sprintf( 'Importing from %s', $sources[ $key ]::label() ), (int) ( $d['total'] ?? $d['events'] ?? 0 ) );
+		$state        = Import::fresh_state( $key );
+		$state['dry'] = ! empty( $assoc['dry-run'] );
+		$off          = 0;
+		$bar          = \WP_CLI\Utils\make_progress_bar( sprintf( $state['dry'] ? 'Dry run, checking %s' : 'Importing from %s', $sources[ $key ]::label() ), (int) ( $d['total'] ?? $d['events'] ?? 0 ) );
 		do {
 			$before = (int) $state['processed'];
 			$state  = Import::run_batch( $state, $off, $batch );
@@ -136,7 +141,9 @@ final class CLI {
 		} while ( null !== $state['next'] );
 		$bar->finish();
 		Import::finish( $state );
-		\WP_CLI::log( sprintf( 'Created %d, updated %d, skipped %d. Venues %d, organizers %d, categories %d.', $state['created'], $state['updated'], $state['skipped'], $state['venues'], $state['organizers'], $state['categories'] ) );
+		\WP_CLI::log( sprintf( $state['dry'] ? 'Would create %d, update %d, skip %d. New venues %d, organizers %d, categories %d.' : 'Created %d, updated %d, skipped %d. Venues %d, organizers %d, categories %d.', $state['created'], $state['updated'], $state['skipped'], $state['venues'], $state['organizers'], $state['categories'] ) );
+		if ( $state['dry'] && $state['images'] ) {
+			\WP_CLI::log( sprintf( 'Would download %d featured images.', $state['images'] ) ); }
 		if ( $state['tickets'] || $state['attendees'] ) {
 			\WP_CLI::log( sprintf( 'Tickets set up on %d events; %d attendees brought over.', $state['tickets'], $state['attendees'] ) ); }
 		foreach ( $state['notes'] as $note ) {
@@ -145,6 +152,6 @@ final class CLI {
 			\WP_CLI::warning( $err ); }
 		if ( $state['errors'] ) {
 			\WP_CLI::error( sprintf( '%d events could not be imported (see above).', count( $state['errors'] ) ) ); }
-		\WP_CLI::success( 'Import finished. Nothing in the other plugin was changed; run it again any time to pick up changes.' );
+		\WP_CLI::success( $state['dry'] ? 'Dry run finished. Nothing was written; run it without --dry-run to import.' : 'Import finished. Nothing in the other plugin was changed; run it again any time to pick up changes.' );
 	}
 }

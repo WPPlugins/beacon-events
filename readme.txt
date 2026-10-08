@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.25.0
+Stable tag: 0.26.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -126,6 +126,9 @@ Watch the import from The Events Calendar, tickets and attendees included:
 
 https://www.youtube.com/watch?v=_4tAJjVqA-Y
 
+= Can I see what an import will do before it runs? =
+Yes. Every source under Events → Import / Export has a "Dry run first" button (and `wp beacon import <source> --dry-run` on the command line). It goes through all the events exactly as the import would and reports how many would be created, how many updated, which would be skipped and why, which repeating rules would be simplified, and how many venues, organizers and categories would be added, without writing anything. Running the real import afterwards does exactly that, and running it again later updates instead of duplicating.
+
 = Can I move my events from Sugar Calendar? =
 Yes, from Sugar Calendar Lite or Pro, with it still active or already deactivated. Events → Import / Export copies events with their times and timezones, all-day and multi-day events, locations (the location box becomes a venue, with the address when there is one), calendars (they become categories with their colours), featured images, online events with their Zoom or custom links, and repeats: daily, weekly on one or several days, every other week, monthly by date or by "fourth Tuesday", and yearly, with their end date or count. Repeating events are free in Beacon Events. A joining link Sugar Calendar showed to attendees only is not put on the public page; the import report lists those links so you can decide. Once Sugar Calendar is deactivated, its /events/… and calendar links are redirected to the imported events and categories.
 
@@ -187,6 +190,9 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.26.0 =
+* New: "Dry run first" for every import (Events → Import / Export, or `wp beacon import <source> --dry-run`). It reports what the import would create, update, skip or simplify, and the venues, organizers and categories it would add, without writing anything. Asked for on Reddit; thanks.
 
 = 0.25.0 =
 * Import from Eventin: events, times and timezones, multi-day, online and hybrid events, locations as venues, categories and featured images. A repeating Eventin event becomes one repeating event when a rule gives exactly the dates Eventin made (weekly on several days, daily, monthly by date or "third Wednesday", yearly), otherwise each of its dates comes over as its own event. Meeting links stay off public pages, as in Eventin, and are listed in the import report. Eventin's sample events are skipped. Old /etn/… and /etn_category/… links redirect once Eventin is deactivated, never while it is still serving them. Also `wp beacon import eventin`.
