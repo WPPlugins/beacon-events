@@ -111,14 +111,17 @@ final class CLI {
 	 * [--dry-run]
 	 * : Show what the import would create, update, skip and simplify, without writing anything.
 	 *
+	 * [--report=<file>]
+	 * : Also write a CSV with one row per event: what happened to it (or would, on a dry run), its new Beacon ID, dates, rule and notes.
+	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp beacon import tec --dry-run
+	 *     wp beacon import tec --dry-run --report=tec-dry-run.csv
 	 *     wp beacon import tec
 	 *     wp beacon import eventon --batch=100
 	 *
 	 * @param array $args  [ source ].
-	 * @param array $assoc [ batch, dry-run ].
+	 * @param array $assoc [ batch, dry-run, report ].
 	 */
 	public function import( $args, $assoc ) {
 		$key     = (string) ( $args[0] ?? '' );
@@ -128,7 +131,10 @@ final class CLI {
 		$d = $sources[ $key ]::detect();
 		if ( empty( $d['found'] ) ) {
 			\WP_CLI::error( sprintf( 'No %s events found on this site.', $sources[ $key ]::label() ) ); }
-		$batch = max( 1, (int) ( $assoc['batch'] ?? 40 ) );
+		$batch  = max( 1, (int) ( $assoc['batch'] ?? 40 ) );
+		$report = isset( $assoc['report'] ) ? (string) $assoc['report'] : '';
+		if ( '' !== $report && ! is_writable( is_file( $report ) ? $report : ( dirname( $report ) ?: '.' ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- CLI, a local path the user typed
+			\WP_CLI::error( sprintf( 'Cannot write the report to %s.', $report ) ); }
 		$state        = Import::fresh_state( $key );
 		$state['dry'] = ! empty( $assoc['dry-run'] );
 		$off          = 0;
@@ -141,6 +147,13 @@ final class CLI {
 		} while ( null !== $state['next'] );
 		$bar->finish();
 		Import::finish( $state );
+		if ( '' !== $report ) {
+			$saved = (array) Import::last_report();
+			$out   = fopen( $report, 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- CLI, a local path the user typed
+			Import::write_report( $saved, $out );
+			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			\WP_CLI::log( sprintf( 'Report: %s (%d events).', $report, count( (array) ( $saved['rows'] ?? array() ) ) ) );
+		}
 		\WP_CLI::log( sprintf( $state['dry'] ? 'Would create %d, update %d, skip %d. New venues %d, organizers %d, categories %d.' : 'Created %d, updated %d, skipped %d. Venues %d, organizers %d, categories %d.', $state['created'], $state['updated'], $state['skipped'], $state['venues'], $state['organizers'], $state['categories'] ) );
 		if ( $state['dry'] && $state['images'] ) {
 			\WP_CLI::log( sprintf( 'Would download %d featured images.', $state['images'] ) ); }

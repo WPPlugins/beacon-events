@@ -24,14 +24,17 @@ use Beacon\Import\Source_WPEMS;
  * before (matched on `_beacon_uid`) instead of duplicating. Batches keep big calendars under PHP time limits.
  */
 final class Import {
-	const PAGE    = 'beacon-import';
-	const OPT_LOG = 'beacon_import_log';
+	const PAGE       = 'beacon-import';
+	const OPT_LOG    = 'beacon_import_log';
+	const OPT_REPORT = 'beacon_import_report'; // the latest run, one row per event (not autoloaded)
+	const REPORT_CAP = 10000;
 
 	public static function init(): void {
 		add_action( 'admin_menu', fn() => add_submenu_page( 'edit.php?post_type=' . Events::CPT, __( 'Import / Export', 'beacon-events' ), __( 'Import / Export', 'beacon-events' ), 'manage_options', self::PAGE, array( __CLASS__, 'page' ) ) );
 		add_action( 'admin_post_beacon_import', array( __CLASS__, 'handle' ) );
 		add_action( 'admin_post_beacon_import_tec', array( __CLASS__, 'handle' ) ); // 0.3.0 form name
 		add_action( 'admin_post_beacon_export_csv', array( __CLASS__, 'export_csv' ) );
+		add_action( 'admin_post_beacon_import_report', array( __CLASS__, 'download_report' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		// Before redirect_canonical (10): its "closest match" guess would send /events/week/ to any post whose slug starts with "week".
 		add_action( 'template_redirect', array( __CLASS__, 'legacy_redirects' ), 9 );
@@ -179,6 +182,15 @@ final class Import {
 		return isset( $s[ $key ] ) ? $s[ $key ]::label() : $key;
 	}
 
+	/** Prints " Download the report (CSV)" when the saved per-event report belongs to this run. */
+	private static function report_link( array $r ): void {
+		$saved = self::last_report();
+		if ( ! $saved || ( $saved['started'] ?? '' ) !== ( $r['started'] ?? null ) || ( $saved['source'] ?? '' ) !== ( $r['source'] ?? null ) || ! $saved['rows'] ) {
+			return; }
+		$url = wp_nonce_url( admin_url( 'admin-post.php?action=beacon_import_report' ), 'beacon_import_report' );
+		echo ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Download the report, one row per event (CSV)', 'beacon-events' ) . '</a>';
+	}
+
 	private static function report( array $r ): void {
 		if ( ! empty( $r['dry'] ) ) {
 			echo '<div class="notice notice-info inline" style="margin:0 0 1em"><p><strong>' . esc_html__( 'Dry run, nothing was written.', 'beacon-events' ) . '</strong> ' . esc_html(
@@ -194,7 +206,9 @@ final class Import {
 					$r['categories'],
 					$r['finished']
 				)
-			) . '</p></div>';
+			);
+			self::report_link( $r );
+			echo '</p></div>';
 			$lines = array_merge( array_map( fn( $e ) => __( 'Error:', 'beacon-events' ) . ' ' . $e, $r['errors'] ), $r['notes'] );
 			if ( ! empty( $r['images'] ) ) {
 				$lines[] = sprintf( /* translators: %d: count */ __( '%d featured images would be downloaded.', 'beacon-events' ), $r['images'] ); }
@@ -222,7 +236,9 @@ final class Import {
 				$r['categories'],
 				$r['finished']
 			)
-		) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT ) ) . '">' . esc_html__( 'See the events', 'beacon-events' ) . '</a></p></div>';
+		) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT ) ) . '">' . esc_html__( 'See the events', 'beacon-events' ) . '</a>';
+		self::report_link( $r );
+		echo '</p></div>';
 		$lines = array_merge( array_map( fn( $e ) => __( 'Error:', 'beacon-events' ) . ' ' . $e, $r['errors'] ), $r['notes'] );
 		if ( ! empty( $r['tickets'] ) || ! empty( $r['attendees'] ) ) {
 			$lines[] = sprintf( /* translators: 1: ticket count, 2: attendee count */ __( '%1$d events got their tickets and RSVPs; %2$d attendees were brought over.', 'beacon-events' ), (int) ( $r['tickets'] ?? 0 ), (int) ( $r['attendees'] ?? 0 ) ); }
@@ -265,6 +281,8 @@ final class Import {
 			'file'         => '',
 			'errors'       => array(),
 			'notes'        => array(),
+			'rows'         => array(),
+			'last'         => null,
 			'started'      => current_time( 'mysql' ),
 		);
 	}
@@ -329,6 +347,9 @@ final class Import {
 		$ids = $cls::ids( $state, $offset, $limit );
 		wp_defer_term_counting( true );
 		foreach ( $ids as $id ) {
+			$before        = array( (int) $state['skipped'], count( $state['notes'] ), count( $state['errors'] ) );
+			$state['last'] = null;
+			$n             = null;
 			try {
 				$n = $cls::map( $id, $state );
 				if ( $n && ! empty( $state['dry'] ) ) {
@@ -338,6 +359,7 @@ final class Import {
 			} catch ( \Throwable $t ) {
 				$state['errors'][] = '#' . $id . ': ' . $t->getMessage();
 			}
+			self::report_row( $state, $id, $n, $before );
 			++$state['processed'];
 		}
 		wp_defer_term_counting( false );
@@ -347,7 +369,19 @@ final class Import {
 
 	public static function finish( array $state ): void {
 		$state['finished'] = current_time( 'mysql' );
-		unset( $state['seen'] );
+		update_option(
+			self::OPT_REPORT,
+			array(
+				'source'  => $state['source'],
+				'dry'     => ! empty( $state['dry'] ),
+				'started' => $state['started'],
+				'capped'  => ! empty( $state['rows_capped'] ),
+				'rows'    => (array) ( $state['rows'] ?? array() ),
+			),
+			false
+		);
+		$state['report_rows'] = count( (array) ( $state['rows'] ?? array() ) );
+		unset( $state['seen'], $state['rows'], $state['last'], $state['rows_capped'] );
 		$state['errors']   = array_slice( $state['errors'], 0, 50 );
 		$state['notes']    = array_slice( $state['notes'], 0, 50 );
 		if ( ! empty( $state['file'] ) && file_exists( $state['file'] ) ) {
@@ -356,6 +390,104 @@ final class Import {
 		$log = get_option( self::OPT_LOG, array() );
 		array_unshift( $log, $state );
 		update_option( self::OPT_LOG, array_slice( is_array( $log ) ? $log : array(), 0, 5 ), false );
+	}
+
+	/* ---------------- per-event report (CSV) ---------------- */
+
+	/** The decision for an event that was combined into a repeating one earlier: skipped, pointing at that series. */
+	private static function combined_row( string $uid, array $existing ): array {
+		return array(
+			'result' => 'skip',
+			'id'     => $existing ? (int) $existing[0] : Combine::series_for_uid( $uid ),
+			'reason' => __( 'Combined into a repeating event earlier, left as it is.', 'beacon-events' ),
+		);
+	}
+
+	/**
+	 * One report row per source event that got a decision: created / updated / skipped (with the reason) / error. Items a
+	 * source drops silently (one date of a series that comes over as one repeating event, a deleted post, a plugin's own
+	 * sample events) are not events of their own and get no row.
+	 */
+	private static function report_row( array &$state, $id, ?array $n, array $before ): void {
+		[ $skipped, $notes, $errors ] = $before;
+		$last = $state['last'] ?? null;
+		if ( $last ) {
+			$result = (string) $last['result'];
+		} elseif ( count( $state['errors'] ) > $errors ) {
+			$result = 'error';
+		} elseif ( (int) $state['skipped'] > $skipped ) {
+			$result = 'skip';
+		} else {
+			return;
+		}
+		if ( count( $state['rows'] ?? array() ) >= self::REPORT_CAP ) {
+			$state['rows_capped'] = true;
+			return;
+		}
+		$said = array_merge( array_slice( $state['errors'], $errors ), isset( $last['reason'] ) ? array( $last['reason'] ) : array(), array_slice( $state['notes'], $notes ) );
+		if ( 'skip' === $result && ! empty( $state['combined_note'] ) ) { // the run-wide "combined" note is said once, the row has its own reason
+			$said = array_values( array_diff( $said, array( __( 'Events you combined into repeating events were left as they are.', 'beacon-events' ), __( 'Events you combined into repeating events would be left as they are.', 'beacon-events' ) ) ) );
+		}
+		$state['rows'][] = array(
+			$result,
+			(string) ( $n['src_id'] ?? $id ),
+			(string) ( $n['title'] ?? '' ),
+			(int) ( $last['id'] ?? 0 ),
+			(string) ( $n['start'] ?? '' ),
+			(string) ( $n['end'] ?? '' ),
+			(string) ( $n['rrule'] ?? '' ),
+			implode( ' | ', $said ),
+		);
+	}
+
+	/** The saved report of the latest run, or null. */
+	public static function last_report(): ?array {
+		$r = get_option( self::OPT_REPORT );
+		return is_array( $r ) && isset( $r['rows'] ) ? $r : null;
+	}
+
+	/** Writes the report as CSV to an open stream (the download, or a file from `wp beacon import --report`). */
+	public static function write_report( array $r, $out ): void {
+		$dry    = ! empty( $r['dry'] );
+		$labels = array(
+			'create' => $dry ? __( 'would create', 'beacon-events' ) : __( 'created', 'beacon-events' ),
+			'update' => $dry ? __( 'would update', 'beacon-events' ) : __( 'updated', 'beacon-events' ),
+			'skip'   => $dry ? __( 'would skip', 'beacon-events' ) : __( 'skipped', 'beacon-events' ),
+			'error'  => __( 'error', 'beacon-events' ),
+		);
+		fputcsv( $out, array( __( 'Result', 'beacon-events' ), __( 'Source', 'beacon-events' ), __( 'Source ID', 'beacon-events' ), __( 'Title', 'beacon-events' ), __( 'Beacon event ID', 'beacon-events' ), __( 'Start', 'beacon-events' ), __( 'End', 'beacon-events' ), __( 'Repeats (RRULE)', 'beacon-events' ), __( 'Notes', 'beacon-events' ) ) );
+		$source = self::label( (string) ( $r['source'] ?? '' ) );
+		foreach ( (array) $r['rows'] as $row ) {
+			[ $result, $src_id, $title, $post, $start, $end, $rrule, $notes ] = $row;
+			$line = array( $labels[ $result ] ?? $result, $source, $src_id, $title, $post ? (string) $post : '', $start, $end, $rrule, $notes );
+			// spreadsheet formula injection guard: a leading =, +, -, @ becomes text
+			fputcsv( $out, array_map( fn( $v ) => preg_match( '/^[=+\-@]/', (string) $v ) ? "'" . $v : $v, $line ) );
+		}
+		if ( ! empty( $r['capped'] ) ) {
+			/* translators: %d: number of rows */
+			fputcsv( $out, array( sprintf( __( 'The report lists the first %d events only.', 'beacon-events' ), self::REPORT_CAP ) ) );
+		}
+	}
+
+	/** File name for the report: source, date of the run, and whether it was a dry run. */
+	public static function report_filename( array $r ): string {
+		$when = preg_replace( '/[^0-9]+/', '-', substr( (string) ( $r['started'] ?? '' ), 0, 16 ) );
+		return 'beacon-import-' . sanitize_key( (string) ( $r['source'] ?? '' ) ) . ( ! empty( $r['dry'] ) ? '-dry-run' : '' ) . '-' . trim( (string) $when, '-' ) . '.csv';
+	}
+
+	public static function download_report(): void {
+		check_admin_referer( 'beacon_import_report' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die(); }
+		$r = self::last_report();
+		if ( ! $r ) {
+			wp_die( esc_html__( 'There is no import report yet. Run an import or a dry run first.', 'beacon-events' ) ); }
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . self::report_filename( $r ) . '"' );
+		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- streaming a download
+		self::write_report( $r, $out );
+		exit;
 	}
 
 	/* ---------------- one normalized event ---------------- */
@@ -412,6 +544,7 @@ final class Import {
 		// and the series keeps its rule instead of being reset to the single date it was imported with.
 		if ( ( ! $existing && Combine::series_for_uid( $uid ) ) || ( $existing && get_post_meta( (int) $existing[0], Combine::META, true ) ) ) {
 			++$state['skipped'];
+			$state['last'] = self::combined_row( $uid, $existing );
 			if ( empty( $state['combined_note'] ) ) {
 				$state['combined_note'] = true;
 				$state['notes'][]       = __( 'Events you combined into repeating events were left as they are.', 'beacon-events' );
@@ -442,8 +575,10 @@ final class Import {
 		}
 		if ( is_wp_error( $id ) ) {
 			$state['errors'][] = '#' . $n['src_id'] . ' ' . $n['title'] . ': ' . $id->get_error_message();
+			$state['last']     = array( 'result' => 'error', 'id' => 0 );
 			return;
 		}
+		$state['last'] = array( 'result' => $existing ? 'update' : 'create', 'id' => (int) $id );
 		update_post_meta( $id, '_beacon_uid', $uid );
 		update_post_meta( $id, '_beacon_import', $state['source'] );
 		if ( $state['source'] === Source_TEC::KEY ) {
@@ -540,6 +675,7 @@ final class Import {
 		// phpcs:enable
 		if ( ( ! $existing && Combine::series_for_uid( $uid ) ) || ( $existing && get_post_meta( (int) $existing[0], Combine::META, true ) ) ) {
 			++$state['skipped'];
+			$state['last'] = self::combined_row( $uid, $existing );
 			if ( empty( $state['combined_note'] ) ) {
 				$state['combined_note'] = true;
 				$state['notes'][]       = __( 'Events you combined into repeating events would be left as they are.', 'beacon-events' );
@@ -547,6 +683,7 @@ final class Import {
 			return;
 		}
 		$existing ? ++$state['updated'] : ++$state['created'];
+		$state['last'] = array( 'result' => $existing ? 'update' : 'create', 'id' => $existing ? (int) $existing[0] : 0 );
 		self::timezone( (string) $n['tz'], $state ); // counts the fallbacks, writes nothing
 		$new = function ( string $kind, string $name, bool $exists ) use ( &$state ): void {
 			$k = $kind . "\0" . strtolower( $name );
