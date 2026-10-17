@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.27.0
+Stable tag: 0.28.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,10 @@ Yes, with Beacon Events Pro, as an Eventbrite alternative for tickets you sell f
 = What's in the paid version? =
 Tickets and RSVPs with card payments, attendee export, and priority support. You can try it free for 14 days without a card. Nothing in the free version moves behind a paywall.
 
+= Is Beacon Events translated? =
+
+German is included (since 0.28.0) and loads by itself on a German site. Every other language can be added at translate.wordpress.org/projects/wp-plugins/beacon-events/, and a finished translation arrives as a normal update.
+
 == Screenshots ==
 
 1. The month view, inheriting the theme.
@@ -190,6 +194,10 @@ Tickets and RSVPs with card payments, attendee export, and priority support. You
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.28.0 =
+* New: German translation (de_DE): the calendar views, event pages, the editor and every admin screen. The line that says how an event repeats ("Every week on Monday and Thursday") can now be translated at all; it used to be English only.
+* Fix: the Time zone field in the block editor saved "Africa/Abidjan", the first zone in its list, when you clicked into it and pressed Enter. The event then showed "19:00 GMT" and its times were off in Google Calendar and search results. The list now starts with the site's own time zone, and an event set to a different zone says so under the field. Found on a real site; check your events' time zones if you saw a zone name next to a time.
 
 = 0.27.0 =
 * New: a per-event import report. After a dry run or an import, Events → Import / Export offers a CSV with one row per event (created, updated or skipped and why, errors, the new event ID, dates and repeat rule), and `wp beacon import <source> --report=file.csv` writes the same file. Also asked for on Reddit.

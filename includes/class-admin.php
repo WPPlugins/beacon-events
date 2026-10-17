@@ -14,6 +14,7 @@ final class Admin {
 			function () {
 				if ( get_current_screen() && get_current_screen()->post_type === Events::CPT ) {
 					wp_enqueue_script( 'beacon-events-panel', BEACON_URL . 'assets/editor-panel.js', array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-i18n', 'wp-api-fetch' ), BEACON_VERSION, true );
+					wp_set_script_translations( 'beacon-events-panel', 'beacon-events', BEACON_DIR . 'languages' );
 					wp_add_inline_script(
 						'beacon-events-panel',
 						'window.beaconPanel = ' . wp_json_encode(
@@ -173,7 +174,7 @@ final class Admin {
 		}
 		$cur = ( $r['BYDAY'] && preg_match( '/^-?\d[A-Z]{2}$/', $r['BYDAY'][0] ) ) ? implode( ',', $r['BYDAY'] ) : '';
 		if ( $cur !== '' && ! isset( $mo[ $cur ] ) ) { // a rule from an import or an older version stays selectable
-			$mo[ $cur ] = 'Monthly' . substr( Recurrence::describe( 'FREQ=MONTHLY;BYDAY=' . $cur ), strlen( 'Every month' ) ); }
+			$mo[ $cur ] = Recurrence::describe( 'FREQ=MONTHLY;BYDAY=' . $cur ); }
 		echo '<div><label for="beacon-bypos">' . esc_html__( 'Monthly on', 'beacon-events' ) . '</label><select id="beacon-bypos" name="beacon[bypos]">';
 		foreach ( $mo as $k => $l ) {
 			echo '<option value="' . esc_attr( $k ) . '" ' . selected( $cur, $k, false ) . '>' . esc_html( $l ) . '</option>'; }
