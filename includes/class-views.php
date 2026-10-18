@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Views {
 	public static function init(): void {
 		add_shortcode( 'beacon_events', array( __CLASS__, 'shortcode' ) );
+		add_shortcode( 'beacon_event_details', array( __CLASS__, 'details_shortcode' ) );
 		add_action( 'init', array( __CLASS__, 'register_blocks' ) );
 		add_action( 'init', array( __CLASS__, 'register_templates' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_assets' ) );
@@ -978,9 +979,39 @@ final class Views {
 
 	/** On a single event page, prepend when/where — theme-agnostic, no template override needed. */
 	public static function single_details( string $content ): string {
-		if ( ! is_singular( Events::CPT ) || ! in_the_loop() || ! is_main_query() ) {
+		if ( ! self::claim( 'details' ) ) {
 			return $content; }
 		return self::details_block( get_the_ID() ) . $content;
+	}
+
+	/**
+	 * Should the event page's own content get a Beacon part ($what: 'details', or Pro's 'rsvp') here? Classic and block
+	 * themes print it inside the main loop. Theme builders (Greyd, Elementor or Divi theme templates…) print it OUTSIDE the
+	 * loop, which used to drop the When/Where box and Pro's booking form without a word (first Pro trial site, 2026-10-18).
+	 * Outside the loop it is allowed for the event the page is about, after <head>, once per page; never in excerpts.
+	 * A shortcode that already printed the part claims it first, so the filter doesn't add a second copy.
+	 */
+	public static function claim( string $what, int $id = 0, bool $force = false ): bool {
+		static $done = array();
+		if ( ! $force && ( ! is_singular( Events::CPT ) || is_admin() || doing_action( 'wp_head' ) || doing_filter( 'get_the_excerpt' ) ) ) {
+			return false; }
+		$id = $id ? $id : (int) get_the_ID();
+		if ( ! $id || ! empty( $done[ $what ][ $id ] ) ) {
+			return false; }
+		if ( ! $force && ! ( in_the_loop() && is_main_query() ) && ( (int) get_queried_object_id() !== $id || ! did_action( 'wp_head' ) ) ) {
+			return false; }
+		$done[ $what ][ $id ] = true;
+		return true;
+	}
+
+	/** [beacon_event_details id=""]: the When / Repeats / Where box, for theme templates that skip the page content. */
+	public static function details_shortcode( $atts ): string {
+		$a  = shortcode_atts( array( 'id' => 0 ), (array) $atts, 'beacon_event_details' );
+		$id = (int) $a['id'] ? (int) $a['id'] : ( is_singular( Events::CPT ) ? (int) get_queried_object_id() : (int) get_the_ID() );
+		if ( ! $id || Events::CPT !== get_post_type( $id ) ) {
+			return ''; }
+		self::claim( 'details', $id, true );
+		return self::details_block( $id );
 	}
 
 	/** The When / Repeats / Where block, or '' if the event has no start. */

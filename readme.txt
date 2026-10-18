@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.28.0
+Stable tag: 0.28.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,10 @@ Yes, with Beacon Events Pro, as an Eventbrite alternative for tickets you sell f
 = What's in the paid version? =
 Tickets and RSVPs with card payments, attendee export, and priority support. You can try it free for 14 days without a card. Nothing in the free version moves behind a paywall.
 
+= My theme's event page doesn't show the date, place or booking form =
+
+Some themes and theme builders draw single pages with their own template. Since 0.28.1 Beacon adds its When / Where box (and Pro's booking form) there too. If your template leaves the page content out entirely, put the `[beacon_event_details]` shortcode in it (and `[beacon_rsvp]` for Pro's booking form).
+
 = Is Beacon Events translated? =
 
 German is included (since 0.28.0) and loads by itself on a German site. Every other language can be added at translate.wordpress.org/projects/wp-plugins/beacon-events/, and a finished translation arrives as a normal update.
@@ -194,6 +198,10 @@ German is included (since 0.28.0) and loads by itself on a German site. Every ot
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 
 == Changelog ==
+
+= 0.28.1 =
+* Fix: on themes that build their own single-post templates (Greyd, and theme builders such as Elementor's or Divi's), an event's page could show its text but not the When / Repeats / Where box, and Pro's booking form was missing too. They now appear on those themes as well, once each.
+* New: the `[beacon_event_details]` shortcode prints that box anywhere, for templates that leave the page content out entirely.
 
 = 0.28.0 =
 * New: German translation (de_DE): the calendar views, event pages, the editor and every admin screen. The line that says how an event repeats ("Every week on Monday and Thursday") can now be translated at all; it used to be English only.
