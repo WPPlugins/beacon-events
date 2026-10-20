@@ -458,8 +458,8 @@ msgid "Ticket prices, capacity and the confirmed attendee lists are imported too
 msgstr "Ticketpreise, Kapazität und die Listen der bestätigten Teilnehmer werden mit importiert."
 
 #: includes/class-import.php:143
-msgid "Your tickets and attendee lists stay where they are. Beacon Events Pro ($49 a year) imports them too: ticket price and capacity, every RSVP and every paid attendee."
-msgstr "Deine Tickets und Teilnehmerlisten bleiben, wo sie sind. Beacon Events Pro (49 $ im Jahr) importiert auch sie: Ticketpreis und Kapazität, jede Anmeldung und jeden zahlenden Teilnehmer."
+msgid "Your tickets and attendee lists stay where they are. Beacon Events Pro (from $7 a month) imports them too: ticket price and capacity, every RSVP and every paid attendee."
+msgstr "Deine Tickets und Teilnehmerlisten bleiben, wo sie sind. Beacon Events Pro (ab 7 $ im Monat) importiert auch sie: Ticketpreis und Kapazität, jede Anmeldung und jeden zahlenden Teilnehmer."
 
 #: includes/class-import.php:143
 msgid "About Pro"

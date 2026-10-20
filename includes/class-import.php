@@ -140,7 +140,7 @@ final class Import {
 				if ( has_filter( 'beacon_import_after_event' ) ) {
 					echo '<p class="description">' . esc_html__( 'Ticket prices, capacity and the confirmed attendee lists are imported too.', 'beacon-events' ) . '</p>';
 				} else {
-					echo '<p class="description">' . esc_html__( 'Your tickets and attendee lists stay where they are. Beacon Events Pro ($49 a year) imports them too: ticket price and capacity, every RSVP and every paid attendee.', 'beacon-events' ) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' ) ) . '">' . esc_html__( 'About Pro', 'beacon-events' ) . '</a></p>';
+					echo '<p class="description">' . esc_html__( 'Your tickets and attendee lists stay where they are. Beacon Events Pro (from $7 a month) imports them too: ticket price and capacity, every RSVP and every paid attendee.', 'beacon-events' ) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' ) ) . '">' . esc_html__( 'About Pro', 'beacon-events' ) . '</a></p>';
 				}
 			}
 			if ( ! empty( $d['children'] ) ) {
