@@ -1023,8 +1023,22 @@ final class Views {
 			$tz = new \DateTimeZone( $e['tz'] );
 		} catch ( \Exception $x ) {
 			$tz = self::tz(); }
-		$s    = new \DateTimeImmutable( $e['start'], $tz );
-		$en   = $e['end'] ? new \DateTimeImmutable( $e['end'], $tz ) : null;
+		$s  = new \DateTimeImmutable( $e['start'], $tz );
+		$en = $e['end'] ? new \DateTimeImmutable( $e['end'], $tz ) : null;
+		if ( $e['rrule'] ) {
+			// A series shows its next date (someone looking in October wants the next class, not September's first one);
+			// the Repeats row says how it goes on. A finished series keeps its first date.
+			try {
+				$otz = new \DateTimeZone( $e['tz'] );
+			} catch ( \Exception $x ) {
+				$otz = new \DateTimeZone( 'UTC' ); }
+			foreach ( Events::occurrences_for_edit( $id, 20 ) as $o ) {
+				if ( $o['status'] !== 'cancelled' ) {
+					$s  = ( new \DateTimeImmutable( $o['start'], $otz ) )->setTimezone( $tz );
+					$en = $en ? ( new \DateTimeImmutable( $o['end'], $otz ) )->setTimezone( $tz ) : null;
+					break; }
+			}
+		}
 		$when = $e['all_day'] ? wp_date( get_option( 'date_format' ), $s->getTimestamp(), $tz ) . ( $en && $en->format( 'Y-m-d' ) !== $s->format( 'Y-m-d' ) ? ' – ' . wp_date( get_option( 'date_format' ), $en->getTimestamp(), $tz ) : '' ) : wp_date( get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $s->getTimestamp(), $tz ) . ( $en ? ' – ' . wp_date( $en->format( 'Y-m-d' ) === $s->format( 'Y-m-d' ) ? get_option( 'time_format' ) : get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), $en->getTimestamp(), $tz ) : '' ) . self::zone_label( $s );
 		$rows = '<div class="beacon-detail"><span class="beacon-detail-label">' . esc_html__( 'When', 'beacon-events' ) . '</span> <span class="beacon-detail-value">' . esc_html( $when ) . '</span></div>';
 		if ( $e['rrule'] ) {
