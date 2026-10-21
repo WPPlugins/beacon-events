@@ -313,14 +313,19 @@ final class Views {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only filtering and navigation; nothing changes state
 		if ( filter_var( $a['filters'], FILTER_VALIDATE_BOOLEAN ) ) {
 			$g = fn( string $k ) => isset( $_GET[ $k ] ) ? sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) : '';
-			if ( $g( 'bf_cat' ) ) {
-				$a['category'] = sanitize_title( $g( 'bf_cat' ) ); }
-			if ( $g( 'bf_venue' ) ) {
-				$a['venue'] = sanitize_title( $g( 'bf_venue' ) ); }
+			// A block limited to some categories / venues keeps that limit: the bar narrows inside it, never widens it.
+			$own_cat   = self::slugs( (string) $a['category'] );
+			$own_venue = self::slugs( (string) $a['venue'] );
+			$pick      = sanitize_title( $g( 'bf_cat' ) );
+			if ( $pick && ( ! $own_cat || in_array( $pick, $own_cat, true ) ) ) {
+				$a['category'] = $pick; }
+			$pick = sanitize_title( $g( 'bf_venue' ) );
+			if ( $pick && ( ! $own_venue || in_array( $pick, $own_venue, true ) ) ) {
+				$a['venue'] = $pick; }
 			$a['q'] = $g( 'bf_q' );
 			if ( in_array( $g( 'bf_view' ), array( 'list', 'week', 'month' ), true ) ) {
 				$view = $g( 'bf_view' ); }
-			$bar = self::filter_bar( $a, $view );
+			$bar = self::filter_bar( $a, $view, $own_cat, $own_venue );
 		}
 		// a month grid's day numbers link to that day; ?beacon_day=YYYY-MM-DD switches the same block to the day view
 		$bd = isset( $_GET['beacon_day'] ) ? sanitize_text_field( wp_unslash( $_GET['beacon_day'] ) ) : '';
@@ -347,13 +352,27 @@ final class Views {
 		return $bar . self::list( $a );
 	}
 
-	/** Category / venue selects, a search box and a list/month switch. Plain GET form: works without JavaScript. */
-	private static function filter_bar( array $a, string $view ): string {
+	/**
+	 * Category / venue selects, a search box and a list/month switch. Plain GET form: works without JavaScript.
+	 * $own_cat / $own_venue: the block's own limits. The selects then offer only those categories, and only the venues
+	 * those events use, so a class timetable's bar doesn't list the site's other calendars.
+	 */
+	private static function filter_bar( array $a, string $view, array $own_cat = array(), array $own_venue = array() ): string {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only
 		$cur = fn( string $k ) => isset( $_GET[ $k ] ) ? sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) : '';
 		// phpcs:enable
 		$cats   = get_terms( array( 'taxonomy' => 'beacon_category', 'hide_empty' => true ) );
 		$venues = get_terms( array( 'taxonomy' => 'beacon_venue', 'hide_empty' => true ) );
+		if ( $own_cat && $cats && ! is_wp_error( $cats ) ) {
+			$cats = array_values( array_filter( $cats, fn( $t ) => in_array( $t->slug, $own_cat, true ) ) ); }
+		if ( $own_venue && $venues && ! is_wp_error( $venues ) ) {
+			$venues = array_values( array_filter( $venues, fn( $t ) => in_array( $t->slug, $own_venue, true ) ) );
+		} elseif ( $own_cat ) {
+			$ids    = $cats && ! is_wp_error( $cats ) ? get_objects_in_term( wp_list_pluck( $cats, 'term_id' ), 'beacon_category' ) : array();
+			$used   = $ids && ! is_wp_error( $ids ) ? wp_get_object_terms( array_map( 'intval', $ids ), 'beacon_venue', array( 'fields' => 'ids' ) ) : array();
+			$used   = is_wp_error( $used ) ? array() : array_map( 'intval', $used );
+			$venues = $venues && ! is_wp_error( $venues ) ? array_values( array_filter( $venues, fn( $t ) => in_array( (int) $t->term_id, $used, true ) ) ) : $venues;
+		}
 		$out    = '<form class="beacon-filters" method="get" action="' . esc_url( remove_query_arg( array( 'bf_cat', 'bf_venue', 'bf_q', 'bf_view', 'beacon_month', 'beacon_day', 'beacon_week' ) ) ) . '">';
 		// keep the page's own query (e.g. ?pagename=calendar on plain permalinks)
 		foreach ( wp_parse_args( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_QUERY ) ) as $k => $v ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys/values re-escaped below
@@ -479,8 +498,13 @@ final class Views {
 	}
 
 	/** `category` accepts one slug or several separated by commas; an event matching any of them is shown. */
+	/** "a, b,c" → array( 'a', 'b', 'c' ) as term slugs. */
+	private static function slugs( string $csv ): array {
+		return array_values( array_filter( array_map( 'sanitize_title', array_map( 'trim', explode( ',', $csv ) ) ) ) );
+	}
+
 	private static function filter_terms( array $rows, string $taxonomy, string $csv ): array {
-		$slugs = array_values( array_filter( array_map( 'sanitize_title', array_map( 'trim', explode( ',', $csv ) ) ) ) );
+		$slugs = self::slugs( $csv );
 		if ( ! $slugs ) {
 			return $rows; }
 		return array_values( array_filter( $rows, fn( $r ) => has_term( $slugs, $taxonomy, (int) $r['event_id'] ) ) );
