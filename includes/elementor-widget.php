@@ -32,7 +32,6 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 					'week'  => __( 'Week', 'beacon-events' ),
 					'month' => __( 'Month', 'beacon-events' ),
 					'day'   => __( 'Day', 'beacon-events' ),
-					'map'   => __( 'Map', 'beacon-events' ),
 				),
 			)
 		);
@@ -45,19 +44,8 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'options'   => array(
 					''        => __( 'Grouped by day', 'beacon-events' ),
 					'compact' => __( 'Compact (one line per event)', 'beacon-events' ),
-					'photo'   => __( 'Photo (a card per event)', 'beacon-events' ),
 				),
 				'condition' => array( 'view' => 'list' ),
-			)
-		);
-		$this->add_control(
-			'once',
-			array(
-				'label'       => __( 'Each event once', 'beacon-events' ),
-				'description' => __( 'A repeating event shows only its next date, so a weekly class doesn\'t fill the list.', 'beacon-events' ),
-				'type'        => \Elementor\Controls_Manager::SWITCHER,
-				'default'     => '',
-				'condition'   => array( 'view' => 'list' ),
 			)
 		);
 		$this->add_control(
@@ -120,7 +108,6 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'venue'     => (string) ( $s['venue'] ?? '' ),
 				'organizer' => (string) ( $s['organizer'] ?? '' ),
 				'filters'   => ( $s['filters'] ?? '' ) === 'yes',
-				'once'      => ( $s['once'] ?? '' ) === 'yes',
 			)
 		);
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Views::render() escapes everything it prints

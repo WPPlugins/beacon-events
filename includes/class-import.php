@@ -11,9 +11,6 @@ use Beacon\Import\Source_EVENTON;
 use Beacon\Import\Source_MEC;
 use Beacon\Import\Source_SC;
 use Beacon\Import\Source_ETN;
-use Beacon\Import\Source_EO;
-use Beacon\Import\Source_EP;
-use Beacon\Import\Source_MC;
 use Beacon\Import\Source_TEC;
 use Beacon\Import\Source_WPEM;
 use Beacon\Import\Source_WPEMS;
@@ -56,9 +53,6 @@ final class Import {
 			Source_WPEMS::KEY => Source_WPEMS::class,
 			Source_SC::KEY    => Source_SC::class,
 			Source_ETN::KEY   => Source_ETN::class,
-			Source_EO::KEY    => Source_EO::class,
-			Source_EP::KEY    => Source_EP::class,
-			Source_MC::KEY    => Source_MC::class,
 			Source_CSV::KEY   => Source_CSV::class,
 		);
 	}
@@ -118,36 +112,9 @@ final class Import {
 		}
 		if ( $error ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( $error ) . '</p></div>'; }
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- which undo screen to show; the deleting happens in Import_Undo::handle() behind a nonce
-		$undo = isset( $_GET['undo'] ) ? sanitize_key( wp_unslash( $_GET['undo'] ) ) : '';
-		if ( $undo && isset( self::sources()[ $undo ] ) && Source_CSV::KEY !== $undo ) {
-			$totals = array(
-				'events'  => isset( $_GET['events'] ) ? max( 0, (int) $_GET['events'] ) : 0,
-				'terms'   => isset( $_GET['terms'] ) ? max( 0, (int) $_GET['terms'] ) : 0,
-				'include' => ! empty( $_GET['include'] ),
-			);
-			$step = isset( $_GET['undone'] ) ? 'done' : ( isset( $_GET['undoing'] ) ? 'running' : 'confirm' );
-			Import_Undo::screen( $undo, self::label( $undo ), $step, $totals );
-			if ( 'done' !== $step ) {
-				echo '</div>';
-				return; }
-		}
-		// phpcs:enable
 		$log = get_option( self::OPT_LOG, array() );
 		if ( $done && $log ) {
 			self::report( $log[0] ); }
-		$sharing = Events::sharing_plugin();
-		if ( '' !== $sharing ) {
-			$archive = (string) get_post_type_archive_link( Events::CPT );
-			echo '<div class="notice notice-info inline" style="margin:0 0 1em;max-width:60em"><p>' . esc_html(
-				sprintf(
-					/* translators: 1: the other events plugin, e.g. "The Events Calendar", 2: Beacon's events address while it is active */
-					__( 'While %1$s is active, Beacon\'s events are at %2$s and each event under /beacon-event/, so your visitors keep seeing %1$s\'s own pages while you check the imported ones. When you deactivate %1$s, Beacon moves to /events/ and /event/ by itself, and the old links are redirected.', 'beacon-events' ),
-					$sharing,
-					$archive
-				)
-			) . '</p></div>';
-		}
 		$intro = esc_html__( 'Nothing in the other plugin is changed or deleted. Events, venues, organizers, categories, featured images, timezones and recurring rules are copied over; anything imported earlier is updated, not duplicated. Both plugins can stay active while you check the result.', 'beacon-events' );
 		foreach ( self::sources() as $key => $cls ) {
 			if ( $key === Source_CSV::KEY ) {
@@ -187,7 +154,6 @@ final class Import {
 			echo ' ';
 			submit_button( __( 'Dry run first', 'beacon-events' ), 'secondary', 'dry', false, array( 'title' => __( 'Shows what the import would create, update, skip or simplify, without writing anything.', 'beacon-events' ) ) );
 			echo '</p></form>';
-			Import_Undo::link( $key );
 		}
 		Combine::section();
 		// CSV in
@@ -226,31 +192,19 @@ final class Import {
 		echo ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Download the report, one row per event (CSV)', 'beacon-events' ) . '</a>';
 	}
 
-	/** "2 venues, 1 organizer and 3 categories" with each noun in the right number (it read "1 organizers" before 0.51.0). */
-	private static function terms_line( array $r ): string {
-		$v = (int) ( $r['venues'] ?? 0 );
-		$o = (int) ( $r['organizers'] ?? 0 );
-		$c = (int) ( $r['categories'] ?? 0 );
-		return sprintf(
-			/* translators: 1: "2 venues", 2: "1 organizer", 3: "3 categories" */
-			__( '%1$s, %2$s and %3$s', 'beacon-events' ),
-			sprintf( /* translators: %d: number of venues */ _n( '%d venue', '%d venues', $v, 'beacon-events' ), $v ),
-			sprintf( /* translators: %d: number of organizers */ _n( '%d organizer', '%d organizers', $o, 'beacon-events' ), $o ),
-			sprintf( /* translators: %d: number of categories */ _n( '%d category', '%d categories', $c, 'beacon-events' ), $c )
-		);
-	}
-
 	private static function report( array $r ): void {
 		if ( ! empty( $r['dry'] ) ) {
 			echo '<div class="notice notice-info inline" style="margin:0 0 1em"><p><strong>' . esc_html__( 'Dry run, nothing was written.', 'beacon-events' ) . '</strong> ' . esc_html(
 				sprintf(
-					/* translators: 1: source, 2: "12 events", 3: would update, 4: skipped, 5: "2 venues, 1 organizer and 3 categories", 6: time */
-					__( '%1$s: the import would create %2$s and update %3$d (%4$d skipped), and add %5$s. Checked %6$s.', 'beacon-events' ),
+					/* translators: 1: source, 2: would create, 3: would update, 4: skipped, 5: venues, 6: organizers, 7: categories, 8: time */
+					__( '%1$s: the import would create %2$d events and update %3$d (%4$d skipped), and add %5$d venues, %6$d organizers and %7$d categories. Checked %8$s.', 'beacon-events' ),
 					self::label( (string) ( $r['source'] ?? '' ) ),
-					sprintf( /* translators: %d: number of events */ _n( '%d event', '%d events', (int) $r['created'], 'beacon-events' ), (int) $r['created'] ),
+					$r['created'],
 					$r['updated'],
 					$r['skipped'],
-					self::terms_line( $r ),
+					$r['venues'],
+					$r['organizers'],
+					$r['categories'],
 					$r['finished']
 				)
 			);
@@ -259,15 +213,8 @@ final class Import {
 			$lines = array_merge( array_map( fn( $e ) => __( 'Error:', 'beacon-events' ) . ' ' . $e, $r['errors'] ), $r['notes'] );
 			if ( ! empty( $r['images'] ) ) {
 				$lines[] = sprintf( /* translators: %d: count */ __( '%d featured images would be downloaded.', 'beacon-events' ), $r['images'] ); }
-			if ( ! empty( $r['links'] ) ) {
-				/* translators: %d: number of events */
-				$lines[] = sprintf( _n( '%d event has a website or ticket address; it would become the event\'s "Tickets & info" button.', '%d events have a website or ticket address; it would become each event\'s "Tickets & info" button.', (int) $r['links'], 'beacon-events' ), (int) $r['links'] ); }
-			if ( ! empty( $r['seo'] ) ) {
-				/* translators: %s: SEO plugins with the number of events, e.g. "Yoast SEO (12), Rank Math (3)" */
-				$lines[] = sprintf( __( 'Events with their own SEO title, description or keyword would keep them: %s.', 'beacon-events' ), self::seo_names( $r ) ); }
 			if ( ! empty( $r['extras'] ) ) {
-				/* translators: 1: number of events, 2: field names, e.g. "cost" */
-				$lines[] = sprintf( _n( '%1$d event has fields Beacon doesn\'t show (%2$s); they would be kept in hidden meta (_beacon_import_extra).', '%1$d events have fields Beacon doesn\'t show (%2$s); they would be kept in hidden meta (_beacon_import_extra).', (int) $r['extras'], 'beacon-events' ), (int) $r['extras'], self::extra_names( $r ) ); }
+				$lines[] = sprintf( /* translators: %d: count */ __( '%d events have fields Beacon has no place for yet (cost, website…); they would be kept in hidden meta (_beacon_import_extra).', 'beacon-events' ), $r['extras'] ); }
 			if ( ! empty( $r['tz_fallbacks'] ) ) {
 				$lines[] = sprintf( /* translators: %d: count */ __( '%d events have no usable named timezone; they would get the site timezone.', 'beacon-events' ), $r['tz_fallbacks'] ); }
 			if ( $lines ) {
@@ -279,41 +226,25 @@ final class Import {
 		}
 		echo '<div class="notice notice-success inline" style="margin:0 0 1em"><p>' . esc_html(
 			sprintf(
-				/* translators: 1: source, 2: "12 new events", 3: updated, 4: skipped, 5: "2 venues, 1 organizer and 3 categories", 6: time */
-				__( '%1$s: imported %2$s and updated %3$d (%4$d skipped); %5$s created. Finished %6$s.', 'beacon-events' ),
+				/* translators: 1: source, 2: created, 3: updated, 4: skipped, 5: venues, 6: organizers, 7: categories, 8: time */
+				__( '%1$s: imported %2$d new events and updated %3$d (%4$d skipped); %5$d venues, %6$d organizers and %7$d categories created. Finished %8$s.', 'beacon-events' ),
 				self::label( (string) ( $r['source'] ?? '' ) ),
-				sprintf( /* translators: %d: number of events */ _n( '%d new event', '%d new events', (int) $r['created'], 'beacon-events' ), (int) $r['created'] ),
+				$r['created'],
 				$r['updated'],
 				$r['skipped'],
-				self::terms_line( $r ),
+				$r['venues'],
+				$r['organizers'],
+				$r['categories'],
 				$r['finished']
 			)
 		) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Events::CPT ) ) . '">' . esc_html__( 'See the events', 'beacon-events' ) . '</a>';
 		self::report_link( $r );
 		echo '</p></div>';
-		// The one moment a review ask fits: a move that just worked. One line on this screen, nothing elsewhere.
-		if ( (int) $r['created'] > 0 && empty( $r['errors'] ) ) {
-			$ask = Source_CSV::KEY === ( $r['source'] ?? '' )
-				? __( 'Did the import go smoothly? A short review on wordpress.org helps other sites find Beacon Events.', 'beacon-events' )
-				: sprintf(
-					/* translators: %s: the plugin the events came from, e.g. "The Events Calendar" */
-					__( 'Did the move go smoothly? A short review on wordpress.org helps other sites leaving %s find Beacon Events.', 'beacon-events' ),
-					self::label( (string) ( $r['source'] ?? '' ) )
-				);
-			echo '<p class="beacon-import-review">' . esc_html( $ask ) . ' <a href="https://wordpress.org/support/plugin/beacon-events/reviews/#new-post" target="_blank" rel="noopener">' . esc_html__( 'Write a review', 'beacon-events' ) . '</a></p>';
-		}
 		$lines = array_merge( array_map( fn( $e ) => __( 'Error:', 'beacon-events' ) . ' ' . $e, $r['errors'] ), $r['notes'] );
 		if ( ! empty( $r['tickets'] ) || ! empty( $r['attendees'] ) ) {
 			$lines[] = sprintf( /* translators: 1: ticket count, 2: attendee count */ __( '%1$d events got their tickets and RSVPs; %2$d attendees were brought over.', 'beacon-events' ), (int) ( $r['tickets'] ?? 0 ), (int) ( $r['attendees'] ?? 0 ) ); }
-		if ( ! empty( $r['links'] ) ) {
-			/* translators: %d: number of events */
-			$lines[] = sprintf( _n( '%d event got a "Tickets & info" button from its website or ticket address.', '%d events got a "Tickets & info" button from their website or ticket address.', (int) $r['links'], 'beacon-events' ), (int) $r['links'] ); }
-		if ( ! empty( $r['seo'] ) ) {
-			/* translators: %s: SEO plugins with the number of events, e.g. "Yoast SEO (12), Rank Math (3)" */
-			$lines[] = sprintf( __( 'Events kept their own SEO title, description and keyword: %s.', 'beacon-events' ), self::seo_names( $r ) ); }
 		if ( ! empty( $r['extras'] ) ) {
-			/* translators: 1: number of events, 2: field names, e.g. "cost" */
-			$lines[] = sprintf( _n( '%1$d event had fields Beacon doesn\'t show (%2$s); they were kept in hidden meta (_beacon_import_extra).', '%1$d events had fields Beacon doesn\'t show (%2$s); they were kept in hidden meta (_beacon_import_extra).', (int) $r['extras'], 'beacon-events' ), (int) $r['extras'], self::extra_names( $r ) ); }
+			$lines[] = sprintf( /* translators: %d: count */ __( '%d events had fields Beacon has no place for yet (cost, website…); those values were kept in hidden meta (_beacon_import_extra) and not shown.', 'beacon-events' ), $r['extras'] ); }
 		if ( ! empty( $r['tz_fallbacks'] ) ) {
 			$lines[] = sprintf( /* translators: %d: count */ __( '%d events had no usable named timezone; they were set to the site timezone.', 'beacon-events' ), $r['tz_fallbacks'] ); }
 		if ( $lines ) {
@@ -339,9 +270,6 @@ final class Import {
 			'organizers'   => 0,
 			'categories'   => 0,
 			'extras'       => 0,
-			'extra_keys'   => array(),
-			'links'        => 0,
-			'seo'          => array(),
 			'tz_fallbacks' => 0,
 			'tickets'      => 0,
 			'attendees'    => 0,
@@ -460,10 +388,6 @@ final class Import {
 		if ( ! empty( $state['file'] ) ) {
 			self::untrack_file( $state['file'] );
 			$state['file'] = ''; }
-		if ( empty( $state['dry'] ) && ( (int) $state['created'] + (int) $state['updated'] ) > 0 ) {
-			delete_option( Compat::OPT ); // the old plugin's shortcodes start rendering Beacon views
-			Compat::clear_page_caches();
-		}
 		$log = get_option( self::OPT_LOG, array() );
 		array_unshift( $log, $state );
 		update_option( self::OPT_LOG, array_slice( is_array( $log ) ? $log : array(), 0, 5 ), false );
@@ -628,7 +552,6 @@ final class Import {
 				'online_url' => '',
 				'link'       => '',
 				'link_label' => '',
-				'cost'       => '',
 				'venue'      => null,
 				'organizers' => array(),
 				'categories' => array(),
@@ -706,9 +629,6 @@ final class Import {
 		[ $link, $label ] = self::link_from( $n );
 		update_post_meta( $id, Events::META['link'], $link );
 		update_post_meta( $id, Events::META['link_label'], $label );
-		update_post_meta( $id, Events::META['cost'], self::cost_from( $n ) );
-		if ( array_key_exists( 'details', $n ) ) {
-			Events::save_details( $id, (array) $n['details'] ); } // only sources that have such fields (TEC Pro's Additional Fields, CSV)
 		if ( $n['thumbnail_id'] ) {
 			set_post_thumbnail( $id, (int) $n['thumbnail_id'] );
 		} elseif ( $n['image_url'] && ! has_post_thumbnail( $id ) ) {
@@ -735,13 +655,9 @@ final class Import {
 		}
 		wp_set_object_terms( $id, $cats, 'beacon_category' );
 		if ( ! empty( $n['extra'] ) ) {
-			update_post_meta( $id, '_beacon_import_extra', $n['extra'] ); }
-		self::count_extras( $n, $state );
-		$src_post = self::source_post( $n, $state );
-		if ( $src_post ) {
-			self::count_seo( Seo::copy_from( $src_post, (int) $id ), $state ); } // 0.44.0: the event's own SEO title, description, keyword…
-		if ( ! empty( $n['series'] ) ) {
-			self::remember_series( (string) $n['series'], (int) $id ); }
+			update_post_meta( $id, '_beacon_import_extra', $n['extra'] );
+			++$state['extras'];
+		}
 		if ( $n['note'] ) {
 			$state['notes'][] = sprintf( '"%s" (#%s): %s', $n['title'], $n['src_id'], $n['note'] ); }
 		if ( $data['post_status'] === 'publish' ) {
@@ -756,7 +672,6 @@ final class Import {
 		$filtered = apply_filters( 'beacon_import_after_event', $state, (int) $id, $n );
 		if ( is_array( $filtered ) ) {
 			$state = $filtered; }
-		update_post_meta( $id, Import_Undo::POST_META, time() ); // later edits = changed after the import (see Import_Undo)
 	}
 
 	/**
@@ -830,10 +745,8 @@ final class Import {
 			$cat( (array) $c ); }
 		if ( ! $n['thumbnail_id'] && $n['image_url'] && ! ( $existing && has_post_thumbnail( (int) $existing[0] ) ) ) {
 			++$state['images']; }
-		self::count_extras( $n, $state );
-		$src_post = self::source_post( $n, $state );
-		if ( $src_post ) {
-			self::count_seo( Seo::copy_from( $src_post ), $state ); } // read-only: no target
+		if ( ! empty( $n['extra'] ) ) {
+			++$state['extras']; }
 		if ( $n['note'] ) {
 			$state['notes'][] = sprintf( '"%s" (#%s): %s', $n['title'], $n['src_id'], $n['note'] ); }
 	}
@@ -845,97 +758,8 @@ final class Import {
 	 * Calendar's event website, All-in-One's ticket URL, MEC's "more info", EventON's external link, WP Event Manager's
 	 * registration link). Visitors used these as the "buy tickets" button, so they must survive a migration.
 	 */
-	/**
-	 * Counts what the summary says about a source event's extra fields: whether it got a "Tickets & info" button, and
-	 * which fields Beacon keeps only in hidden meta (the address that became the button is not one of them).
-	 */
-	private static function count_extras( array $n, array &$state ): void {
-		[ $link ] = self::link_from( $n );
-		if ( $link ) {
-			$state['links'] = (int) ( $state['links'] ?? 0 ) + 1; }
-		$left = array();
-		$cost = self::cost_from( $n );
-		foreach ( (array) ( $n['extra'] ?? array() ) as $k => $v ) {
-			if ( is_scalar( $v ) ? '' === trim( (string) $v ) : empty( $v ) ) {
-				continue; }
-			if ( '' !== $cost && in_array( $k, array( 'cost', 'is_free' ), true ) ) {
-				continue; } // 0.49.0: the cost has a field of its own
-			if ( $link && is_string( $v ) && esc_url_raw( trim( $v ) ) === $link ) {
-				continue; }
-			if ( is_string( $v ) && self::is_self_link( $v, (string) ( $n['slug'] ?? '' ), (int) ( $n['src_id'] ?? 0 ) ) ) {
-				continue; } // the event's own old address: nothing was lost
-			$left[] = str_replace( '_', ' ', (string) $k );
-		}
-		if ( $left ) {
-			++$state['extras'];
-			$state['extra_keys'] = array_slice( array_values( array_unique( array_merge( (array) ( $state['extra_keys'] ?? array() ), $left ) ) ), 0, 8 );
-		}
-	}
-
-	/**
-	 * The event's cost as written (0.49.0): the source's own cost when it gives one, else a "cost" kept in its extras
-	 * (Modern Events Calendar, All-in-One Event Calendar), "Free" for an event marked free there.
-	 */
-	public static function cost_from( array $n ): string {
-		$cost = trim( (string) ( $n['cost'] ?? '' ) );
-		if ( '' === $cost ) {
-			$x    = (array) ( $n['extra'] ?? array() );
-			$cost = is_scalar( $x['cost'] ?? null ) ? trim( (string) $x['cost'] ) : '';
-			if ( '' === $cost && ! empty( $x['is_free'] ) ) {
-				$cost = __( 'Free', 'beacon-events' ); }
-		}
-		return mb_substr( sanitize_text_field( $cost ), 0, 100 );
-	}
-
-	/** Sources whose event id (src_id) is the event's own WordPress post; Events Manager and My Calendar pass src_post. */
-	const POST_SOURCES = array( 'tec', 'eventon', 'wpem', 'wpems', 'eventin', 'eventprime', 'eventorganiser', 'sugarcalendar', 'mec', 'ai1ec' );
-
-	/** The old event's WordPress post, for its SEO settings (0 for a CSV row or a source without one). */
-	private static function source_post( array $n, array $state ): int {
-		$id = isset( $n['src_post'] ) ? (int) $n['src_post'] : ( in_array( $state['source'] ?? '', self::POST_SOURCES, true ) ? (int) ( $n['src_id'] ?? 0 ) : 0 );
-		return $id > 0 && get_post_type( $id ) && Events::CPT !== get_post_type( $id ) ? $id : 0;
-	}
-
-	/** Counts, per SEO plugin, the events whose own SEO settings came over (or would, in a dry run). */
-	private static function count_seo( array $names, array &$state ): void {
-		foreach ( $names as $name ) {
-			$state['seo'][ $name ] = (int) ( $state['seo'][ $name ] ?? 0 ) + 1; }
-	}
-
-	/** "Yoast SEO (12), Rank Math (3)" for the summary. */
-	private static function seo_names( array $r ): string {
-		$out = array();
-		foreach ( (array) ( $r['seo'] ?? array() ) as $name => $n ) {
-			$out[] = $name . ' (' . (int) $n . ')'; }
-		return implode( ', ', $out );
-	}
-
-	const OPT_SERIES = 'beacon_tec_series'; // Events Calendar Pro series slug => the Beacon event it became (not autoloaded; read on /series/ 404s only)
-
-	/** Remembers the first imported event of an Events Calendar Pro series, so the old /series/<slug>/ page can redirect to it. */
-	private static function remember_series( string $slug, int $event_id ): void {
-		$slug = sanitize_title( $slug );
-		$map  = (array) get_option( self::OPT_SERIES, array() );
-		if ( '' !== $slug && $event_id && empty( $map[ $slug ] ) ) {
-			$map[ $slug ] = $event_id;
-			update_option( self::OPT_SERIES, $map, false );
-		}
-	}
-
-	/** The leftover field names for the summary; runs saved before 0.28.8 have none recorded. */
-	private static function extra_names( array $r ): string {
-		$k = (array) ( $r['extra_keys'] ?? array() );
-		return $k ? implode( ', ', $k ) : __( 'cost and similar', 'beacon-events' );
-	}
-
 	private static function link_from( array $n ): array {
-		$slug = (string) ( $n['slug'] ?? '' );
-		$src  = (int) ( $n['src_id'] ?? 0 );
-		$ok   = function ( $u ) use ( $slug, $src ) {
-			if ( ! is_string( $u ) || ! preg_match( '#^https?://#i', trim( $u ) ) || self::is_self_link( $u, $slug, $src ) ) {
-				return ''; }
-			return esc_url_raw( trim( $u ) );
-		};
+		$ok = fn( $u ) => is_string( $u ) && preg_match( '#^https?://#i', trim( $u ) ) ? esc_url_raw( trim( $u ) ) : '';
 		if ( $ok( $n['link'] ?? '' ) ) {
 			return array( $ok( $n['link'] ), sanitize_text_field( (string) ( $n['link_label'] ?? '' ) ) ); }
 		$x = (array) ( $n['extra'] ?? array() );
@@ -950,60 +774,6 @@ final class Import {
 				return array( $ok( $x[ $k ] ), $label ); }
 		}
 		return array( '', '' );
-	}
-
-	/**
-	 * True when $url is this site's own address for the event: EventON's "Open Event Page" setting saves the event's
-	 * permalink as its link, and other plugins' website fields sometimes hold it too. As a "Tickets & info" button it
-	 * only sends visitors back to the page they are on (On Rotation, 2026-10-29: 307 of 366 imported events).
-	 * Same host (www or not) and either the slug as the last path part (a date, number or "all" after it allowed, for
-	 * per-date pages), ?p= / ?page_id= equal to the source id, or a query value equal to the slug (?ajde_events=slug).
-	 */
-	public static function is_self_link( string $url, string $slug, int $src_id = 0 ): bool {
-		$u    = wp_parse_url( trim( $url ) );
-		$home = wp_parse_url( home_url( '/' ) );
-		$host = fn( $a ) => is_array( $a ) ? preg_replace( '/^www\./', '', strtolower( (string) ( $a['host'] ?? '' ) ) ) : '';
-		if ( '' === $host( $u ) || $host( $u ) !== $host( $home ) ) {
-			return false; }
-		$slug  = strtolower( $slug );
-		$parts = array_values( array_filter( explode( '/', (string) ( $u['path'] ?? '' ) ), 'strlen' ) );
-		if ( count( $parts ) > 1 && preg_match( '/^(\d{4}-\d{2}-\d{2}|\d+|all)$/', (string) end( $parts ) ) ) {
-			array_pop( $parts ); }
-		if ( '' !== $slug && $parts && strtolower( rawurldecode( (string) end( $parts ) ) ) === $slug ) {
-			return true; }
-		parse_str( (string) ( $u['query'] ?? '' ), $q );
-		foreach ( $q as $k => $v ) {
-			if ( ! is_string( $v ) ) {
-				continue; }
-			if ( $src_id && in_array( $k, array( 'p', 'page_id', 'post' ), true ) && (int) $v === $src_id ) {
-				return true; }
-			if ( '' !== $slug && strtolower( $v ) === $slug ) {
-				return true; }
-		}
-		return false;
-	}
-
-	/**
-	 * One-time clean-up on the update to 0.29.4: imported events whose "Tickets & info" link is the event's own old
-	 * address lose it (link and label). Only events an importer made (their uid starts with a source key), so a link
-	 * someone typed in by hand is never touched. Returns how many were cleared.
-	 */
-	public static function drop_self_links(): int {
-		global $wpdb;
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT p.ID, p.post_name, l.meta_value AS link, u.meta_value AS uid FROM %i p JOIN %i l ON l.post_id = p.ID AND l.meta_key = %s JOIN %i u ON u.post_id = p.ID AND u.meta_key = %s WHERE p.post_type = %s AND l.meta_value <> %s', $wpdb->posts, $wpdb->postmeta, Events::META['link'], $wpdb->postmeta, '_beacon_uid', Events::CPT, '' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$keys = implode( '|', array_map( 'preg_quote', array_keys( self::sources() ) ) );
-		$n    = 0;
-		foreach ( (array) $rows as $r ) {
-			if ( ! preg_match( '/^(' . $keys . ')-(.+)$/', (string) $r->uid, $m ) ) {
-				continue; }
-			$src = ctype_digit( $m[2] ) ? (int) $m[2] : 0;
-			if ( self::is_self_link( (string) $r->link, (string) $r->post_name, $src ) ) {
-				update_post_meta( (int) $r->ID, Events::META['link'], '' );
-				update_post_meta( (int) $r->ID, Events::META['link_label'], '' );
-				++$n;
-			}
-		}
-		return $n;
 	}
 
 	/** "2026-10-06 18:00:00" → "2026-10-06 18:00"; anything else → "". */
@@ -1113,12 +883,10 @@ final class Import {
 			}
 			$term_id = (int) $r['term_id'];
 			++$state['venues'];
-			update_term_meta( $term_id, Import_Undo::TERM_META, $state['source'] );
 		}
 		$addr = trim( (string) ( $v['address'] ?? '' ) );
 		if ( $addr && ! get_term_meta( $term_id, 'beacon_address', true ) ) {
 			update_term_meta( $term_id, 'beacon_address', sanitize_text_field( $addr ) ); }
-		self::contact_meta( $term_id, $v );
 		if ( ! empty( $v['src_id'] ) ) {
 			update_term_meta( $term_id, '_beacon_' . $state['source'] . '_id', (int) $v['src_id'] ); }
 		return $term_id;
@@ -1139,32 +907,10 @@ final class Import {
 			}
 			$term_id = (int) $r['term_id'];
 			++$state['organizers'];
-			update_term_meta( $term_id, Import_Undo::TERM_META, $state['source'] );
 		}
 		if ( ! empty( $o['src_id'] ) ) {
 			update_term_meta( $term_id, '_beacon_' . $state['source'] . '_id', (int) $o['src_id'] ); }
-		self::contact_meta( $term_id, $o );
-		$about = trim( (string) ( $o['description'] ?? '' ) );
-		$had   = get_term_field( 'description', $term_id, 'beacon_organizer', 'raw' );
-		if ( '' !== $about && ! is_wp_error( $had ) && '' === trim( (string) $had ) ) {
-			wp_update_term( $term_id, 'beacon_organizer', array( 'description' => wp_kses_post( $about ) ) ); }
 		return $term_id;
-	}
-
-	/**
-	 * A venue's or organizer's phone, email and website from the old plugin (0.50.0), each only where the term has none
-	 * yet, so a re-import or a second source never overwrites what the site already filled in.
-	 */
-	private static function contact_meta( int $term_id, array $c ): void {
-		$clean = array(
-			Views::META_PHONE   => sanitize_text_field( (string) ( $c['phone'] ?? '' ) ),
-			Views::META_EMAIL   => sanitize_email( (string) ( $c['email'] ?? '' ) ),
-			Views::META_WEBSITE => Events::sanitize_url( (string) ( $c['website'] ?? '' ) ),
-		);
-		foreach ( $clean as $key => $value ) {
-			if ( '' !== $value && '' === (string) get_term_meta( $term_id, $key, true ) ) {
-				update_term_meta( $term_id, $key, $value ); }
-		}
 	}
 
 	/** Nested source category → beacon_category term, parents first. Same-name terms under the same parent are reused. */
@@ -1191,7 +937,6 @@ final class Import {
 			}
 			$id = (int) $r['term_id'];
 			++$state['categories'];
-			update_term_meta( $id, Import_Undo::TERM_META, $state['source'] );
 		}
 		$hex = ! empty( $c['color'] ) ? sanitize_hex_color( (string) $c['color'] ) : '';
 		if ( $hex && ! get_term_meta( $id, 'beacon_color', true ) ) {
@@ -1242,53 +987,13 @@ final class Import {
 		if ( $home !== '' && strpos( $path . '/', $home . '/' ) === 0 ) {
 			$path = trim( (string) substr( $path, strlen( $home ) ), '/' ); }
 		$to = '';
-		// Links handed out while another events plugin still held /event/ and /events/ (Beacon was at /beacon-event/…):
-		// once Beacon has its own addresses back, send them there, query string and all.
-		$bases = Events::bases();
-		$keys  = array_flip( Events::DEFAULT_BASES ); // 'event-category' => 'category', …
-		if ( preg_match( '#^beacon-(event-category|events|event|venue|organizer)(/.*)?$#', $path, $m ) && $bases[ $keys[ $m[1] ] ] === $m[1] ) {
-			$to = add_query_arg( urlencode_deep( wp_unslash( $_GET ) ), home_url( user_trailingslashit( $m[1] . ( $m[2] ?? '' ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- carried over as is
-			wp_safe_redirect( $to, 301 );
-			exit;
-		}
-		// The reverse: something else took /event/ (or /venue/ …) after links to Beacon's pages were handed out there.
-		// Its own pages still answer; an address it doesn't know (a 404) goes to the Beacon page with that name, if any.
-		if ( is_404() && preg_match( '#^(event|event-category|venue|organizer)/([^/]+)/?$#', $path, $m ) && $bases[ $keys[ $m[1] ] ] !== $m[1] ) {
-			$slug = sanitize_title( $m[2] );
-			if ( 'event' === $m[1] ) {
-				$p  = get_page_by_path( $slug, OBJECT, Events::CPT );
-				$to = $p && 'publish' === $p->post_status ? (string) get_permalink( $p ) : '';
-			} else {
-				$tax  = array(
-					'event-category' => 'beacon_category',
-					'venue'          => 'beacon_venue',
-					'organizer'      => 'beacon_organizer',
-				)[ $m[1] ];
-				$term = get_term_by( 'slug', $slug, $tax );
-				$link = $term ? get_term_link( $term ) : '';
-				$to   = is_string( $link ) ? $link : '';
-			}
-			if ( $to ) {
-				wp_safe_redirect( $to, 301 );
-				exit;
-			}
-		}
 		// Not only on a 404: Events Manager leaves placeholder pages named "events" / "locations" behind, which make
 		// WordPress answer these URLs with something other than a 404. A redirect happens only when the target exists.
-		if ( preg_match( '#^events/categor(?:y|ies)/([^/]+)#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && ! class_exists( 'EM_Event' ) && ! defined( 'EVENT_ORGANISER_VER' ) ) {
+		if ( preg_match( '#^events/categor(?:y|ies)/([^/]+)#', $path, $m ) && ! class_exists( 'Tribe__Events__Main' ) && ! class_exists( 'EM_Event' ) ) {
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
-		} elseif ( ! function_exists( 'mc_get_version' ) && ( $to = self::mc_redirect( $path ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.Found,Squiz.PHP.DisallowMultipleAssignments.FoundInControlStructure
-			// My Calendar: ?mc_id=<date> links on any page, and on a 404 its /mc-events/, /mc-locations/, /mc-event-category/ pages
-		} elseif ( ! defined( 'EVENTPRIME_VERSION' ) && ( $to = self::ep_redirect( $path ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.Found,Squiz.PHP.DisallowMultipleAssignments.FoundInControlStructure
-			// EventPrime: ?event= / ?venue= / ?organizer= / ?event_type= links on its calendar pages, and a further date's own
-			// /event/<slug>/ (its SEO addresses otherwise already match Beacon's /event/, /venue/, /organizer/)
-		} elseif ( ! defined( 'EVENT_ORGANISER_VER' ) && is_404() && is_array( $eo = get_option( Source_EO::OPT_LINKS ) ) && ( $to = self::eo_redirect( $path, $eo ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.Found,Squiz.PHP.DisallowMultipleAssignments.FoundInControlStructure
-			// Event Organiser: /events/event/<slug>/, /events/venue/<slug>/, its categories, tags and date archives (its URL
-			// bases as recorded at import); looked up only on a 404 after an Event Organiser import, so other sites pay nothing
-		} elseif ( preg_match( '#^(?:event|' . preg_quote( Events::bases()['event'], '#' ) . ')/([^/]+)/?$#', $path, $m ) && is_404() && ( $series = Combine::series_for_slug( sanitize_title( $m[1] ) ) ) ) {
-			// a single copy that was combined into a repeating event, at /event/ or at Beacon's own base while another calendar
-			// plugin holds /event/ (/beacon-event/); links from emails keep their query (a cancel or payment-return link carries
-			// its token there)
+		} elseif ( preg_match( '#^event/([^/]+)/?$#', $path, $m ) && is_404() && ( $series = Combine::series_for_slug( sanitize_title( $m[1] ) ) ) ) {
+			// a single copy that was combined into a repeating event; links from emails keep their query (a cancel or
+			// payment-return link carries its token there)
 			$to = (string) get_permalink( $series );
 			if ( $_GET ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- passed on unchanged to the same site
 				$to = add_query_arg( urlencode_deep( map_deep( wp_unslash( $_GET ), 'sanitize_text_field' ) ), $to ); } // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1320,10 +1025,6 @@ final class Import {
 			$to = 'category' === $m[1] ? self::term_link_by_slug( 'beacon_category', sanitize_title( $m[2] ) ) : self::calendar_url();
 		} elseif ( ! class_exists( 'Wpeventin' ) && is_404() && preg_match( '#^etn/?$#', $path ) ) {
 			$to = self::calendar_url();
-		} elseif ( preg_match( '#^series/([^/]+)/?$#', $path, $m ) && ! class_exists( 'Tribe__Events__Pro__Main' ) && is_404() && ( $series_map = (array) get_option( self::OPT_SERIES, array() ) ) ) {
-			// Events Calendar Pro's series pages: the event that series became, else the calendar
-			$series_id = (int) ( $series_map[ sanitize_title( $m[1] ) ] ?? 0 );
-			$to        = $series_id && 'publish' === get_post_status( $series_id ) ? get_permalink( $series_id ) : self::calendar_url();
 		} elseif ( preg_match( '#^locations/([^/]+)/?$#', $path, $m ) && ! class_exists( 'EM_Location' ) ) {
 			$to = self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) );
 		} elseif ( preg_match( '#^events/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'page', 'feed' ), true ) && ! class_exists( 'EM_Event' ) && ! is_singular( array( 'mec-events', 'ajde_events', 'tp_event', 'sc_event' ) ) ) {
@@ -1340,8 +1041,8 @@ final class Import {
 			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
 			if ( $p && $p->post_status === 'publish' ) {
 				$to = (string) get_permalink( $p ); }
-		} elseif ( ! class_exists( 'WP_Event_Manager' ) && ! class_exists( 'EventON' ) && ! defined( 'EVENTPRIME_VERSION' ) && preg_match( '#^event-type(?:_\d+)?/([^/]+)#', $path, $m ) ) {
-			// WP Event Manager / EventON / EventPrime event types were imported as categories
+		} elseif ( ! class_exists( 'WP_Event_Manager' ) && ! class_exists( 'EventON' ) && preg_match( '#^event-type(?:_\d+)?/([^/]+)#', $path, $m ) ) {
+			// WP Event Manager / EventON event types were imported as categories
 			$to = self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) );
 		} elseif ( ! class_exists( 'EventON' ) && preg_match( '#^event-(location|organizer)/([^/]+)#', $path, $m ) ) {
 			$to = self::term_link_by_slug( 'location' === $m[1] ? 'beacon_venue' : 'beacon_organizer', sanitize_title( $m[2] ) );
@@ -1370,88 +1071,6 @@ final class Import {
 		}
 	}
 
-	/** Where an old My Calendar link goes after a My Calendar import; '' when it isn't one (or nothing matches). */
-	private static function mc_redirect( string $path ): string {
-		$raw = isset( $_GET['mc_id'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['mc_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only lookup of where an old link now lives
-		$occ = '' !== $raw && ctype_digit( $raw ) ? (int) $raw : 0;
-		if ( ! $occ && ! is_404() ) {
-			return ''; }
-		$bases = get_option( Source_MC::OPT_LINKS );
-		if ( ! is_array( $bases ) ) {
-			return ''; }
-		if ( $occ ) {
-			$src   = Source_MC::event_of_occurrence( $occ );
-			$found = $src ? get_posts( array( 'post_type' => Events::CPT, 'post_status' => 'publish', 'numberposts' => 1, 'fields' => 'ids', 'meta_key' => '_beacon_uid', 'meta_value' => Source_MC::KEY . '-' . $src ) ) : array(); // phpcs:ignore WordPress.DB.SlowDBQuery -- only for an old My Calendar link
-			return $found ? (string) get_permalink( (int) $found[0] ) : '';
-		}
-		$q = fn( string $k ) => preg_quote( trim( (string) ( $bases[ $k ] ?? '' ), '/' ), '#' );
-		if ( '' !== $q( 'event' ) && preg_match( '#^' . $q( 'event' ) . '/([^/]+)/?$#', $path, $m ) ) {
-			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
-			return $p && 'publish' === $p->post_status ? (string) get_permalink( $p ) : '';
-		}
-		if ( '' !== $q( 'location' ) && preg_match( '#^' . $q( 'location' ) . '/([^/]+)#', $path, $m ) ) {
-			return self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) ); }
-		if ( preg_match( '#^mc-event-category/([^/]+)#', $path, $m ) ) {
-			return self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) ); }
-		return '';
-	}
-
-	/** Where an old EventPrime link goes after an EventPrime import; '' when it isn't one (or nothing matches). */
-	private static function ep_redirect( string $path ): string {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only lookup of where an old link now lives
-		$q     = array_intersect_key( wp_unslash( $_GET ), array_flip( array( 'event', 'venue', 'organizer', 'event_type' ) ) );
-		$child = is_404() && preg_match( '#^event/([^/]+)/?$#', $path, $m ) ? sanitize_title( $m[1] ) : '';
-		if ( ( ! $q && '' === $child ) || ! get_option( Source_EP::OPT_LINKS ) ) {
-			return ''; }
-		$event = function ( int $src ) {
-			$found = get_posts( array( 'post_type' => Events::CPT, 'post_status' => 'publish', 'numberposts' => 1, 'fields' => 'ids', 'meta_key' => '_beacon_uid', 'meta_value' => Source_EP::KEY . '-' . Source_EP::parent_of( $src ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- only for an old EventPrime link
-			return $found ? (string) get_permalink( (int) $found[0] ) : '';
-		};
-		$term  = function ( string $tax, int $src ) {
-			$found = get_terms( array( 'taxonomy' => $tax, 'hide_empty' => false, 'number' => 1, 'meta_key' => '_beacon_' . Source_EP::KEY . '_id', 'meta_value' => $src ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- only for an old EventPrime link
-			$link  = $found && ! is_wp_error( $found ) ? get_term_link( $found[0] ) : '';
-			return is_string( $link ) ? $link : '';
-		};
-		foreach ( $q as $k => $v ) {
-			if ( ! is_string( $v ) || ! ctype_digit( $v ) ) {
-				continue; }
-			if ( 'event' === $k ) {
-				$to = $event( (int) $v );
-			} elseif ( 'venue' === $k ) {
-				$to = $term( 'beacon_venue', (int) $v );
-			} elseif ( 'organizer' === $k ) {
-				$to = $term( 'beacon_organizer', (int) $v );
-			} else {
-				$c  = self::term_chain( (int) $v, 'em_event_type' );
-				$to = $c ? self::term_link_by_slug( 'beacon_category', sanitize_title( $c['slug'] ) ) : '';
-			}
-			if ( $to ) {
-				return $to; }
-		}
-		if ( '' !== $child ) {
-			$src = get_posts( array( 'name' => $child, 'post_type' => Source_EP::CPT, 'post_status' => 'any', 'numberposts' => 1 ) );
-			if ( $src && $src[0]->post_parent ) {
-				return $event( (int) $src[0]->ID ); }
-		}
-		return '';
-	}
-
-	/** Where an old Event Organiser address goes, given its URL bases; '' when nothing matches. */
-	private static function eo_redirect( string $path, array $bases ): string {
-		$q = fn( string $k ) => preg_quote( trim( (string) ( $bases[ $k ] ?? '' ), '/' ), '#' );
-		if ( '' !== $q( 'event' ) && preg_match( '#^' . $q( 'event' ) . '/([^/]+)/?$#', $path, $m ) && ! in_array( $m[1], array( 'on', 'page', 'feed' ), true ) ) {
-			$p = get_page_by_path( sanitize_title( $m[1] ), OBJECT, Events::CPT );
-			return $p && 'publish' === $p->post_status ? (string) get_permalink( $p ) : '';
-		}
-		if ( '' !== $q( 'venue' ) && preg_match( '#^' . $q( 'venue' ) . '/([^/]+)#', $path, $m ) ) {
-			return self::term_link_by_slug( 'beacon_venue', sanitize_title( $m[1] ) ); }
-		if ( '' !== $q( 'category' ) && preg_match( '#^' . $q( 'category' ) . '/([^/]+)#', $path, $m ) ) {
-			return self::term_link_by_slug( 'beacon_category', sanitize_title( $m[1] ) ); }
-		if ( ( '' !== $q( 'event' ) && preg_match( '#^' . $q( 'event' ) . '(?:/on/.*|/page/\d+)?/?$#', $path ) ) || ( '' !== $q( 'tag' ) && preg_match( '#^' . $q( 'tag' ) . '/#', $path ) ) ) {
-			return self::calendar_url(); } // its events archive, day/month archives and tag pages
-		return '';
-	}
-
 	/** The calendar page made from the Events screen, when there is one; else the events archive. */
 	private static function calendar_url(): string {
 		$page = (int) get_option( 'beacon_calendar_page', 0 );
@@ -1469,7 +1088,7 @@ final class Import {
 	private static function term_link_by_slug( string $taxonomy, string $slug ): string {
 		$term = get_term_by( 'slug', $slug, $taxonomy );
 		if ( ! $term ) {
-			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_wpems_slug', '_beacon_sugarcalendar_slug', '_beacon_eventin_slug', '_beacon_eventorganiser_slug', '_beacon_eventprime_slug', '_beacon_mycalendar_slug', '_beacon_csv_slug' ) as $key ) {
+			foreach ( array( '_beacon_tec_slug', '_beacon_em_slug', '_beacon_ai1ec_slug', '_beacon_mec_slug', '_beacon_wpem_slug', '_beacon_eventon_slug', '_beacon_wpems_slug', '_beacon_sugarcalendar_slug', '_beacon_eventin_slug', '_beacon_csv_slug' ) as $key ) {
 				$found = get_terms(
 					array(
 						'taxonomy'   => $taxonomy,
