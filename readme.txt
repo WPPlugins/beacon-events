@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.28.6
+Stable tag: 0.28.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,7 +90,7 @@ Next, in this order: a CSV import for attendees, per-event reminder settings, an
 Yes. That's the point.
 
 = How is Beacon Events different from The Events Calendar? =
-Recurring events and a week view: free here. In The Events Calendar the free version has month, list and day views, and recurring events and the other views come with a paid plan; the cheapest, Essentials, was $259 a year when we checked in September 2026. Tickets: Beacon Events Pro is $7 a month or $49 a year and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
+Recurring events and a week view: free here. In The Events Calendar the free version has month, list and day views, and recurring events and the other views come with a paid plan; the cheapest is now Pro at $399 a year (liquidweb.com, checked October 2026; the $259 Essentials plan is gone). Tickets: Beacon Events Pro is $7 a month or $49 a year and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
 
 What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including photo and map (Beacon has list, week, month and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Meetup and Eventbrite events. If you rely on those, stay where you are.
 
@@ -103,6 +103,10 @@ Yes. Every month view has a "Print this month" link under the grid. It opens tha
 = Can I show a weekly class schedule (timetable)? =
 
 Yes. Put the Events block on a page and choose **Week**, or use `[beacon_events view="week"]`. Each day of the week gets a column with its classes in time order, all-day events first; on a phone, or in a narrow column, the days stack into rows and empty days are hidden. Enter each class once as a repeating event ("every Monday and Thursday at 6 pm"), cancel a holiday or move one class without touching the rest, and add `filters="1"` so visitors can pick a category (yoga, spin, kids) or a studio. Each class can carry a "Book" button to the booking system you already use.
+
+On block themes such as Twenty Twenty-Five, set the block to **Wide width** so all seven days fit side by side. The whole thing in 90 seconds:
+
+https://www.youtube.com/watch?v=86vlAmBedcg
 
 = Can people sign up for gym, yoga or fitness classes? =
 
@@ -207,6 +211,11 @@ German is included (since 0.28.0) and loads by itself on a German site. Every ot
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.28.7 =
+* The Events block can be set to Wide or Full width. On block themes such as Twenty Twenty-Five the normal content column is too narrow for the week view, so a class timetable showed one row per day even on a computer; at Wide width it is a proper 7-day timetable.
+* Fix: in the block editor the Events block's preview was unstyled on current WordPress (the editor runs in a frame that didn't get the plugin's stylesheet). The preview now looks like the page.
+* The block's description and filter bar setting mention the week and day views.
+
 = 0.28.6 =
 * After you add your first event, the Events screen keeps a one-line offer to create a calendar page until you have one (or click "No thanks"). Before, the getting-started box disappeared with your first event and took that button with it. A page that already shows the Beacon Events block or shortcode counts as having one.
 
@@ -233,12 +242,5 @@ German is included (since 0.28.0) and loads by itself on a German site. Every ot
 = 0.28.1 =
 * Fix: on themes that build their own single-post templates (Greyd, and theme builders such as Elementor's or Divi's), an event's page could show its text but not the When / Repeats / Where box, and Pro's booking form was missing too. They now appear on those themes as well, once each.
 * New: the `[beacon_event_details]` shortcode prints that box anywhere, for templates that leave the page content out entirely.
-
-= 0.28.0 =
-* New: German translation (de_DE): the calendar views, event pages, the editor and every admin screen. The line that says how an event repeats ("Every week on Monday and Thursday") can now be translated at all; it used to be English only.
-* Fix: the Time zone field in the block editor saved "Africa/Abidjan", the first zone in its list, when you clicked into it and pressed Enter. The event then showed "19:00 GMT" and its times were off in Google Calendar and search results. The list now starts with the site's own time zone, and an event set to a different zone says so under the field. Found on a real site; check your events' time zones if you saw a zone name next to a time.
-
-= 0.27.0 =
-* New: a per-event import report. After a dry run or an import, Events → Import / Export offers a CSV with one row per event (created, updated or skipped and why, errors, the new event ID, dates and repeat rule), and `wp beacon import <source> --report=file.csv` writes the same file. Also asked for on Reddit.
 
 Earlier versions are listed in changelog.txt in the plugin folder.
