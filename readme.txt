@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.29.2
+Stable tag: 0.29.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -205,6 +205,10 @@ Yes, with Beacon Events Pro, as an Eventbrite alternative for tickets you sell f
 = What's in the paid version? =
 Tickets and RSVPs with card payments, attendee export, and priority support. You can try it free for 14 days without a card. Nothing in the free version moves behind a paywall.
 
+= Every event page says "Page not found" =
+
+WordPress keeps a saved list of link rules, and sometimes another plugin, a cache or a site move saves it without Beacon's. Since 0.29.3 Beacon rebuilds it by itself the next time someone opens an event. On older versions, or if it keeps happening, go to Settings → Permalinks and click Save Changes (no need to change anything). If event pages still 404 after that, another plugin is using /event/ for its own pages.
+
 = My theme's event page doesn't show the date, place or booking form =
 
 Some themes and theme builders draw single pages with their own template. Since 0.28.1 Beacon adds its When / Where box (and Pro's booking form) there too. If your template leaves the page content out entirely, put the `[beacon_event_details]` shortcode in it (and `[beacon_rsvp]` for Pro's booking form).
@@ -224,6 +228,9 @@ German is included (since 0.28.0) and loads by itself on a German site. Every ot
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.29.3 =
+* Fix: event pages could all show "Page not found" when the link rules WordPress keeps had been saved without Beacon's (reported after a move from EventON). Beacon now notices on the next visit to an event, venue or calendar page and puts its links back, at most once an hour. Before, the only fix was Settings → Permalinks → Save Changes.
+
 = 0.29.2 =
 * Beacon Events Pro can now also be bought once, with no renewal: $149 for one site or $299 for up to five. The Pro page lists it next to the monthly and yearly prices.
 
@@ -247,16 +254,5 @@ German is included (since 0.28.0) and loads by itself on a German site. Every ot
 
 = 0.28.6 =
 * After you add your first event, the Events screen keeps a one-line offer to create a calendar page until you have one (or click "No thanks"). Before, the getting-started box disappeared with your first event and took that button with it. A page that already shows the Beacon Events block or shortcode counts as having one.
-
-= 0.28.5 =
-* Fix: an all-day event that repeats ended at 00:59 the next day on the date the clocks go forward, so that date showed two days on its page, in the .ics feed and in search results. All-day dates now keep their own day.
-* Fix: "Remove sample events" deleted a sample you had edited to make your own. An edited sample now stays (also ones edited before this update), and a copy made with Duplicate is never treated as a sample, an import or a combined event.
-* Fix: "Delete all data on uninstall" left venues, categories and organizers behind, and events in the trash. They are removed now.
-* Fix: a Google or iCal feed could save a venue's address on the wrong venue.
-* Fix: a yearly event on February 29 moved to March 1 in other years. It now happens only in leap years, as calendar apps do.
-* Fix: a start or end date that isn't a real date, saved by another tool over the REST API, made the event's page fail to load. Such a value now counts as no date.
-* Fix: a dry run of the All-in-One Event Calendar or Modern Events Calendar import saved a setting although a dry run writes nothing.
-* The uploaded file of a CSV import that was never finished is deleted after a day, and uploads get a name nobody can guess.
-* The repeat summary in the block editor ("Every week on Tuesday and Thursday") and the weekday and "Monthly on" choices are now in your language, and the editor panel uses the current WordPress editor APIs (no more deprecation notices in the browser console on WordPress 6.6 and later).
 
 Older versions: see changelog.txt in the plugin folder.
