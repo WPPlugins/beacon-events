@@ -32,7 +32,6 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 					'week'  => __( 'Week', 'beacon-events' ),
 					'month' => __( 'Month', 'beacon-events' ),
 					'day'   => __( 'Day', 'beacon-events' ),
-					'map'   => __( 'Map', 'beacon-events' ),
 				),
 			)
 		);
@@ -45,7 +44,6 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'options'   => array(
 					''        => __( 'Grouped by day', 'beacon-events' ),
 					'compact' => __( 'Compact (one line per event)', 'beacon-events' ),
-					'photo'   => __( 'Photo (a card per event)', 'beacon-events' ),
 				),
 				'condition' => array( 'view' => 'list' ),
 			)

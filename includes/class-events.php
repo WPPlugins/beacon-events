@@ -19,14 +19,11 @@ final class Events {
 		'overrides'  => '_beacon_overrides',
 		'link'       => '_beacon_link',        // "Tickets & info" button: an outside ticket page (Eventbrite, Square…) or website
 		'link_label' => '_beacon_link_label',
-		'cost'       => '_beacon_cost',        // what it costs, as written: "$15", "Free", "$10 – $20" (0.49.0)
-		'details'    => '_beacon_details',     // more rows for the event page: JSON [{"label":"Caller","value":"Lea Smith"}] (0.53.0)
 	);
 	const HORIZON = '_beacon_horizon';              // last date a series was materialised to (Y-m-d)
 	const REFRESH = 'beacon_refresh_occurrences';   // daily: keeps every open-ended series two years ahead
 	const HEAL    = 'beacon_rules_heal';            // transient: Beacon rebuilt lost rewrite rules recently, wait
 	const BASES   = 'beacon_url_bases';             // the address bases the saved rewrite rules were built with
-	const DATE_VAR = 'beacon_date';                 // /event/<name>/<Y-m-d>/: one date of a repeating event (its own page)
 	const TAKEN   = 'beacon_url_taken';             // { sig, keys }: DEFAULT_BASES keys something else answers (see check_taken)
 
 	/** @var bool The stored check is missing or was made with other plugins or another theme active. */
@@ -41,10 +38,6 @@ final class Events {
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
-		add_filter( 'query_vars', fn( $v ) => array_merge( (array) $v, array( self::DATE_VAR ) ) );
-		add_action( 'template_redirect', array( __CLASS__, 'date_page_redirect' ), 8 );
-		// WordPress would otherwise send /event/<name>/<date>/ back to the event's own address
-		add_filter( 'redirect_canonical', fn( $to ) => ( is_singular( self::CPT ) && '' !== (string) get_query_var( self::DATE_VAR ) ) ? false : $to );
 		add_action( 'admin_init', array( __CLASS__, 'check_taken' ) );
 		add_action( 'save_post_page', array( __CLASS__, 'check_taken' ), 20 );
 		add_action( 'deleted_post', fn( $id, $post = null ) => $post && 'page' === $post->post_type && self::check_taken(), 10, 2 );
@@ -262,9 +255,6 @@ final class Events {
 					'slug'       => $bases['event'],
 					'with_front' => false,
 				),
-				// edit_beacon_events …: every role keeps what it has with posts (Roles::fill), and the Event organizer role can manage events only
-				'capability_type' => array( 'beacon_event', 'beacon_events' ),
-				'map_meta_cap'    => true,
 				'menu_icon'     => 'dashicons-calendar-alt',
 				'menu_position' => 20,
 				'show_in_rest'  => true,
@@ -276,7 +266,6 @@ final class Events {
 			self::CPT,
 			array(
 				'label'        => __( 'Event Categories', 'beacon-events' ),
-				'capabilities' => array( 'assign_terms' => 'edit_beacon_events' ),
 				'hierarchical' => true,
 				'show_in_rest' => true,
 				'rewrite'      => array( 'slug' => $bases['category'] ),
@@ -287,7 +276,6 @@ final class Events {
 			self::CPT,
 			array(
 				'label'        => __( 'Venues', 'beacon-events' ),
-				'capabilities' => array( 'assign_terms' => 'edit_beacon_events' ),
 				'hierarchical' => false,
 				'show_in_rest' => true,
 				'rewrite'      => array( 'slug' => $bases['venue'] ),
@@ -298,14 +286,11 @@ final class Events {
 			self::CPT,
 			array(
 				'label'        => __( 'Organizers', 'beacon-events' ),
-				'capabilities' => array( 'assign_terms' => 'edit_beacon_events' ),
 				'hierarchical' => false,
 				'show_in_rest' => true,
 				'rewrite'      => array( 'slug' => $bases['organizer'] ),
 			)
 		);
-		// One date of a repeating event on its own page, ahead of the post type's attachment rules for /event/<name>/<x>/.
-		add_rewrite_rule( '^' . preg_quote( $bases['event'], '#' ) . '/([^/]+)/(\d{4}-\d{2}-\d{2})/?$', 'index.php?' . self::CPT . '=$matches[1]&' . self::DATE_VAR . '=$matches[2]', 'top' );
 		// The bases changed (another events plugin was switched on or off): rebuild the rules at init 99, once.
 		$key = implode( '|', $bases );
 		if ( get_option( self::BASES ) !== $key ) {
@@ -339,7 +324,6 @@ final class Events {
 			'overrides'  => array( __CLASS__, 'sanitize_overrides' ),
 			'start'      => array( __CLASS__, 'sanitize_datetime' ),
 			'end'        => array( __CLASS__, 'sanitize_datetime' ),
-			'details'    => array( __CLASS__, 'sanitize_details' ),
 		);
 		foreach ( self::META as $name => $key ) {
 			register_post_meta(
@@ -350,7 +334,7 @@ final class Events {
 					'single'            => true,
 					'type'              => 'string',
 					'sanitize_callback' => $sanitize[ $name ] ?? 'sanitize_text_field',
-					'auth_callback'     => fn( $allowed, $key, $post_id ) => current_user_can( 'edit_post', (int) $post_id ),
+					'auth_callback'     => fn() => current_user_can( 'edit_posts' ),
 				)
 			);
 		}
@@ -379,87 +363,7 @@ final class Events {
 			'online_url' => $m( 'online_url' ),
 			'link'       => $m( 'link' ),
 			'link_label' => $m( 'link_label' ),
-			'cost'       => $m( 'cost' ),
-			'details'    => self::decode_details( $m( 'details' ) ),
 			'overrides'  => self::decode_overrides( $m( 'overrides' ) ),
-		);
-	}
-
-	/* ---------------- more details ---------------- */
-
-	/** Most rows an event keeps, and the longest label and value. */
-	const DETAILS_MAX = 20;
-
-	/**
-	 * More details rows for an event's page ("Caller: Lea Smith", "Ages: 8 and up"), stored as JSON. Accepts the JSON
-	 * string the editors and REST send, or an array of { label, value } (the importers). Rows without a label or a value
-	 * are dropped; labels are plain text, values keep the light formatting The Events Calendar Pro allowed in its
-	 * Additional Fields (links, bold, italic). Returns '' when nothing is left, so the meta stays empty.
-	 *
-	 * @param string|array $in JSON or a list of rows.
-	 */
-	public static function sanitize_details( $in ): string {
-		$rows = is_array( $in ) ? $in : json_decode( (string) $in, true );
-		$out  = array();
-		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
-			if ( ! is_array( $r ) ) {
-				continue; }
-			$label = mb_substr( trim( sanitize_text_field( (string) ( $r['label'] ?? '' ) ) ), 0, 60 );
-			$value = mb_substr( trim( self::kses_detail( (string) ( $r['value'] ?? '' ) ) ), 0, 500 );
-			if ( '' === $label || '' === $value ) {
-				continue; }
-			$out[] = array(
-				'label' => $label,
-				'value' => $value,
-			);
-			if ( count( $out ) >= self::DETAILS_MAX ) {
-				break; }
-		}
-		return $out ? (string) wp_json_encode( $out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) : '';
-	}
-
-	/** Saves the rows (an array or JSON). Slashed, because update_post_meta() unslashes and would break the JSON's escapes. */
-	public static function save_details( int $id, $rows ): void {
-		update_post_meta( $id, self::META['details'], wp_slash( self::sanitize_details( $rows ) ) );
-	}
-
-	/** "Label: value" lines (the classic editor's box, CSV text) to rows; a line without a colon is skipped. */
-	public static function details_from_lines( string $text ): array {
-		$rows = array();
-		foreach ( preg_split( '/\r\n|\r|\n/', $text ) as $line ) {
-			$at = strpos( $line, ':' );
-			if ( false === $at ) {
-				continue; }
-			$rows[] = array(
-				'label' => trim( substr( $line, 0, $at ) ),
-				'value' => trim( substr( $line, $at + 1 ) ),
-			);
-		}
-		return $rows;
-	}
-
-	/** The stored rows as an array (anything malformed is skipped). */
-	public static function decode_details( string $json ): array {
-		if ( '' === $json ) {
-			return array(); }
-		$clean = self::sanitize_details( $json );
-		return '' === $clean ? array() : (array) json_decode( $clean, true );
-	}
-
-	/** A value may keep links and bold/italic, nothing else (the same tags The Events Calendar Pro allowed). */
-	public static function kses_detail( string $v ): string {
-		return wp_kses(
-			$v,
-			array(
-				'a'      => array(
-					'href'  => array(),
-					'title' => array(),
-				),
-				'b'      => array(),
-				'i'      => array(),
-				'strong' => array(),
-				'em'     => array(),
-			)
 		);
 	}
 
@@ -620,68 +524,6 @@ final class Events {
 			);
 		}
 		return $out;
-	}
-
-	/**
-	 * The address of one date of a repeating event: /event/<name>/<Y-m-d>/ (?beacon_date=<Y-m-d> with plain permalinks),
-	 * keyed by the date the rule gave so a moved date keeps its address. Google's event results want each date that sells
-	 * its own tickets on a page of its own. A one-off event, or an unknown date, gets the event's permalink.
-	 */
-	public static function date_url( int $id, string $ymd ): string {
-		$link = (string) get_permalink( $id );
-		if ( '' === $link || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $ymd ) || '' === (string) get_post_meta( $id, self::META['rrule'], true ) ) {
-			return $link; }
-		global $wp_rewrite;
-		return $wp_rewrite instanceof \WP_Rewrite && $wp_rewrite->using_permalinks() && false === strpos( $link, '?' )
-			? trailingslashit( $link ) . $ymd . '/'
-			: add_query_arg( self::DATE_VAR, $ymd, $link );
-	}
-
-	/** @var array|false|null The date shown on this request's date page (false: none). */
-	private static $requested = null;
-
-	/**
-	 * On a date's own page: that date of the event, as [ orig, start, end (event-local Y-m-d H:i), status, start_utc,
-	 * end_utc ]. Null on every other page, and for a date the series doesn't have.
-	 */
-	public static function requested_date(): ?array {
-		if ( null !== self::$requested ) {
-			return self::$requested ?: null; }
-		self::$requested = false;
-		$ymd             = (string) get_query_var( self::DATE_VAR );
-		if ( ! is_singular( self::CPT ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $ymd ) ) {
-			return null; }
-		$id = (int) get_queried_object_id();
-		if ( '' === (string) get_post_meta( $id, self::META['rrule'], true ) ) {
-			return null; }
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own occurrence table, one indexed row
-		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT orig_ymd, start_utc, end_utc, status FROM %i WHERE event_id = %d AND orig_ymd = %s LIMIT 1', Schema::table(), $id, $ymd ), ARRAY_A );
-		if ( ! $r ) {
-			return null; }
-		$e = self::get( $id );
-		try {
-			$tz = new \DateTimeZone( $e['tz'] );
-		} catch ( \Exception $x ) {
-			$tz = new \DateTimeZone( 'UTC' ); }
-		$utc             = new \DateTimeZone( 'UTC' );
-		self::$requested = array(
-			'orig'      => $r['orig_ymd'],
-			'start'     => ( new \DateTimeImmutable( $r['start_utc'], $utc ) )->setTimezone( $tz )->format( 'Y-m-d H:i' ),
-			'end'       => ( new \DateTimeImmutable( $r['end_utc'], $utc ) )->setTimezone( $tz )->format( 'Y-m-d H:i' ),
-			'status'    => $r['status'],
-			'start_utc' => $r['start_utc'],
-			'end_utc'   => $r['end_utc'],
-		);
-		return self::$requested;
-	}
-
-	/** A date page for a date the series doesn't have (an old link, a typo): the event's own page. */
-	public static function date_page_redirect(): void {
-		if ( is_singular( self::CPT ) && '' !== (string) get_query_var( self::DATE_VAR ) && ! self::requested_date() ) {
-			wp_safe_redirect( (string) get_permalink( get_queried_object_id() ), 301 );
-			exit;
-		}
 	}
 
 	/**
