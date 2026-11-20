@@ -292,6 +292,10 @@ final class Views {
 				'type'    => 'boolean',
 				'default' => true,
 			),
+			'showEnd'   => array(
+				'type'    => 'boolean',
+				'default' => false,
+			),
 			'showImages' => array(
 				'type'    => 'boolean',
 				'default' => false,
@@ -355,6 +359,7 @@ final class Views {
 					'week'      => '',
 					'print'     => '',
 					'show_venue' => '',
+					'end_times'  => '',
 					'images'     => '',
 					'subscribe'  => '',
 					'more_filters' => '',
@@ -1168,6 +1173,7 @@ final class Views {
 	public static function week( array $a ): string {
 		self::inline_nav( $a );
 		$show_venue = self::venue_on( $a );
+		$ends       = self::end_on( $a );
 		$req       = (string) ( $a['week'] ?? '' );
 		$day       = self::valid_date( $req ) ? new \DateTimeImmutable( $req, self::tz() ) : new \DateTimeImmutable( 'today', self::tz() );
 		$day       = $day->setTime( 0, 0 );
@@ -1207,7 +1213,7 @@ final class Views {
 			foreach ( $list as $r ) {
 				$id    = (int) $r['event_id'];
 				$venue = $show_venue ? self::venue( $id ) : '';
-				$time  = (int) $r['all_day'] ? esc_html__( 'All day', 'beacon-events' ) : self::when_start( $r ); // the full range is on the event page
+				$time  = (int) $r['all_day'] ? esc_html__( 'All day', 'beacon-events' ) : ( $ends ? self::when( $r ) : self::when_start( $r ) ); // else the full range is on the event page
 				$url   = esc_url( Events::date_url( $id, (string) ( $r['orig_ymd'] ?? '' ) ) );
 				$img   = $images ? self::thumb( $id ) : '';
 				// the picture links to the event too, but out of the tab order: the title right below is the same link
@@ -1237,6 +1243,17 @@ final class Views {
 	 * Whether list, week and day rows name the venue: block toggle "Show venue", shortcode show_venue="no", filter
 	 * beacon_show_venue. A site whose events all happen in one place doesn't need its own name on every row.
 	 */
+	/**
+	 * Whether the week and month views show each event's start AND end time: block toggle "Show end times", shortcode
+	 * end_times="yes", filter beacon_show_end_times. Off by default (a narrow cell fits the start time best); a
+	 * studio timetable often wants "9:00 – 10:00" (asked for by TopFit, 2026-11-20). Lists and the day view always
+	 * show the range.
+	 */
+	private static function end_on( array $a ): bool {
+		$on = ! empty( $a['showEnd'] ) || in_array( strtolower( (string) ( $a['end_times'] ?? '' ) ), array( 'yes', '1', 'true', 'on' ), true );
+		return (bool) apply_filters( 'beacon_show_end_times', $on, $a );
+	}
+
 	private static function venue_on( array $a ): bool {
 		$on = ! ( array_key_exists( 'showVenue', $a ) && ! $a['showVenue'] )
 			&& ! in_array( strtolower( (string) ( $a['show_venue'] ?? '' ) ), array( 'no', '0', 'false', 'off' ), true );
@@ -1290,6 +1307,7 @@ final class Views {
 	/** Month grid. ?beacon_month=YYYY-MM navigates; no JS required. */
 	public static function month( array $a ): string {
 		self::inline_nav( $a );
+		$ends  = self::end_on( $a );
 		$first = self::month_first( $a );
 		$next  = $first->modify( '+1 month' );
 		$prev  = $first->modify( '-1 month' );
@@ -1320,7 +1338,7 @@ final class Views {
 				// the full date as the link's name: a screen reader otherwise hears "31, link" with no month
 				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '" aria-label="' . esc_attr( wp_date( (string) get_option( 'date_format' ), $d->getTimestamp(), $d->getTimezone() ) ) . '"' . ( $ymd === $today ? ' aria-current="date"' : '' ) . '>' . esc_html( $d->format( 'j' ) ) . '</a>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
-					$time  = (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . self::when_start( $r ) . '</span>';
+					$time  = (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . ( $ends ? self::when( $r ) : self::when_start( $r ) ) . '</span>';
 					$title = '<span class="beacon-cell-title">' . self::title( $r ) . '</span>';
 					$img   = $images ? self::thumb( (int) $r['event_id'] ) : '';
 					// on paper the time leads, inline, so a wrapped title uses the cell's full width

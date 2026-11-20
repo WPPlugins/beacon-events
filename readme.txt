@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.54.0
+Stable tag: 0.55.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,7 @@ One database table, `{prefix}beacon_occurrences`, holding the expanded dates of 
 `venue="slug"` and `organizer="slug"` work like `category`.
 `print="no"` — hides the "Print this month" link under a month view.
 `show_venue="no"` — leaves the venue name off each row in a list, week or day view (the block has the same switch: "Show venue").
+`end_times="yes"` — the week and month views show each event's start and end time instead of the start time only (block switch: "Show end times").
 `images="yes"` — shows each event's featured image in a week, month or list view (the block's switch: "Show images").
 `subscribe="yes"` — adds "Subscribe: Google Calendar · Outlook.com · Microsoft 365 · Apple Calendar / Outlook app · .ics file" under the calendar, for the events it shows (the block's switch: "Subscribe links").
 
@@ -115,7 +116,7 @@ https://www.youtube.com/watch?v=86vlAmBedcg
 
 = Can people sign up for gym, yoga or fitness classes? =
 
-Yes, with Beacon Events Pro ($7 a month, $49 a year or $149 once). Turn on sign-ups for a class and set the places per class date, for example 25 for a spin class: each date fills up on its own, the form shows how many places are left, and a full class offers a waitlist that moves up when someone cancels. People get a confirmation email with a calendar file and a reminder before class, and can cancel themselves. Classes can be free, or paid through your own Stripe account or WooCommerce, with no fee per booking on top. You see who is coming per class, can print a door list or check people in with the QR code on their booking, and if your staff live in Outlook, Pro keeps each class in your Microsoft 365 calendar with the names of who signed up; cancel a class there and everyone booked on it is told. The class timetable itself (week view, repeating classes) is free. A sample studio timetable with sign-ups is on the demo site: https://beacon-events.duckdns.org/demo/studio/
+Yes, with Beacon Events Pro ($7 a month, $49 a year or $149 once). Turn on sign-ups for a class and set the places per class date, for example 25 for a spin class: each date fills up on its own, the form shows how many places are left, and a full class offers a waitlist that moves up when someone cancels. People get a confirmation email with a calendar file and a reminder before class, and can cancel themselves. Classes can be free, or paid through your own Stripe account or WooCommerce, with no fee per booking on top. You see who is coming per class, can print a door list or check people in with the QR code on their booking, and if your staff live in Outlook, Pro keeps each class in your Microsoft 365 calendar with the names of who signed up; cancel a class there and everyone booked on it is told. For a trial session or personal training, Pro can split a time into bookable slots: set 60 minutes on a 9:00 to 11:00 session and people book the 9:00 or the 10:00 slot on its own, one person per slot if you like. The class timetable itself (week view with start and end times, repeating classes) is free. A sample studio timetable with sign-ups is on the demo site: https://beacon-events.duckdns.org/demo/studio/
 
 A class set up and booked, start to finish:
 
@@ -274,6 +275,9 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.55.0 =
+* New "Show end times" switch for the week and month views (end_times="yes" for the shortcode): each event shows its start and end time, like 9:00 – 10:00, instead of the start time only. Thanks to TopFit for asking.
+
 = 0.54.0 =
 * New "More filters" switch for the Events block's filter bar (more_filters="yes" for the shortcode): visitors can also pick an organizer, a day of the week and a time of day (morning, afternoon, evening, night or all-day events). These are the filters most sites set up in The Events Calendar's paid Filter Bar add-on, and a site that had Filter Bar gets them on its old calendar shortcodes and on the calendar page Beacon creates. The picks stay in the address, so a filtered view can be shared or printed.
 * The shortcode takes weekdays="sat,sun" and times="evening" to limit a calendar the same way without the bar.
@@ -306,8 +310,5 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 * Category, venue and organizer pages now offer the same subscribe links instead of only the .ics file.
 * Moved from The Events Calendar? Its [tribe_events] calendars showed a "Subscribe to calendar" menu, and after the move they show these links in its place.
 * The calendar feed now takes several categories, venues or organizers (?beacon_category=a,b): events in any of them.
-
-= 0.47.0 =
-* Event pages now have "Add to Outlook.com" and "Add to Outlook (work or school)" links next to the .ics and Google Calendar ones. Outlook's link carries one date, so for a repeating event it adds the date the page shows (the next one, or a date page's own date) and links that date's page; "Add to calendar (.ics)" still brings every date. Turn them off with the beacon_outlook_links filter.
 
 Older versions: see changelog.txt.
