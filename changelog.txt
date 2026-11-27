@@ -1,5 +1,9 @@
 Beacon Events changelog: every version. The readme on wordpress.org shows the latest few.
 
+= 0.55.1 =
+* With "Show end times" on, a narrow week or month cell no longer leaves "am" or "pm" alone on the next line: a time range wraps only after the dash.
+* Booking add-ons can now show one date as several calendar entries (filter beacon_view_rows). Beacon Events Pro uses it to show bookable time slots on their own, for example 9:00 – 10:00 and 10:00 – 11:00. Thanks to TopFit for asking.
+
 = 0.55.0 =
 * New "Show end times" switch for the week and month views (end_times="yes" for the shortcode): each event shows its start and end time, like 9:00 – 10:00, instead of the start time only. Thanks to TopFit for asking.
 

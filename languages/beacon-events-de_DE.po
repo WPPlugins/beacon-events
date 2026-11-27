@@ -30,14 +30,14 @@ msgstr "Beacon Events"
 #: includes/class-admin.php:11
 #: includes/class-admin.php:69
 #: includes/class-settings.php:59
-#: includes/class-views.php:1573
+#: includes/class-views.php:1596
 #: assets/editor-panel.js:254
 msgid "When"
 msgstr "Wann"
 
 #: includes/class-admin.php:70
 #: includes/class-admin.php:137
-#: includes/class-views.php:1579
+#: includes/class-views.php:1602
 #: assets/editor-panel.js:276
 msgid "Repeats"
 msgstr "Wiederholung"
@@ -73,8 +73,8 @@ msgstr "Ende"
 
 #: includes/class-admin.php:135
 #: includes/class-views.php:124
-#: includes/class-views.php:807
-#: includes/class-views.php:1216
+#: includes/class-views.php:821
+#: includes/class-views.php:1230
 #: assets/editor-panel.js:256
 msgid "All day"
 msgstr "Ganztägig"
@@ -208,13 +208,13 @@ msgid "Button text"
 msgstr "Button-Text"
 
 #: includes/class-admin.php:199
-#: includes/class-views.php:817
+#: includes/class-views.php:831
 #: assets/editor-panel.js:262
 msgid "Tickets & info"
 msgstr "Tickets & Infos"
 
 #: includes/class-admin.php:200
-#: includes/class-views.php:1588
+#: includes/class-views.php:1611
 #: assets/editor-panel.js:263
 msgid "Cost"
 msgstr "Preis"
@@ -273,8 +273,8 @@ msgid "As scheduled"
 msgstr "Wie geplant"
 
 #: includes/class-admin.php:215
-#: includes/class-views.php:792
-#: includes/class-views.php:1568
+#: includes/class-views.php:806
+#: includes/class-views.php:1591
 #: assets/editor-panel.js:183
 msgid "Cancelled"
 msgstr "Abgesagt"
@@ -369,7 +369,7 @@ msgid "Pattern"
 msgstr "Muster"
 
 #: includes/class-combine.php:463
-#: includes/class-views.php:1606
+#: includes/class-views.php:1629
 msgid "Dates"
 msgstr "Termine"
 
@@ -1548,11 +1548,11 @@ msgstr "Nacht (%1$s – %2$s)"
 msgid "All-day events"
 msgstr "Ganztägige Veranstaltungen"
 
-#: includes/class-views.php:794
+#: includes/class-views.php:808
 msgid "Rescheduled"
 msgstr "Verschoben"
 
-#: includes/class-views.php:849
+#: includes/class-views.php:863
 #: includes/import/class-source-eo.php:85
 #: includes/import/class-source-ep.php:71
 #: includes/import/class-source-etn.php:64
@@ -1565,150 +1565,150 @@ msgstr "Verschoben"
 msgid "(Untitled event)"
 msgstr "(Veranstaltung ohne Titel)"
 
-#: includes/class-views.php:855
-#: includes/class-views.php:873
-#: includes/class-views.php:880
-#: includes/class-views.php:941
+#: includes/class-views.php:869
+#: includes/class-views.php:887
+#: includes/class-views.php:894
+#: includes/class-views.php:955
 msgid "Online"
 msgstr "Online"
 
-#: includes/class-views.php:912
+#: includes/class-views.php:926
 msgid "Map"
 msgstr "Karte"
 
-#: includes/class-views.php:941
+#: includes/class-views.php:955
 msgid "Join online"
 msgstr "Online teilnehmen"
 
-#: includes/class-views.php:942
+#: includes/class-views.php:956
 msgid "(the joining link is sent when you sign up)"
 msgstr "(den Link zur Teilnahme bekommst du nach der Anmeldung)"
 
-#: includes/class-views.php:970
+#: includes/class-views.php:984
 msgid "%s cancelled"
 msgstr "%s abgesagt"
 
-#: includes/class-views.php:972
+#: includes/class-views.php:986
 msgid "%1$s moved to %2$s"
 msgstr "%1$s verschoben auf %2$s"
 
-#: includes/class-views.php:1072
+#: includes/class-views.php:1086
 msgid "No upcoming events."
 msgstr "Keine anstehenden Veranstaltungen."
 
-#: includes/class-views.php:1155
+#: includes/class-views.php:1169
 msgid "Previous day"
 msgstr "Vorheriger Tag"
 
-#: includes/class-views.php:1155
+#: includes/class-views.php:1169
 msgid "Next day"
 msgstr "Nächster Tag"
 
-#: includes/class-views.php:1157
+#: includes/class-views.php:1171
 msgid "← Back to month"
 msgstr "← Zurück zum Monat"
 
-#: includes/class-views.php:1159
+#: includes/class-views.php:1173
 msgid "No events on this day."
 msgstr "An diesem Tag keine Veranstaltungen."
 
-#: includes/class-views.php:1196
+#: includes/class-views.php:1210
 msgid "Previous week"
 msgstr "Vorherige Woche"
 
-#: includes/class-views.php:1196
+#: includes/class-views.php:1210
 msgid "Next week"
 msgstr "Nächste Woche"
 
-#: includes/class-views.php:1198
+#: includes/class-views.php:1212
 msgid "This week"
 msgstr "Diese Woche"
 
-#: includes/class-views.php:1200
+#: includes/class-views.php:1214
 msgid "No events this week."
 msgstr "Diese Woche keine Veranstaltungen."
 
-#: includes/class-views.php:1209
+#: includes/class-views.php:1223
 msgid "No events"
 msgstr "Keine Termine"
 
-#: includes/class-views.php:1324
+#: includes/class-views.php:1347
 msgid "Previous month"
 msgstr "Vorheriger Monat"
 
-#: includes/class-views.php:1324
+#: includes/class-views.php:1347
 msgid "Next month"
 msgstr "Nächster Monat"
 
-#: includes/class-views.php:1367
+#: includes/class-views.php:1390
 msgid "Print this month"
 msgstr "Diesen Monat drucken"
 
-#: includes/class-views.php:1421
+#: includes/class-views.php:1444
 msgid "matching \"%s\""
 msgstr "passend zu „%s“"
 
-#: includes/class-views.php:1444
+#: includes/class-views.php:1467
 msgid "Print"
 msgstr "Drucken"
 
-#: includes/class-views.php:1444
+#: includes/class-views.php:1467
 msgid "← Back to the calendar"
 msgstr "← Zurück zum Kalender"
 
-#: includes/class-views.php:1571
+#: includes/class-views.php:1594
 msgid "Moved from %s"
 msgstr "Verschoben vom %s"
 
-#: includes/class-views.php:1576
+#: includes/class-views.php:1599
 msgid "Your time"
 msgstr "Deine Zeit"
 
-#: includes/class-views.php:1578
+#: includes/class-views.php:1601
 msgid "All dates"
 msgstr "Alle Termine"
 
-#: includes/class-views.php:1582
+#: includes/class-views.php:1605
 msgid "Changes"
 msgstr "Änderungen"
 
-#: includes/class-views.php:1585
+#: includes/class-views.php:1608
 msgid "Where"
 msgstr "Wo"
 
-#: includes/class-views.php:1592
+#: includes/class-views.php:1615
 msgctxt "event page label"
 msgid "Organizer"
 msgid_plural "Organizers"
 msgstr[0] "Veranstalter"
 msgstr[1] "Veranstalter"
 
-#: includes/class-views.php:1618
+#: includes/class-views.php:1641
 msgid "Next dates"
 msgstr "Nächste Termine"
 
-#: includes/class-views.php:1624
+#: includes/class-views.php:1647
 msgid "Adds this date. For every date, use Add to calendar (.ics)."
 msgstr "Fügt diesen Termin hinzu. Für alle Termine nimm „Zum Kalender hinzufügen (.ics)“."
 
-#: includes/class-views.php:1625
+#: includes/class-views.php:1648
 msgid "Add to Outlook.com"
 msgstr "Zu Outlook.com hinzufügen"
 
-#: includes/class-views.php:1626
+#: includes/class-views.php:1649
 msgid "Add to Outlook (work or school)"
 msgstr "Zu Outlook hinzufügen (Arbeit oder Schule)"
 
-#: includes/class-views.php:1628
+#: includes/class-views.php:1651
 msgid "Add to calendar (.ics)"
 msgstr "Zum Kalender hinzufügen (.ics)"
 
-#: includes/class-views.php:1628
+#: includes/class-views.php:1651
 msgid "Add to Google Calendar"
 msgstr "Zu Google Kalender hinzufügen"
 
-#: includes/class-views.php:1650
-#: includes/class-views.php:1676
+#: includes/class-views.php:1673
+#: includes/class-views.php:1699
 msgid "Subscribe to these events:"
 msgstr "Diese Veranstaltungen abonnieren:"
 

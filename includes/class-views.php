@@ -718,11 +718,25 @@ final class Views {
 					}
 				);
 			}
+			if ( ! $once ) {
+				// an add-on may show one date as several entries (Pro: each appointment slot on its own, asked for by TopFit
+				// 2026-11-21); a row it adds may carry url_args for its link. "Next date once" lists keep the date whole.
+				$keep = (array) apply_filters( 'beacon_view_rows', array_values( $keep ), $a );
+			}
 			$out = array_merge( $out, array_values( $keep ) );
 			$off  += $page;
 			$page *= 2;
 		} while ( count( $out ) < $want && count( $chunk ) === $page / 2 && $off < 50000 );
+		if ( has_filter( 'beacon_view_rows' ) ) { // a split date's later entries belong after other events that start earlier
+			usort( $out, fn( $x, $y ) => array( $x['start_utc'], (int) $x['event_id'] ) <=> array( $y['start_utc'], (int) $y['event_id'] ) );
+		}
 		return array_slice( $out, 0, $want );
+	}
+
+	/** A calendar entry's link: its date's page, plus any url_args the row carries (an appointment slot's time). */
+	private static function row_url( array $r ): string {
+		$url = Events::date_url( (int) $r['event_id'], (string) ( $r['orig_ymd'] ?? '' ) );
+		return ! empty( $r['url_args'] ) && is_array( $r['url_args'] ) ? add_query_arg( array_map( 'rawurlencode', array_map( 'strval', $r['url_args'] ) ), $url ) : $url;
 	}
 
 	private static function tz(): \DateTimeZone {
@@ -1075,7 +1089,7 @@ final class Views {
 			foreach ( $rows as $r ) {
 				$id   = (int) $r['event_id'];
 				$s    = self::local( $r['start_utc'], $id );
-				$out .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( Events::date_url( $id, (string) ( $r['orig_ymd'] ?? '' ) ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . '</span></li>';
+				$out .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( self::row_url( $r ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . '</span></li>';
 			}
 			return $out . '</ul>';
 		}
@@ -1096,7 +1110,7 @@ final class Views {
 				$out  .= '<section class="beacon-day"><h3 class="beacon-day-heading">' . esc_html( wp_date( 'l, F j', $s->getTimestamp(), $s->getTimezone() ) ) . '</h3><ul class="beacon-day-events">'; }
 			$id    = (int) $r['event_id'];
 			$venue = $show_venue ? self::venue( $id ) : '';
-			$url   = esc_url( Events::date_url( $id, (string) ( $r['orig_ymd'] ?? '' ) ) );
+			$url   = esc_url( self::row_url( $r ) );
 			$img   = $images ? self::thumb( $id ) : '';
 			$cost  = self::cost_on( $id );
 			$row   = '<span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . $url . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? '&nbsp;<span class="beacon-venue">' . $venue . '</span>' : '' ) . ( '' !== $cost ? '&nbsp;<span class="beacon-cost">' . esc_html( $cost ) . '</span>' : '' ) . self::row_link( $r ) . '</span>';
@@ -1161,7 +1175,7 @@ final class Views {
 		foreach ( $rows as $r ) {
 			$id    = (int) $r['event_id'];
 			$venue = $show_venue ? self::venue( $id ) : '';
-			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( Events::date_url( $id, (string) ( $r['orig_ymd'] ?? '' ) ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? '&nbsp;<span class="beacon-venue">' . $venue . '</span>' : '' ) . '</span></li>';
+			$out  .= '<li class="beacon-event' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '><span class="beacon-time">' . self::when( $r ) . '</span> <span class="beacon-body"><a class="beacon-title" href="' . esc_url( self::row_url( $r ) ) . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? '&nbsp;<span class="beacon-venue">' . $venue . '</span>' : '' ) . '</span></li>';
 		}
 		return $out . '</ul></div>';
 	}
@@ -1213,8 +1227,8 @@ final class Views {
 			foreach ( $list as $r ) {
 				$id    = (int) $r['event_id'];
 				$venue = $show_venue ? self::venue( $id ) : '';
-				$time  = (int) $r['all_day'] ? esc_html__( 'All day', 'beacon-events' ) : ( $ends ? self::when( $r ) : self::when_start( $r ) ); // else the full range is on the event page
-				$url   = esc_url( Events::date_url( $id, (string) ( $r['orig_ymd'] ?? '' ) ) );
+				$time  = (int) $r['all_day'] ? esc_html__( 'All day', 'beacon-events' ) : ( $ends ? self::keep_times( self::when( $r ) ) : self::when_start( $r ) ); // else the full range is on the event page
+				$url   = esc_url( self::row_url( $r ) );
 				$img   = $images ? self::thumb( $id ) : '';
 				// the picture links to the event too, but out of the tab order: the title right below is the same link
 				$out  .= '<li class="beacon-event' . self::row_class( $r ) . ( $img ? ' beacon-has-thumb' : '' ) . '"' . self::color_attr( $id ) . '>' . ( $img ? '<a class="beacon-thumb-link" href="' . $url . '" tabindex="-1" aria-hidden="true">' . $img . '</a>' : '' ) . '<span class="beacon-time">' . $time . '</span> <span class="beacon-body"><a class="beacon-title" href="' . $url . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? '&nbsp;<span class="beacon-venue">' . $venue . '</span>' : '' ) . '</span></li>';
@@ -1252,6 +1266,15 @@ final class Views {
 	private static function end_on( array $a ): bool {
 		$on = ! empty( $a['showEnd'] ) || in_array( strtolower( (string) ( $a['end_times'] ?? '' ) ), array( 'yes', '1', 'true', 'on' ), true );
 		return (bool) apply_filters( 'beacon_show_end_times', $on, $a );
+	}
+
+	/**
+	 * A start–end range in a narrow week or month cell may wrap, but only after the dash: "9:30 am –" / "10:20 am",
+	 * never "9:30 am – 10:20" / "am". Joins each clock time to its am/pm (or other word) with a no-break space.
+	 * Takes and returns escaped HTML.
+	 */
+	private static function keep_times( string $html ): string {
+		return (string) preg_replace( '/(\d) (?=\p{L})/u', '$1&nbsp;', $html );
 	}
 
 	private static function venue_on( array $a ): bool {
@@ -1338,11 +1361,11 @@ final class Views {
 				// the full date as the link's name: a screen reader otherwise hears "31, link" with no month
 				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '" aria-label="' . esc_attr( wp_date( (string) get_option( 'date_format' ), $d->getTimestamp(), $d->getTimezone() ) ) . '"' . ( $ymd === $today ? ' aria-current="date"' : '' ) . '>' . esc_html( $d->format( 'j' ) ) . '</a>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
-					$time  = (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . ( $ends ? self::when( $r ) : self::when_start( $r ) ) . '</span>';
+					$time  = (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . ( $ends ? self::keep_times( self::when( $r ) ) : self::when_start( $r ) ) . '</span>';
 					$title = '<span class="beacon-cell-title">' . self::title( $r ) . '</span>';
 					$img   = $images ? self::thumb( (int) $r['event_id'] ) : '';
 					// on paper the time leads, inline, so a wrapped title uses the cell's full width
-					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . ( $img ? ' beacon-has-thumb' : '' ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( Events::date_url( (int) $r['event_id'], (string) ( $r['orig_ymd'] ?? '' ) ) ) . '">' . $img . ( empty( $a['printing'] ) ? $title . $time : ( $time ? $time . ' ' : '' ) . $title ) . self::badge( $r ) . '</a>'; }
+					$out .= '<a class="beacon-cell-event' . self::row_class( $r ) . ( $img ? ' beacon-has-thumb' : '' ) . '"' . self::color_attr( (int) $r['event_id'] ) . ' href="' . esc_url( self::row_url( $r ) ) . '">' . $img . ( empty( $a['printing'] ) ? $title . $time : ( $time ? $time . ' ' : '' ) . $title ) . self::badge( $r ) . '</a>'; }
 				$out .= '</td>';
 				$d    = $d->modify( '+1 day' );
 			}
