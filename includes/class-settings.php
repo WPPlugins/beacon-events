@@ -36,6 +36,12 @@ final class Settings {
 		echo '<input type="hidden" name="action" value="beacon_save_settings">';
 		echo '<h2>' . esc_html__( 'Calendar feeds', 'beacon-events' ) . '</h2><p class="description">' . esc_html__( 'One per line: an ICS URL, optionally followed by a space and a category slug. Google Calendar: Settings → your calendar → "Public address in iCal format". Synced hourly; every sync is logged below.', 'beacon-events' ) . '</p>';
 		echo '<textarea name="feeds" rows="5" class="large-text code">' . esc_textarea( implode( "\n", array_map( fn( $f ) => trim( ( $f['url'] ?? '' ) . ' ' . ( $f['category'] ?? '' ) ), $feeds ) ) ) . '</textarea>';
+		$eb = Eventbrite::settings();
+		echo '<h2>Eventbrite</h2><p class="description">' . esc_html__( 'Show your Eventbrite events on this calendar, each with a Tickets on Eventbrite button. Paste your private token from Eventbrite: Account settings → Developer links → API keys', 'beacon-events' ) . ' (<a href="https://www.eventbrite.com/platform/api-keys" target="_blank" rel="noopener">https://www.eventbrite.com/platform/api-keys</a>). ' . esc_html__( 'Synced every hour with the feeds above; each Eventbrite date shows as its own event.', 'beacon-events' ) . '</p>';
+		echo '<p><label>' . esc_html__( 'Eventbrite private token', 'beacon-events' ) . '<br><input type="password" name="eventbrite_token" autocomplete="off" class="regular-text" value=""' . ( '' !== $eb['token'] ? ' placeholder="' . esc_attr__( 'Saved. Paste a new token to replace it.', 'beacon-events' ) . '"' : '' ) . '></label></p>';
+		if ( '' !== $eb['token'] ) {
+			echo '<p><label><input type="checkbox" name="eventbrite_remove" value="1"> ' . esc_html__( 'Stop syncing Eventbrite and forget the token (events already on the calendar stay)', 'beacon-events' ) . '</label></p>'; }
+		echo '<p><label>' . esc_html__( 'Category for these events (optional)', 'beacon-events' ) . '<br><input type="text" name="eventbrite_category" class="regular-text" value="' . esc_attr( (string) $eb['category'] ) . '"></label></p>';
 		$vt = (string) get_option( self::OPT_VISITOR_TIME, '' );
 		echo '<h2>' . esc_html__( 'Visitors in other time zones', 'beacon-events' ) . '</h2><p class="description">' . esc_html__( 'Times are always written in each event\'s own time zone. A visitor whose clock is somewhere else can also see them in their own time zone, worked out by their browser.', 'beacon-events' ) . '</p>';
 		foreach ( array(
@@ -92,11 +98,26 @@ final class Settings {
 		update_option( self::OPT_DELETE, empty( $_POST['delete_on_uninstall'] ) ? '0' : '1', false );
 		$vt = isset( $_POST['visitor_time'] ) ? sanitize_key( wp_unslash( $_POST['visitor_time'] ) ) : '';
 		update_option( self::OPT_VISITOR_TIME, in_array( $vt, array( 'online', 'all' ), true ) ? $vt : '' );
+		// Eventbrite: the token is never shown again; a pasted one replaces the saved one, the checkbox forgets it.
+		$eb_old   = Eventbrite::settings();
+		$eb_token = substr( (string) preg_replace( '/[^A-Za-z0-9]/', '', (string) wp_unslash( $_POST['eventbrite_token'] ?? '' ) ), 0, 64 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.NonceVerification.Missing -- reduced to letters and digits here; nonce checked above
+		$eb_new   = '' !== $eb_token ? $eb_token : (string) $eb_old['token'];
+		if ( ! empty( $_POST['eventbrite_remove'] ) ) {
+			$eb_new = ''; }
+		update_option(
+			Eventbrite::OPT,
+			array(
+				'token'    => $eb_new,
+				'category' => sanitize_title( wp_unslash( $_POST['eventbrite_category'] ?? '' ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			),
+			false
+		);
+		$eb_changed = '' !== $eb_token && $eb_token !== (string) $eb_old['token'] && empty( $_POST['eventbrite_remove'] );
 		if ( $skipped ) {
 			set_transient( 'beacon_feeds_skipped_' . get_current_user_id(), $skipped, 10 * MINUTE_IN_SECONDS ); }
 		// A feed just added should show its events now, not at the next hourly sync.
 		$new = $feeds && wp_list_pluck( $feeds, 'url' ) !== wp_list_pluck( $old, 'url' );
-		if ( $new ) {
+		if ( $new || $eb_changed ) {
 			Ics::sync_all(); }
 		wp_safe_redirect(
 			add_query_arg(
@@ -105,7 +126,7 @@ final class Settings {
 						'post_type' => Events::CPT,
 						'page'      => 'beacon-settings',
 						'saved'     => 1,
-						'synced'    => $new ? 1 : 0,
+						'synced'    => ( $new || $eb_changed ) ? 1 : 0,
 					)
 				),
 				admin_url( 'edit.php' )

@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.57.0
+Stable tag: 0.58.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,7 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 * No bloat. Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
 * Accessible. The month view is a real table with column headers, each day link carries its full date for screen readers, and on Twenty Twenty-Five every view passes axe-core's automated WCAG 2.1 AA checks, colour contrast included.
 * Sell tickets where you like. Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
+* Your Eventbrite events on your own calendar. Paste your Eventbrite private token under Events → Settings and your upcoming Eventbrite events show up on the calendar, each with a "Tickets on Eventbrite" button, checked every hour.
 * Up and running in a minute. Click "Get started": add a few sample events to see the calendar working (one click removes them), and let it make a Calendar page for you.
 * Every event in its own timezone. A class in Boston shows 10 am Boston time even if your site is set to Chicago, with the zone's abbreviation when they differ. Turn on one setting and visitors in other time zones see the times in their own, for online events or for all of them.
 * Online events. Flip "Online event", paste the meeting link, and visitors get a Join button; calendar apps get the link too.
@@ -38,9 +39,10 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 
 = External services =
 
-Beacon Events does not phone home or track anything, and nothing from a third party loads on your pages unless you use the map view. Three things touch the outside world, all under your control:
+Beacon Events does not phone home or track anything, and nothing from a third party loads on your pages unless you use the map view. Four things touch the outside world, all under your control:
 
 * Calendar feeds you add. If you enter an ICS URL under Events → Settings (for example your Google Calendar's public iCal address), the plugin fetches that URL from your server once an hour to keep events in sync. Nothing is fetched unless you add a feed.
+* Eventbrite (only if you save an Eventbrite private token under Events → Settings). Once an hour the plugin asks Eventbrite's API (www.eventbriteapi.com) for your organization's live and upcoming events, sending only your token. Remove the token and nothing is sent. Eventbrite's API terms: https://www.eventbrite.com/support/articleredirect?anum=8483; privacy policy: https://www.eventbrite.com/privacypolicy/
 * Plain links. The "Map", "Add to Google Calendar" and "Add to Outlook" links on an event are ordinary hyperlinks to google.com/maps, calendar.google.com, outlook.live.com and outlook.office.com. They open in the visitor's browser; the plugin sends nothing itself. Google's terms: https://policies.google.com/terms; Microsoft's: https://www.microsoft.com/servicesagreement and https://privacy.microsoft.com/privacystatement
 * Map view (only on pages where you use it). Visitors' browsers load map tiles from the OpenStreetMap Foundation (tile.openstreetmap.org); their tile usage policy https://operations.osmfoundation.org/policies/tiles/ and privacy policy https://osmfoundation.org/wiki/Privacy_Policy apply. In the venue editor, the "Find from the address" button sends that venue's address to OpenStreetMap's Nominatim service (https://operations.osmfoundation.org/policies/nominatim/) when you click it; nothing is sent otherwise. The filter beacon_map_tiles switches the tile provider.
 
@@ -98,7 +100,7 @@ Yes. That's the point.
 = How is Beacon Events different from The Events Calendar? =
 Recurring events and a week view: free here. In The Events Calendar the free version has month, list and day views, and recurring events and the other views come with a paid plan; the cheapest is now Liquid Web's one-site bundle at $350 a year, or Pro alone at $399 (liquidweb.com, checked November 2026; the $259 Essentials plan is gone). Tickets: Beacon Events Pro is $7 a month, $49 a year or $149 once and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
 
-What The Events Calendar does that Beacon doesn't, so you can decide honestly: Square and PayPal payments without WooCommerce, and add-ons such as its Event Aggregator for pulling in Eventbrite events. Discount codes and booking fees are in Beacon Events Pro (Stripe promotion codes and a per-ticket fee on Stripe checkouts; WooCommerce coupons at a WooCommerce checkout), and Meetup groups work here without an add-on (see the next question). If you rely on the things Beacon lacks, stay where you are.
+What The Events Calendar does that Beacon doesn't, so you can decide honestly: Square and PayPal payments without WooCommerce. Its paid Event Aggregator add-on pulls in events from Eventbrite, Meetup, Google Calendar and iCal feeds; Beacon syncs all four for free (Eventbrite with your private token, the others through their calendar feeds). Discount codes and an optional booking fee are in Beacon Events Pro. If you rely on the things Beacon lacks, stay where you are.
 
 = Can I run online or hybrid events on Zoom or Google Meet? =
 Yes. Turn on **Online event** and paste the meeting link. The event page shows a "Join online" link, the calendar file carries it, and search engines are told the event is online, or online and in person when it also has a venue, with the link as its virtual location. If you'd rather not put the link on a public page, Beacon Events Pro can send it only to the people who sign up, in their confirmation and reminder emails; the event page then says the link is sent on sign-up.
@@ -119,7 +121,7 @@ https://www.youtube.com/watch?v=b54ag-GHDDg
 
 = Can people sign up for gym, yoga or fitness classes? =
 
-Yes, with Beacon Events Pro ($7 a month, $49 a year or $149 once). Turn on sign-ups for a class and set the places per class date, for example 25 for a spin class: each date fills up on its own, the form shows the places left, and a full class offers a waitlist that moves up when someone cancels. People get a confirmation email with a calendar file and a reminder, and can cancel themselves. Classes can be free or paid through your own Stripe account or WooCommerce, with no fee per booking on top. You see who is coming per class, print a door list or check people in with the QR code on their booking, and Pro can keep each class in your Microsoft 365 (Outlook) calendar with the names of who signed up. For a trial session or personal training, Pro splits a time into bookable slots: 60 minutes on a 9:00 to 11:00 session gives a 9:00 and a 10:00 slot, shown in the calendar as one entry or each on its own. The class timetable itself (week view with start and end times, repeating classes) is free. A sample studio timetable with sign-ups is on the demo site: https://beacon-events.duckdns.org/demo/studio/
+Yes, with Beacon Events Pro ($7 a month, $49 a year or $149 once). Set the places per class date (say 25 for spin): each date fills on its own, the form shows the places left, and a full class offers a waitlist that moves up when someone cancels. People get a confirmation email with a calendar file and a reminder, and can cancel themselves. Classes can be free or paid through your own Stripe account or WooCommerce, with no fee from us on top. You see who is coming, print a door list or check people in with the QR code on their booking. For trial sessions or personal training, Pro splits a time into bookable slots (60 minutes on a 9:00 to 11:00 session gives two). The timetable itself (week view, repeating classes) is free. A sample studio with sign-ups: https://beacon-events.duckdns.org/demo/studio/
 
 A class set up and booked, start to finish:
 
@@ -130,6 +132,9 @@ Yes. Enter each repeating activity once (chair yoga every Monday and Wednesday, 
 
 = Does it work as a church calendar? =
 Yes. Enter the weekly service once as a recurring event, add special services and holidays as single events, and cancel or move one date when plans change. The month view and the upcoming list go on any page, and members can add the whole calendar to their phone with the subscribe link.
+
+= Can it show my Eventbrite events? =
+Yes, for free. Paste your Eventbrite private token (on Eventbrite: Account settings → Developer links → API keys) under Events → Settings. Your live and upcoming Eventbrite events appear on the calendar with their dates, time zones and venues, each with a "Tickets on Eventbrite" button, and are checked every hour. Each date of an Eventbrite series shows as its own event. An upcoming event removed on Eventbrite goes to drafts here, never deleted.
 
 = Can I show my Meetup group's events? =
 Yes, for free. Every Meetup group publishes its upcoming events as a calendar feed at https://www.meetup.com/your-group-name/events/ical/ (use the name from your group's web address). Paste that address under Events → Settings → Calendar feeds. Beacon checks it every hour, so new meetups, changed times and cancellations show up on their own, each in its own time zone.
@@ -281,6 +286,9 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.58.0 =
+* Eventbrite sync: paste your Eventbrite private token under Events → Settings and your live and upcoming Eventbrite events show on the calendar, each with a "Tickets on Eventbrite" button. Synced every hour with the same log as calendar feeds; an upcoming event that disappears from Eventbrite goes to drafts, never deleted.
+
 = 0.57.0 =
 * New map view: [beacon_events view="map"], or View → Map on the Events block and the Elementor widget, shows upcoming events on a map with one pin per venue, and lists the same events under the map. Leaflet is bundled with the plugin; map tiles come from OpenStreetMap, and only on pages that show a map.
 * Venues get Latitude and Longitude fields and a "Find from the address" button, which asks OpenStreetMap's Nominatim service for the coordinates when you click it.
