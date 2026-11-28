@@ -1,5 +1,5 @@
 {
-    "translation-revision-date": "2026-10-20T03:49:53+00:00",
+    "translation-revision-date": "2026-11-24T16:36:03+00:00",
     "generator": "WP-CLI\/2.12.0",
     "source": "assets\/editor-panel.js",
     "domain": "messages",
@@ -85,6 +85,15 @@
             "Tickets & info": [
                 "Tickets & Infos"
             ],
+            "Cost": [
+                "Preis"
+            ],
+            "e.g. $15, Free or $10 \u2013 $20": [
+                "z. B. 15 \u20ac, Kostenlos oder 10 \u20ac \u2013 20 \u20ac"
+            ],
+            "More details": [
+                "Weitere Angaben"
+            ],
             "Upcoming dates": [
                 "N\u00e4chste Termine"
             ],
@@ -105,6 +114,68 @@
             ],
             "Tickets & RSVP": [
                 "Tickets & Anmeldung"
+            ],
+            "Every day": [
+                "Jeden Tag"
+            ],
+            "Every %d day": [
+                "Jeden %d. Tag",
+                "Alle %d Tage"
+            ],
+            "Every week": [
+                "Jede Woche"
+            ],
+            "Every %d week": [
+                "Jede %d. Woche",
+                "Alle %d Wochen"
+            ],
+            "Every month": [
+                "Jeden Monat"
+            ],
+            "Every %d month": [
+                "Jeden %d. Monat",
+                "Alle %d Monate"
+            ],
+            "Every year": [
+                "Jedes Jahr"
+            ],
+            "Every %d year": [
+                "Jedes %d. Jahr",
+                "Alle %d Jahre"
+            ],
+            "%1$s and %2$s": [
+                "%1$s und %2$s"
+            ],
+            "%1$s on %2$s": [
+                "%1$s am %2$s"
+            ],
+            "the %1$s %2$s": [
+                "%1$s %2$s"
+            ],
+            "%d time": [
+                "%d-mal",
+                "%d-mal"
+            ],
+            "until %s": [
+                "bis %s"
+            ],
+            "the first Monday of the month\u0004first": [
+                "ersten"
+            ],
+            "the second Monday of the month\u0004second": [
+                "zweiten"
+            ],
+            "the third Monday of the month\u0004third": [
+                "dritten"
+            ],
+            "the fourth Monday of the month\u0004fourth": [
+                "vierten"
+            ],
+            "the fifth Monday of the month\u0004fifth": [
+                "f\u00fcnften"
+            ],
+            "the last Monday of the month\u0004last": [
+                "letzten"
             ],
             "fifth": [
                 "f\u00fcnften"
@@ -144,6 +215,30 @@
             ],
             "Optional: a button to your Eventbrite, Square or other page.": [
                 "Optional: ein Button zu deiner Eventbrite-, Square- oder anderen Seite."
+            ],
+            "Optional. Shown as you write it on the event page and in lists.": [
+                "Optional. Wird so angezeigt, wie du es schreibst: auf der Veranstaltungsseite und in Listen."
+            ],
+            "Label": [
+                "Bezeichnung"
+            ],
+            "Teacher": [
+                "Leitung"
+            ],
+            "Value": [
+                "Wert"
+            ],
+            "Lea Smith": [
+                "Lea Smith"
+            ],
+            "Remove this detail": [
+                "Diese Angabe entfernen"
+            ],
+            "Add a detail": [
+                "Angabe hinzuf\u00fcgen"
+            ],
+            "Optional rows for the event page, such as who is teaching or the age range. A row needs both a label and a value.": [
+                "Optionale Zeilen f\u00fcr die Veranstaltungsseite, etwa wer leitet oder die Altersgruppe. Eine Zeile braucht eine Bezeichnung und einen Wert."
             ],
             "Every (interval)": [
                 "Alle (Intervall)"

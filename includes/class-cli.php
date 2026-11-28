@@ -100,7 +100,7 @@ final class CLI {
 	 * ## OPTIONS
 	 *
 	 * <source>
-	 * : Where from: tec, em, ai1ec, mec, wpem, eventon, wpems, sugarcalendar or eventin (see `wp beacon sources`).
+	 * : Where from: tec, em, ai1ec, mec, wpem, eventon, wpems, sugarcalendar, eventin, eventorganiser, eventprime or mycalendar (see `wp beacon sources`).
 	 *
 	 * [--batch=<number>]
 	 * : Events per batch.
@@ -159,6 +159,11 @@ final class CLI {
 			\WP_CLI::log( sprintf( 'Would download %d featured images.', $state['images'] ) ); }
 		if ( $state['tickets'] || $state['attendees'] ) {
 			\WP_CLI::log( sprintf( 'Tickets set up on %d events; %d attendees brought over.', $state['tickets'], $state['attendees'] ) ); }
+		if ( ! empty( $state['seo'] ) ) {
+			$seo = array();
+			foreach ( (array) $state['seo'] as $name => $count ) {
+				$seo[] = $name . ' (' . (int) $count . ')'; }
+			\WP_CLI::log( ( $state['dry'] ? 'Would keep their own SEO settings: ' : 'Kept their own SEO settings: ' ) . implode( ', ', $seo ) . '.' ); }
 		foreach ( $state['notes'] as $note ) {
 			\WP_CLI::log( 'Note: ' . $note ); }
 		foreach ( $state['errors'] as $err ) {
@@ -166,5 +171,44 @@ final class CLI {
 		if ( $state['errors'] ) {
 			\WP_CLI::error( sprintf( '%d events could not be imported (see above).', count( $state['errors'] ) ) ); }
 		\WP_CLI::success( $state['dry'] ? 'Dry run finished. Nothing was written; run it without --dry-run to import.' : 'Import finished. Nothing in the other plugin was changed; run it again any time to pick up changes.' );
+	}
+
+	/**
+	 * Undoes an import: deletes the events imported from a source, and the venues, organizers and categories that import
+	 * created once nothing uses them. The source plugin's own data was never changed, so turning it back on brings the
+	 * old calendar back. Events with bookings made in Beacon are always kept (imported ones go with their event); events changed after the import are kept unless asked.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <source>
+	 * : The source the events came from (see `wp beacon sources`).
+	 *
+	 * [--include-changed]
+	 * : Also delete events changed in Beacon after the import.
+	 *
+	 * [--yes]
+	 * : Delete. Without it, only lists what would go.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp beacon undo tec
+	 *     wp beacon undo tec --yes
+	 *
+	 * @param array $args  [ source ].
+	 * @param array $assoc [ include-changed, yes ].
+	 */
+	public function undo( $args, $assoc ) {
+		$key = (string) ( $args[0] ?? '' );
+		if ( ! isset( Import::sources()[ $key ] ) || Import\Source_CSV::KEY === $key ) {
+			\WP_CLI::error( sprintf( 'Unknown source "%s". Run `wp beacon sources` to see the choices.', $key ) ); }
+		$include = ! empty( $assoc['include-changed'] );
+		$plan    = Import_Undo::plan( $key, $include );
+		\WP_CLI::log( sprintf( 'Imported from %s: %d to delete, %d changed after the import (%s), %d with bookings made in Beacon (kept).', Import::sources()[ $key ]::label(), count( $plan['remove'] ), count( $plan['changed'] ), $include ? 'deleted too' : 'kept', count( $plan['booked'] ) ) );
+		if ( empty( $assoc['yes'] ) ) {
+			\WP_CLI::log( 'Nothing deleted. Add --yes to delete.' );
+			return;
+		}
+		$r = Import_Undo::run( $key, $include, 0 );
+		\WP_CLI::success( sprintf( 'Deleted %d events and %d venues, organizers and categories the import had created. Nothing in %s was changed.', $r['events'], $r['terms'], Import::sources()[ $key ]::label() ) );
 	}
 }

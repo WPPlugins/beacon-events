@@ -13,18 +13,23 @@ final class Admin {
 			'enqueue_block_editor_assets',
 			function () {
 				if ( get_current_screen() && get_current_screen()->post_type === Events::CPT ) {
-					wp_enqueue_script( 'beacon-events-panel', BEACON_URL . 'assets/editor-panel.js', array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-i18n', 'wp-api-fetch' ), BEACON_VERSION, true );
+					wp_enqueue_script( 'beacon-events-panel', BEACON_URL . 'assets/editor-panel.js', array( 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-i18n', 'wp-api-fetch', 'wp-date' ), BEACON_VERSION, true );
 					wp_set_script_translations( 'beacon-events-panel', 'beacon-events', BEACON_DIR . 'languages' );
 					wp_add_inline_script(
 						'beacon-events-panel',
 						'window.beaconPanel = ' . wp_json_encode(
 							array(
 								'pro'    => defined( 'BEACON_PRO_VERSION' ),
-								'proUrl' => admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' ),
+								'proUrl' => Pro::page_url(),
 								// how "03/04/2026" typed into "Skip these dates" is read: day first when the site writes dates day first
 								'dmy'    => (bool) preg_match( '/^[dj]/', (string) get_option( 'date_format' ) ),
 								'siteTz' => wp_timezone_string(),
 								'zones'  => timezone_identifiers_list(),
+								// the repeat sentence in the editor's language: weekday names, date format, first day of the week
+								'days'       => self::weekdays( false ),
+								'dabbr'      => self::weekdays( true ),
+								'dateFormat' => (string) get_option( 'date_format', 'F j, Y' ),
+								'weekStart'  => (int) get_option( 'start_of_week', 1 ),
 							)
 						) . ';',
 						'before'
@@ -41,9 +46,16 @@ final class Admin {
 		add_action( 'admin_post_beacon_duplicate', array( __CLASS__, 'duplicate' ) );
 		// Venues carry a street address (Events → Venues). Shown under "Where" with a map link; exported as LOCATION.
 		add_action( 'beacon_venue_add_form_fields', fn() => self::venue_field( '' ) );
-		add_action( 'beacon_venue_edit_form_fields', fn( $term ) => self::venue_field( (string) get_term_meta( $term->term_id, 'beacon_address', true ), true ) );
+		add_action( 'beacon_venue_edit_form_fields', fn( $term ) => self::venue_field( (string) get_term_meta( $term->term_id, 'beacon_address', true ), true, (string) get_term_meta( $term->term_id, 'beacon_lat', true ), (string) get_term_meta( $term->term_id, 'beacon_lng', true ) ) );
 		add_action( 'created_beacon_venue', array( __CLASS__, 'save_venue' ) );
 		add_action( 'edited_beacon_venue', array( __CLASS__, 'save_venue' ) );
+		// Phone and website for venues, plus email for organizers (0.50.0): shown under "Where" / "Organizer" and on their pages.
+		foreach ( array( 'beacon_venue', 'beacon_organizer' ) as $tax ) {
+			add_action( $tax . '_add_form_fields', fn() => self::contact_fields( $tax, 0, false ) );
+			add_action( $tax . '_edit_form_fields', fn( $term ) => self::contact_fields( $tax, (int) $term->term_id, true ) );
+			add_action( 'created_' . $tax, array( __CLASS__, 'save_contact' ) );
+			add_action( 'edited_' . $tax, array( __CLASS__, 'save_contact' ) );
+		}
 		// Categories can carry a colour: a dot in lists, a bar in the month grid. Empty = none (the default).
 		add_action( 'beacon_category_add_form_fields', fn() => self::color_field( '' ) );
 		add_action( 'beacon_category_edit_form_fields', fn( $term ) => self::color_field( (string) get_term_meta( $term->term_id, 'beacon_color', true ), true ) );
@@ -95,6 +107,9 @@ final class Admin {
 	 * event editor — the rest of the dashboard must not be restyled by this plugin.
 	 */
 	public static function admin_assets( string $hook ): void {
+		if ( in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) ) {
+			self::venue_assets();
+			return; }
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
 			return; }
 		$screen = get_current_screen();
@@ -183,8 +198,15 @@ final class Admin {
 		echo '<div><label>' . esc_html__( 'Or ends on', 'beacon-events' ) . '</label><input type="date" name="beacon[until]" value="' . esc_attr( $r['UNTIL'] ?? '' ) . '"></div>';
 		echo '<div class="beacon-full"><label>' . esc_html__( 'Skip these dates', 'beacon-events' ) . '</label><input type="text" name="beacon[exdates]" value="' . esc_attr( $e['exdates'] ) . '" placeholder="2026-12-25, 2027-01-01"></div>';
 		echo '<div class="beacon-full beacon-online"><label><input type="checkbox" name="beacon[online]" value="1" ' . checked( $e['online'], true, false ) . '> ' . esc_html__( 'Online event', 'beacon-events' ) . '</label><input type="url" name="beacon[online_url]" value="' . esc_attr( $e['online_url'] ) . '" placeholder="' . esc_attr__( 'Meeting link, e.g. https://zoom.us/j/…', 'beacon-events' ) . '"></div>';
-		echo '<div class="beacon-full"><label>' . esc_html__( 'Tickets & info link', 'beacon-events' ) . '</label><input type="url" name="beacon[link]" value="' . esc_attr( $e['link'] ) . '" placeholder="' . esc_attr__( 'e.g. your Eventbrite or Square page', 'beacon-events' ) . '"></div>';
+		echo '<div class="beacon-full"><label>' . esc_html__( 'Tickets & info link', 'beacon-events' ) . '</label><input type="url" name="beacon[link]" value="' . esc_attr( $e['link'] ) . '" placeholder="' . esc_attr__( 'e.g. your Eventbrite or Square page', 'beacon-events' ) . '">';
+		if ( ! defined( 'BEACON_PRO_VERSION' ) && self::is_ticket_site( (string) $e['link'] ) ) {
+			echo '<p class="description">' . esc_html__( 'Selling tickets there? Beacon Events Pro takes bookings on this event page through your own Stripe account or WooCommerce, with no per-ticket fee on top.', 'beacon-events' ) . ' <a href="' . esc_url( Pro::page_url() ) . '">' . esc_html__( 'See what Pro adds', 'beacon-events' ) . '</a></p>';
+		}
+		echo '</div>';
 		echo '<div><label>' . esc_html__( 'Button text', 'beacon-events' ) . '</label><input type="text" name="beacon[link_label]" value="' . esc_attr( $e['link_label'] ) . '" placeholder="' . esc_attr__( 'Tickets & info', 'beacon-events' ) . '"></div>';
+		echo '<div><label>' . esc_html__( 'Cost', 'beacon-events' ) . '</label><input type="text" name="beacon[cost]" value="' . esc_attr( $e['cost'] ) . '" placeholder="' . esc_attr__( 'e.g. $15, Free or $10 – $20', 'beacon-events' ) . '"></div>';
+		$lines = implode( "\n", array_map( fn( $d ) => $d['label'] . ': ' . $d['value'], $e['details'] ) );
+		echo '<div class="beacon-full"><label for="beacon-details">' . esc_html__( 'More details', 'beacon-events' ) . '</label><textarea id="beacon-details" name="beacon[details]" rows="3" placeholder="' . esc_attr__( "Teacher: Lea Smith\nAges: 8 and up", 'beacon-events' ) . '">' . esc_textarea( $lines ) . '</textarea><span class="description">' . esc_html__( 'Optional. One per line, as "Label: value". Shown on the event page.', 'beacon-events' ) . '</span></div>';
 		echo '</div><p class="beacon-sentence">' . esc_html( Recurrence::describe( $e['rrule'] ) ) . '</p>';
 		// Per-date changes: cancel one date or move it, without touching the rule. Rows come from the last save.
 		$occ = $e['rrule'] ? Events::occurrences_for_edit( $post->ID, 8 ) : array();
@@ -234,12 +256,13 @@ final class Admin {
 		);
 		if ( is_wp_error( $new ) ) {
 			wp_die( esc_html( $new->get_error_message() ) ); }
-		$skip = array( '_edit_lock', '_edit_last', '_beacon_uid', '_beacon_feed', '_beacon_tec_id', '_thumbnail_id' );
+		// never copy where an event came from (sample, import, feed, combine) or the refresh horizon: the copy is new and the user's own
+		$skip = array( '_edit_lock', '_edit_last', '_beacon_uid', '_beacon_feed', '_beacon_tec_id', '_thumbnail_id', '_beacon_import', '_beacon_combined', '_beacon_horizon' );
 		foreach ( (array) get_post_meta( $id ) as $key => $values ) {
 			if ( in_array( $key, $skip, true ) ) {
 				continue; }
 			foreach ( $values as $v ) {
-				add_post_meta( $new, $key, maybe_unserialize( $v ) ); }
+				add_post_meta( $new, $key, wp_slash( maybe_unserialize( $v ) ) ); } // slashed: add_post_meta() unslashes, which breaks JSON escapes
 		}
 		foreach ( get_object_taxonomies( Events::CPT ) as $tax ) {
 			$terms = wp_get_object_terms( $id, $tax, array( 'fields' => 'ids' ) );
@@ -253,15 +276,46 @@ final class Admin {
 		exit;
 	}
 
-	public static function venue_field( string $value, bool $edit = false ): void {
+	public static function venue_field( string $value, bool $edit = false, string $lat = '', string $lng = '' ): void {
 		$label = esc_html__( 'Address', 'beacon-events' );
 		$input = '<input type="text" name="beacon_address" id="beacon_address" class="regular-text" value="' . esc_attr( $value ) . '" placeholder="' . esc_attr__( '123 Main St, Springfield', 'beacon-events' ) . '">';
 		$help  = '<p class="description">' . esc_html__( 'Shown on the event page with a map link, and sent to calendar apps.', 'beacon-events' ) . '</p>';
+		$glab  = esc_html__( 'Latitude', 'beacon-events' );
+		$olab  = esc_html__( 'Longitude', 'beacon-events' );
+		$ginp  = '<input type="text" name="beacon_lat" id="beacon_lat" class="regular-text" inputmode="decimal" value="' . esc_attr( $lat ) . '" placeholder="40.7128">';
+		$oinp  = '<input type="text" name="beacon_lng" id="beacon_lng" class="regular-text" inputmode="decimal" value="' . esc_attr( $lng ) . '" placeholder="-74.0060">';
+		$btn   = '<p><button type="button" class="button" id="beacon_geo_find">' . esc_html__( 'Find from the address', 'beacon-events' ) . '</button></p><p class="description" id="beacon_geo_status" role="status" aria-live="polite"></p>';
+		$ghelp = '<p class="description">' . esc_html__( 'Needed for the map view. The button sends this venue\'s address to OpenStreetMap\'s Nominatim service when you click it, and nothing otherwise.', 'beacon-events' ) . '</p>';
 		if ( $edit ) {
 			echo '<tr class="form-field"><th scope="row"><label for="beacon_address">' . $label . '</label></th><td>' . $input . $help . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<tr class="form-field"><th scope="row"><label for="beacon_lat">' . $glab . '</label></th><td>' . $ginp . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<tr class="form-field"><th scope="row"><label for="beacon_lng">' . $olab . '</label></th><td>' . $oinp . $btn . $ghelp . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
 		} else {
 			echo '<div class="form-field"><label for="beacon_address">' . $label . '</label>' . $input . $help . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<div class="form-field"><label for="beacon_lat">' . $glab . '</label>' . $ginp . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<div class="form-field"><label for="beacon_lng">' . $olab . '</label>' . $oinp . $btn . $ghelp . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
 		}
+	}
+
+	/** The "Find from the address" script: only on the venue screens, and it calls out only when the button is clicked. */
+	private static function venue_assets(): void {
+		$screen = get_current_screen();
+		if ( ! $screen || 'beacon_venue' !== $screen->taxonomy ) {
+			return; }
+		wp_enqueue_script( 'beacon-events-venue-geo', BEACON_URL . 'assets/venue-geo.js', array(), BEACON_VERSION, true );
+		wp_add_inline_script(
+			'beacon-events-venue-geo',
+			'window.beaconGeo=' . wp_json_encode(
+				array(
+					'noAddress' => __( 'Type the address first.', 'beacon-events' ),
+					'looking'   => __( 'Looking up…', 'beacon-events' ),
+					/* translators: %s: the place name OpenStreetMap found */
+					'found'     => __( 'Found: %s', 'beacon-events' ),
+					'notFound'  => __( 'Not found. Enter the coordinates by hand.', 'beacon-events' ),
+				)
+			) . ';',
+			'before'
+		);
 	}
 
 	public static function color_field( string $value, bool $edit = false ): void {
@@ -287,11 +341,51 @@ final class Admin {
 			update_term_meta( $term_id, 'beacon_color', $color ); }
 	}
 
+	public static function contact_fields( string $tax, int $term_id, bool $edit ): void {
+		$fields = array( Views::META_PHONE => array( __( 'Phone', 'beacon-events' ), 'tel', '' ) );
+		if ( 'beacon_organizer' === $tax ) {
+			$fields[ Views::META_EMAIL ] = array( __( 'Email', 'beacon-events' ), 'email', '' ); }
+		$fields[ Views::META_WEBSITE ] = array( __( 'Website', 'beacon-events' ), 'url', 'https://' );
+		foreach ( $fields as $key => $f ) {
+			$value = $term_id ? (string) get_term_meta( $term_id, $key, true ) : '';
+			$input = '<input type="' . esc_attr( $f[1] ) . '" name="' . esc_attr( $key ) . '" id="' . esc_attr( $key ) . '" class="regular-text" value="' . esc_attr( $value ) . '" placeholder="' . esc_attr( $f[2] ) . '">';
+			if ( $edit ) {
+				echo '<tr class="form-field"><th scope="row"><label for="' . esc_attr( $key ) . '">' . esc_html( $f[0] ) . '</label></th><td>' . $input . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- $input built from escaped parts
+			} else {
+				echo '<div class="form-field"><label for="' . esc_attr( $key ) . '">' . esc_html( $f[0] ) . '</label>' . $input . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- $input built from escaped parts
+			}
+		}
+		if ( ! $edit ) {
+			echo '<p class="description">' . esc_html__( 'Phone, email and website are optional; they show on the event page and on this page.', 'beacon-events' ) . '</p>'; }
+	}
+
+	public static function save_contact( int $term_id ): void {
+		// WordPress verifies the term form nonce and capability before firing created_/edited_ hooks.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		if ( isset( $_POST[ Views::META_PHONE ] ) ) {
+			update_term_meta( $term_id, Views::META_PHONE, sanitize_text_field( wp_unslash( $_POST[ Views::META_PHONE ] ) ) ); }
+		if ( isset( $_POST[ Views::META_EMAIL ] ) ) {
+			update_term_meta( $term_id, Views::META_EMAIL, sanitize_email( wp_unslash( $_POST[ Views::META_EMAIL ] ) ) ); }
+		if ( isset( $_POST[ Views::META_WEBSITE ] ) ) {
+			update_term_meta( $term_id, Views::META_WEBSITE, Events::sanitize_url( (string) wp_unslash( $_POST[ Views::META_WEBSITE ] ) ) ); } // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Events::sanitize_url (esc_url_raw)
+		// phpcs:enable
+	}
+
 	public static function save_venue( int $term_id ): void {
 		// WordPress verifies the term form nonce and capability before firing created_/edited_ hooks.
 		if ( ! isset( $_POST['beacon_address'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			return; }
 		update_term_meta( $term_id, 'beacon_address', sanitize_text_field( wp_unslash( $_POST['beacon_address'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// map coordinates: plain decimals inside the globe, kept as strings; anything else removes them
+		foreach ( array( 'beacon_lat' => 90, 'beacon_lng' => 180 ) as $key => $max ) {
+			if ( ! isset( $_POST[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				continue; }
+			$raw = trim( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( '' !== $raw && is_numeric( $raw ) && abs( (float) $raw ) <= $max ) {
+				update_term_meta( $term_id, $key, (string) (float) $raw );
+			} else {
+				delete_term_meta( $term_id, $key ); }
+		}
 	}
 
 	public static function save( int $post_id ): void {
@@ -330,6 +424,8 @@ final class Admin {
 		update_post_meta( $post_id, Events::META['online_url'], Events::sanitize_url( (string) ( $raw_links['online_url'] ?? '' ) ) );
 		update_post_meta( $post_id, Events::META['link'], Events::sanitize_url( (string) ( $raw_links['link'] ?? '' ) ) );
 		update_post_meta( $post_id, Events::META['link_label'], sanitize_text_field( (string) ( $in['link_label'] ?? '' ) ) );
+		update_post_meta( $post_id, Events::META['cost'], mb_substr( sanitize_text_field( (string) ( $in['cost'] ?? '' ) ), 0, 100 ) );
+		Events::save_details( $post_id, Events::details_from_lines( (string) ( $raw_links['details'] ?? '' ) ) );
 		// Per-date changes: the box shows the next few dates; overrides for dates it did not show are kept as they were.
 		$ov = Events::get( $post_id )['overrides'];
 		foreach ( (array) ( $in['ov'] ?? array() ) as $ymd => $row ) {
@@ -355,5 +451,22 @@ final class Admin {
 				unset( $ov[ $ymd ] ); }
 		}
 		update_post_meta( $post_id, Events::META['overrides'], Events::sanitize_overrides( $ov ) );
+	}
+
+	/** Weekday names by RRULE code (SU…SA) in the current admin language. */
+	/** True for links to ticketing sites (Eventbrite, Square, Ticket Tailor…): the editor then mentions Pro once, under the field. */
+	public static function is_ticket_site( string $url ): bool {
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		return '' !== $host && (bool) preg_match( '/(eventbrite|ticketmaster|tickettailor|ticketleap|ticketsource|brownpapertickets|humanitix|universe\.com|simpletix|ticketspice|zeffy|givebutter|square\.site|squareup|ticket)/', $host );
+	}
+
+	private static function weekdays( bool $abbrev ): array {
+		global $wp_locale;
+		$out = array();
+		foreach ( array( 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' ) as $i => $code ) {
+			$name         = $wp_locale->get_weekday( $i );
+			$out[ $code ] = $abbrev ? $wp_locale->get_weekday_abbrev( $name ) : $name;
+		}
+		return $out;
 	}
 }

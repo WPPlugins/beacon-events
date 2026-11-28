@@ -25,6 +25,58 @@ final class Ics {
 		);
 		// Before redirect_canonical (priority 10): a ?beacon_category=slug feed URL must not be bounced to the pretty term URL.
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_export' ), 1 );
+		add_action( 'template_redirect', array( __CLASS__, 'old_feeds' ), 0 );
+	}
+
+	/**
+	 * The Events Calendar's feed addresses keep working after a move: calendars subscribed to
+	 * /?post_type=tribe_events&ical=1&eventDisplay=list (its "Subscribe" links, with tribe_events_cat for a category),
+	 * any view with ?ical=1 or ?outlook-ical=1, or an event page with ?ical=1 would otherwise get a web page back and
+	 * quietly stop updating. Served straight away (status 200), only once TEC is gone and events were imported from it.
+	 */
+	public static function old_feeds(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export
+		if ( ( ! isset( $_GET['ical'] ) && ! isset( $_GET['outlook-ical'] ) ) || isset( $_GET['beacon_ical'] ) || class_exists( 'Tribe__Events__Main' ) || ! in_array( Import\Source_TEC::KEY, Compat::sources(), true ) ) {
+			return; }
+		$which = 'all';
+		$cat   = isset( $_GET['tribe_events_cat'] ) ? sanitize_title( wp_unslash( $_GET['tribe_events_cat'] ) ) : '';
+		// phpcs:enable
+		$path = trim( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- path only, matched against fixed patterns
+		$home = trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+		if ( '' !== $home && 0 === strpos( $path . '/', $home . '/' ) ) {
+			$path = trim( (string) substr( $path, strlen( $home ) ), '/' ); }
+		if ( is_singular( Events::CPT ) ) {
+			$which = (string) get_queried_object_id();
+		} elseif ( preg_match( '#^series/([^/]+)#', $path, $m ) && ( $series = (array) get_option( Import::OPT_SERIES, array() ) ) && isset( $series[ $m[1] ] ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.Found,Squiz.PHP.DisallowMultipleAssignments.FoundInControlStructure
+			$which = (string) (int) $series[ $m[1] ];
+		} elseif ( '' === $cat && preg_match( '#^events/category/(?:[^/]+/)*([^/]+?)(?:/(?:list|month|day|week|photo|map|summary))?/?$#', $path, $m ) ) {
+			$cat = sanitize_title( $m[1] );
+		}
+		if ( '' !== $cat ) {
+			// the category imported under that TEC slug first, then a Beacon category with the same slug
+			$found = get_terms(
+				array(
+					'taxonomy'   => 'beacon_category',
+					'hide_empty' => false,
+					'number'     => 1,
+					'orderby'    => 'count', // an emptied leftover from an earlier import never wins
+					'order'      => 'DESC',
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one lookup, only for an old feed address
+					'meta_query' => array(
+						array(
+							'key'   => '_beacon_tec_slug',
+							'value' => $cat,
+						),
+					),
+				)
+			);
+			$term  = is_array( $found ) && $found ? $found[0] : get_term_by( 'slug', $cat, 'beacon_category' );
+			if ( $term ) {
+				$_GET['beacon_category'] = $term->slug; }
+		}
+		$_GET['beacon_ical'] = $which;
+		status_header( 200 ); // WordPress has already called this a 404 when the old view's address no longer exists
+		self::maybe_export();
 	}
 
 	/* ---------------- parsing ---------------- */
@@ -99,11 +151,23 @@ final class Ics {
 
 	public static function sync_all(): void {
 		foreach ( self::feeds() as $i => $f ) {
-			self::sync_feed( $i, $f ); } }
+			self::sync_feed( $i, $f ); }
+		$s = Eventbrite::settings();
+		if ( '' !== $s['token'] ) {
+			self::sync_feed(
+				Eventbrite::INDEX,
+				array(
+					'type'     => 'eventbrite',
+					'token'    => $s['token'],
+					'category' => $s['category'],
+				)
+			); }
+	}
 
 	/** Upsert by UID; events that vanished from the feed are set to draft (never silently deleted) and logged. */
 	public static function sync_feed( int $index, array $feed ): array {
-		$url   = esc_url_raw( $feed['url'] ?? '' );
+		$is_eb = ( $feed['type'] ?? '' ) === 'eventbrite';
+		$url   = $is_eb ? 'Eventbrite' : esc_url_raw( $feed['url'] ?? '' );
 		$entry = array(
 			'time'    => current_time( 'mysql' ),
 			'url'     => $url,
@@ -112,25 +176,36 @@ final class Ics {
 			'removed' => 0,
 			'errors'  => array(),
 		);
-		if ( ! $url ) {
-			$entry['errors'][] = 'empty url';
-			return self::log( $entry ); }
-		$res = wp_safe_remote_get( // refuses local and private addresses: the URL is typed by a person
-			$url,
-			array(
-				'timeout'    => 20,
-				'user-agent' => 'Beacon Events/' . BEACON_VERSION,
-			)
-		);
-		if ( is_wp_error( $res ) || wp_remote_retrieve_response_code( $res ) !== 200 ) {
-			$entry['errors'][] = is_wp_error( $res ) ? $res->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code( $res );
-			return self::log( $entry ); }
-		$body = (string) wp_remote_retrieve_body( $res );
-		// Not a calendar (a login or error page, a calendar made private): stop before anything changes. Parsed as an
-		// empty feed, every event from it would count as removed and go to drafts (0.18.4 and earlier).
-		if ( false === stripos( $body, 'BEGIN:VCALENDAR' ) ) {
-			$entry['errors'][] = __( 'this address returned a web page, not a calendar file; nothing was changed. Check that the calendar is public and that you copied its iCal address.', 'beacon-events' );
-			return self::log( $entry ); }
+		if ( $is_eb ) {
+			$token = (string) ( $feed['token'] ?? '' );
+			if ( '' === $token ) {
+				$entry['errors'][] = __( 'no Eventbrite token saved', 'beacon-events' );
+				return self::log( $entry ); }
+			$body = Eventbrite::calendar( $token );
+			if ( is_wp_error( $body ) ) {
+				$entry['errors'][] = $body->get_error_message();
+				return self::log( $entry ); }
+		} else {
+			if ( ! $url ) {
+				$entry['errors'][] = 'empty url';
+				return self::log( $entry ); }
+			$res = wp_safe_remote_get( // refuses local and private addresses: the URL is typed by a person
+				$url,
+				array(
+					'timeout'    => 20,
+					'user-agent' => 'Beacon Events/' . BEACON_VERSION,
+				)
+			);
+			if ( is_wp_error( $res ) || wp_remote_retrieve_response_code( $res ) !== 200 ) {
+				$entry['errors'][] = is_wp_error( $res ) ? $res->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code( $res );
+				return self::log( $entry ); }
+			$body = (string) wp_remote_retrieve_body( $res );
+			// Not a calendar (a login or error page, a calendar made private): stop before anything changes. Parsed as an
+			// empty feed, every event from it would count as removed and go to drafts (0.18.4 and earlier).
+			if ( false === stripos( $body, 'BEGIN:VCALENDAR' ) ) {
+				$entry['errors'][] = __( 'this address returned a web page, not a calendar file; nothing was changed. Check that the calendar is public and that you copied its iCal address.', 'beacon-events' );
+				return self::log( $entry ); }
+		}
 		$parsed = self::parse( $body );
 		// One post per series. A changed date of a repeating event (RECURRENCE-ID) shares the series' UID: it becomes a
 		// per-date change on the series instead of overwriting it. A changed date whose series isn't in the feed stands alone.
@@ -216,8 +291,27 @@ final class Ics {
 				// "Community Hall, 410 Oak St, Springfield" → venue "Community Hall" with the rest as its address.
 				$parts = array_map( 'trim', explode( ',', self::unescape( $ev['LOCATION']['value'] ), 2 ) );
 				$set   = wp_set_object_terms( $id, $parts[0], 'beacon_venue' );
-				if ( ! empty( $parts[1] ) && is_array( $set ) && $set && ! get_term_meta( (int) $set[0], 'beacon_address', true ) ) {
-					update_term_meta( (int) $set[0], 'beacon_address', sanitize_text_field( $parts[1] ) ); }
+				// wp_set_object_terms() returns term_taxonomy_ids; term meta is keyed by term_id
+				$venue = ( is_array( $set ) && $set ) ? get_term_by( 'term_taxonomy_id', (int) $set[0], 'beacon_venue' ) : false;
+				if ( ! empty( $parts[1] ) && $venue instanceof \WP_Term && ! get_term_meta( $venue->term_id, 'beacon_address', true ) ) {
+					update_term_meta( $venue->term_id, 'beacon_address', sanitize_text_field( $parts[1] ) ); }
+			}
+			if ( $is_eb ) {
+				update_post_meta( $id, Events::META['link'], esc_url_raw( self::unescape( $ev['URL']['value'] ?? '' ) ) );
+				update_post_meta( $id, Events::META['link_label'], __( 'Tickets on Eventbrite', 'beacon-events' ) );
+				update_post_meta( $id, Events::META['online'], ! empty( $ev['X-BEACON-ONLINE'] ) ? '1' : '0' );
+				$image = esc_url_raw( self::unescape( $ev['X-BEACON-IMAGE']['value'] ?? '' ) );
+				if ( ! $existing && ! has_post_thumbnail( $id ) && preg_match( '#^https?://#i', $image ) ) {
+					if ( ! function_exists( 'media_sideload_image' ) ) {
+						require_once ABSPATH . 'wp-admin/includes/media.php';
+						require_once ABSPATH . 'wp-admin/includes/file.php';
+						require_once ABSPATH . 'wp-admin/includes/image.php'; }
+					$att = media_sideload_image( $image, $id, null, 'id' );
+					if ( is_wp_error( $att ) ) {
+						$entry['errors'][] = $att->get_error_message();
+					} else {
+						set_post_thumbnail( $id, (int) $att ); }
+				}
 			}
 			if ( ! empty( $feed['category'] ) ) {
 				wp_set_object_terms( $id, sanitize_title( $feed['category'] ), 'beacon_category' ); }
@@ -238,6 +332,9 @@ final class Ics {
 		// phpcs:enable
 		foreach ( $mine as $pid ) {
 			if ( ! isset( $seen[ get_post_meta( $pid, '_beacon_uid', true ) ] ) ) {
+				// Eventbrite lists only current and future events, so one whose last date has passed vanishes by design.
+				if ( $is_eb && self::ended( (int) $pid ) ) {
+					continue; }
 				wp_update_post(
 					array(
 						'ID'          => $pid,
@@ -247,6 +344,21 @@ final class Ics {
 				++$entry['removed']; }
 		}
 		return self::log( $entry );
+	}
+
+	/** Whether the event's last date (its end, else its start) is already past, in the event's own timezone. */
+	private static function ended( int $id ): bool {
+		$end = (string) get_post_meta( $id, Events::META['end'], true );
+		if ( '' === $end ) {
+			$end = (string) get_post_meta( $id, Events::META['start'], true ); }
+		$tz = (string) get_post_meta( $id, Events::META['tz'], true );
+		if ( '' === $end ) {
+			return false; }
+		try {
+			$zone = new \DateTimeZone( in_array( $tz, timezone_identifiers_list(), true ) ? $tz : wp_timezone_string() );
+			return ( new \DateTimeImmutable( $end, $zone ) )->getTimestamp() < time();
+		} catch ( \Exception $x ) {
+			return false; }
 	}
 
 	private static function unescape( string $s ): string {
@@ -402,12 +514,18 @@ final class Ics {
 		$only = 'all' === $which ? null : array_filter( array( (int) $which ) ); // "?beacon_ical=foo" → id 0 → an empty calendar
 		foreach ( Views::TAX_ATTR as $tax => $attr ) {
 			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only export
-			$slug = isset( $_GET[ 'beacon_' . $attr ] ) ? sanitize_title( wp_unslash( $_GET[ 'beacon_' . $attr ] ) ) : '';
+			$raw = isset( $_GET[ 'beacon_' . $attr ] ) ? sanitize_text_field( wp_unslash( $_GET[ 'beacon_' . $attr ] ) ) : '';
 			// phpcs:enable
-			if ( $slug ) {
-				$term = get_term_by( 'slug', $slug, $tax );
-				$in   = $term ? array_map( 'intval', (array) get_objects_in_term( (int) $term->term_id, $tax ) ) : array();
-				$only = null === $only ? $in : array_values( array_intersect( $only, $in ) );
+			// "a,b" (a calendar limited to two categories): events in any of them; several kinds of limit: events in all
+			$slugs = array_filter( array_map( 'sanitize_title', explode( ',', $raw ) ) );
+			if ( $slugs ) {
+				$in = array();
+				foreach ( $slugs as $slug ) {
+					$term = get_term_by( 'slug', $slug, $tax );
+					if ( $term ) {
+						$in = array_merge( $in, array_map( 'intval', (array) get_objects_in_term( (int) $term->term_id, $tax ) ) ); }
+				}
+				$only = null === $only ? array_values( array_unique( $in ) ) : array_values( array_intersect( $only, $in ) );
 			}
 		}
 		// Up to 5,000 dates (a year of a studio running a dozen classes a day, about 1.5 MB), read in pages that double,
