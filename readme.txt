@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.55.1
+Stable tag: 0.55.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -275,6 +275,10 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.55.2 =
+* The Plugins screen links to the Tickets & RSVP page, so you can see what the paid add-on does without hunting for it. The link goes away once Pro is installed.
+* When an event's "Tickets & info" link points at a ticketing site such as Eventbrite, the editor mentions once, under that field, that Pro can take bookings on the event page instead. Still no admin notices anywhere.
+
 = 0.55.1 =
 * With "Show end times" on, a narrow week or month cell no longer leaves "am" or "pm" alone on the next line: a time range wraps only after the dash.
 * Booking add-ons can now show one date as several calendar entries (filter beacon_view_rows). Beacon Events Pro uses it to show bookable time slots on their own, for example 9:00 – 10:00 and 10:00 – 11:00. Thanks to TopFit for asking.

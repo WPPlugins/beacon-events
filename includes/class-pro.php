@@ -5,17 +5,39 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
 /**
- * One "Tickets & RSVP" page under Events describing the paid add-on, plus a collapsed "Tickets & RSVP" panel in the
- * event editor that links to it (where Pro's own ticket settings appear once installed). No banners on other screens,
+ * One "Tickets & RSVP" page under Events describing the paid add-on, a link to it on the Plugins screen, plus a
+ * collapsed "Tickets & RSVP" panel in the event editor that links to it (where Pro's own ticket settings appear once installed). No banners on other screens,
  * no dashboard notices, no counters — the wordpress.org rule and, more to the point, the thing every one-star review
  * in this category complains about. The page hides itself entirely once Pro is installed.
  */
 final class Pro {
 	const CHECKOUT = 'https://checkout.freemius.com/plugin/39970/plan/68746/';
 	const TRIAL    = 'https://checkout.freemius.com/plugin/39970/plan/68746/?trial=free'; // 14 days, no card
+	// Outbound Pro links go through short links on the demo site (beacon-events.duckdns.org/demo/go/<what>), which redirect
+	// to the targets above. The demo's server log is the only place a click is counted; the plugin itself records nothing.
+	const GO = 'https://beacon-events.duckdns.org/demo/go/';
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
+		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+	}
+
+	/** Short link on the demo site: $what = trial | buy | guide | demo, $from = where in the plugin the link sits. */
+	public static function go( string $what, string $from ): string {
+		return self::GO . rawurlencode( $what ) . '?from=' . rawurlencode( $from );
+	}
+
+	public static function page_url(): string {
+		return admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' );
+	}
+
+	/** One link next to "View details" on the Plugins screen, to the Tickets & RSVP page. Gone once Pro is installed. */
+	public static function row_meta( $meta, $file ): array {
+		$meta = (array) $meta;
+		if ( plugin_basename( BEACON_FILE ) === $file && ! defined( 'BEACON_PRO_VERSION' ) && current_user_can( 'manage_options' ) ) {
+			$meta[] = '<a href="' . esc_url( self::page_url() ) . '">' . esc_html__( 'Pro: tickets & RSVP', 'beacon-events' ) . '</a>';
+		}
+		return $meta;
 	}
 
 	public static function menu(): void {
@@ -51,8 +73,8 @@ final class Pro {
 		) as $label => $price ) {
 			echo '<tr><td>' . esc_html( $label ) . '</td><td>' . esc_html( $price ) . '</td></tr>'; }
 		echo '</tbody></table>';
-		echo '<p><a class="button button-primary button-hero" href="' . esc_url( self::TRIAL ) . '" target="_blank" rel="noopener">' . esc_html__( 'Start a 14-day free trial', 'beacon-events' ) . '</a> <a style="margin-left:1em;vertical-align:middle" href="' . esc_url( self::CHECKOUT ) . '" target="_blank" rel="noopener">' . esc_html__( 'or buy now', 'beacon-events' ) . '</a></p><p class="description" style="max-width:46em">' . esc_html__( 'The trial needs only your email, no card. When it ends, Pro stops unless you buy a licence; your events and the free plugin keep working.', 'beacon-events' ) . '</p>';
-		echo '<p class="description" style="max-width:46em">' . esc_html__( 'See what setting it up involves before you start:', 'beacon-events' ) . ' <a href="' . esc_url( 'https://beacon-events.duckdns.org/demo/pro-guide/' ) . '" target="_blank" rel="noopener">' . esc_html__( 'the 10-minute setup guide', 'beacon-events' ) . '</a>. ' . esc_html__( 'Or try the booking form on the', 'beacon-events' ) . ' <a href="' . esc_url( 'https://beacon-events.duckdns.org/demo/event/pottery-for-beginners/' ) . '" target="_blank" rel="noopener">' . esc_html__( 'demo site', 'beacon-events' ) . '</a>.</p>';
+		echo '<p><a class="button button-primary button-hero" href="' . esc_url( self::go( 'trial', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Start a 14-day free trial', 'beacon-events' ) . '</a> <a style="margin-left:1em;vertical-align:middle" href="' . esc_url( self::go( 'buy', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'or buy now', 'beacon-events' ) . '</a></p><p class="description" style="max-width:46em">' . esc_html__( 'The trial needs only your email, no card. When it ends, Pro stops unless you buy a licence; your events and the free plugin keep working.', 'beacon-events' ) . '</p>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( 'See what setting it up involves before you start:', 'beacon-events' ) . ' <a href="' . esc_url( self::go( 'guide', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'the 10-minute setup guide', 'beacon-events' ) . '</a>. ' . esc_html__( 'Or try the booking form on the', 'beacon-events' ) . ' <a href="' . esc_url( self::go( 'demo', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'demo site', 'beacon-events' ) . '</a>.</p>';
 		echo '<p class="description" style="max-width:46em">' . esc_html__( '14-day money-back guarantee. If your licence lapses, your events and tickets keep working — you just stop getting updates and support.', 'beacon-events' ) . '</p>';
 		echo '</div>';
 	}

@@ -20,7 +20,7 @@ final class Admin {
 						'window.beaconPanel = ' . wp_json_encode(
 							array(
 								'pro'    => defined( 'BEACON_PRO_VERSION' ),
-								'proUrl' => admin_url( 'edit.php?post_type=' . Events::CPT . '&page=beacon-pro' ),
+								'proUrl' => Pro::page_url(),
 								// how "03/04/2026" typed into "Skip these dates" is read: day first when the site writes dates day first
 								'dmy'    => (bool) preg_match( '/^[dj]/', (string) get_option( 'date_format' ) ),
 								'siteTz' => wp_timezone_string(),
@@ -195,7 +195,11 @@ final class Admin {
 		echo '<div><label>' . esc_html__( 'Or ends on', 'beacon-events' ) . '</label><input type="date" name="beacon[until]" value="' . esc_attr( $r['UNTIL'] ?? '' ) . '"></div>';
 		echo '<div class="beacon-full"><label>' . esc_html__( 'Skip these dates', 'beacon-events' ) . '</label><input type="text" name="beacon[exdates]" value="' . esc_attr( $e['exdates'] ) . '" placeholder="2026-12-25, 2027-01-01"></div>';
 		echo '<div class="beacon-full beacon-online"><label><input type="checkbox" name="beacon[online]" value="1" ' . checked( $e['online'], true, false ) . '> ' . esc_html__( 'Online event', 'beacon-events' ) . '</label><input type="url" name="beacon[online_url]" value="' . esc_attr( $e['online_url'] ) . '" placeholder="' . esc_attr__( 'Meeting link, e.g. https://zoom.us/j/…', 'beacon-events' ) . '"></div>';
-		echo '<div class="beacon-full"><label>' . esc_html__( 'Tickets & info link', 'beacon-events' ) . '</label><input type="url" name="beacon[link]" value="' . esc_attr( $e['link'] ) . '" placeholder="' . esc_attr__( 'e.g. your Eventbrite or Square page', 'beacon-events' ) . '"></div>';
+		echo '<div class="beacon-full"><label>' . esc_html__( 'Tickets & info link', 'beacon-events' ) . '</label><input type="url" name="beacon[link]" value="' . esc_attr( $e['link'] ) . '" placeholder="' . esc_attr__( 'e.g. your Eventbrite or Square page', 'beacon-events' ) . '">';
+		if ( ! defined( 'BEACON_PRO_VERSION' ) && self::is_ticket_site( (string) $e['link'] ) ) {
+			echo '<p class="description">' . esc_html__( 'Selling tickets there? Beacon Events Pro takes bookings on this event page through your own Stripe account or WooCommerce, with no per-ticket fee on top.', 'beacon-events' ) . ' <a href="' . esc_url( Pro::page_url() ) . '">' . esc_html__( 'See what Pro adds', 'beacon-events' ) . '</a></p>';
+		}
+		echo '</div>';
 		echo '<div><label>' . esc_html__( 'Button text', 'beacon-events' ) . '</label><input type="text" name="beacon[link_label]" value="' . esc_attr( $e['link_label'] ) . '" placeholder="' . esc_attr__( 'Tickets & info', 'beacon-events' ) . '"></div>';
 		echo '<div><label>' . esc_html__( 'Cost', 'beacon-events' ) . '</label><input type="text" name="beacon[cost]" value="' . esc_attr( $e['cost'] ) . '" placeholder="' . esc_attr__( 'e.g. $15, Free or $10 – $20', 'beacon-events' ) . '"></div>';
 		$lines = implode( "\n", array_map( fn( $d ) => $d['label'] . ': ' . $d['value'], $e['details'] ) );
@@ -406,6 +410,12 @@ final class Admin {
 	}
 
 	/** Weekday names by RRULE code (SU…SA) in the current admin language. */
+	/** True for links to ticketing sites (Eventbrite, Square, Ticket Tailor…): the editor then mentions Pro once, under the field. */
+	public static function is_ticket_site( string $url ): bool {
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		return '' !== $host && (bool) preg_match( '/(eventbrite|ticketmaster|tickettailor|ticketleap|ticketsource|brownpapertickets|humanitix|universe\.com|simpletix|ticketspice|zeffy|givebutter|square\.site|squareup|ticket)/', $host );
+	}
+
 	private static function weekdays( bool $abbrev ): array {
 		global $wp_locale;
 		$out = array();

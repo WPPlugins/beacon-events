@@ -7,6 +7,11 @@
 	var Panel = ( wp.editor && wp.editor.PluginDocumentSettingPanel ) || wp.editPost.PluginDocumentSettingPanel, TextControl = wp.components.TextControl, SelectControl = wp.components.SelectControl, ToggleControl = wp.components.ToggleControl, CheckboxControl = wp.components.CheckboxControl, Flex = wp.components.Flex, FlexItem = wp.components.FlexItem, Button = wp.components.Button;
 	var _n = wp.i18n._n, _x = wp.i18n._x, sprintf = wp.i18n.sprintf;
 	var CFG = window.beaconPanel || {};
+	// Same list as Admin::is_ticket_site(): a ticketing-site link gets one line about Pro under the field (never a notice).
+	function isTicketSite( url ) {
+		var m = /^[a-z]+:\/\/([^\/?#:]+)/i.exec( ( url || '' ).trim() );
+		return !! m && /(eventbrite|ticketmaster|tickettailor|ticketleap|ticketsource|brownpapertickets|humanitix|universe\.com|simpletix|ticketspice|zeffy|givebutter|square\.site|squareup|ticket)/i.test( m[1] );
+	}
 	// Weekday names in the editor's language come from WordPress (beaconPanel.days / .dabbr, from $wp_locale).
 	var CODES = [ 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' ];
 	var NAMES = CFG.days || { SU: 'Sunday', MO: 'Monday', TU: 'Tuesday', WE: 'Wednesday', TH: 'Thursday', FR: 'Friday', SA: 'Saturday' };
@@ -259,6 +264,7 @@
 			el( ToggleControl, { label: __( 'Online event', 'beacon-events' ), checked: meta._beacon_online === '1', onChange: function ( v ) { set( '_beacon_online', v ? '1' : '0' ); } } ),
 			meta._beacon_online === '1' ? el( TextControl, { label: __( 'Meeting link', 'beacon-events' ), type: 'url', value: meta._beacon_online_url || '', placeholder: 'https://zoom.us/j/…', onChange: function ( v ) { set( '_beacon_online_url', v ); }, onBlur: function () { var v = withScheme( meta._beacon_online_url ); if ( v !== ( meta._beacon_online_url || '' ) ) { set( '_beacon_online_url', v ); } } } ) : null,
 			el( TextControl, { label: __( 'Tickets & info link', 'beacon-events' ), help: __( 'Optional: a button to your Eventbrite, Square or other page.', 'beacon-events' ), type: 'url', value: meta._beacon_link || '', placeholder: 'https://', onChange: function ( v ) { set( '_beacon_link', v ); }, onBlur: function () { var v = withScheme( meta._beacon_link ); if ( v !== ( meta._beacon_link || '' ) ) { set( '_beacon_link', v ); } } } ),
+			( ! CFG.pro && CFG.proUrl && isTicketSite( meta._beacon_link ) ) ? el( 'p', { className: 'beacon-pro-hint', style: { margin: '4px 0 12px', fontSize: '12px', color: '#50575e' } }, __( 'Selling tickets there? Beacon Events Pro takes bookings on this event page through your own Stripe account or WooCommerce, with no per-ticket fee on top.', 'beacon-events' ) + ' ', el( 'a', { href: CFG.proUrl }, __( 'See what Pro adds', 'beacon-events' ) ) ) : null,
 			meta._beacon_link ? el( TextControl, { label: __( 'Button text', 'beacon-events' ), value: meta._beacon_link_label || '', placeholder: __( 'Tickets & info', 'beacon-events' ), onChange: function ( v ) { set( '_beacon_link_label', v ); } } ) : null,
 			el( TextControl, { label: __( 'Cost', 'beacon-events' ), help: __( 'Optional. Shown as you write it on the event page and in lists.', 'beacon-events' ), value: meta._beacon_cost || '', placeholder: __( 'e.g. $15, Free or $10 – $20', 'beacon-events' ), onChange: function ( v ) { set( '_beacon_cost', v ); } } ),
 			el( 'div', { className: 'beacon-more-details' },
