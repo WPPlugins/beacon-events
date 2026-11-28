@@ -50,7 +50,7 @@ final class Pro {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return; }
 		$features = array(
-			__( 'RSVP — visitors reserve a spot, get a confirmation email with a calendar file, and can cancel themselves. Set a capacity per date and the form shows "3 spots left".', 'beacon-events' ),
+			__( 'Visitors reserve a spot (RSVP), get a confirmation email with a calendar file, and can cancel themselves. Set a capacity per date and the form shows "3 spots left".', 'beacon-events' ),
 			__( 'Paid tickets through your own Stripe account (Stripe hosts the checkout, card details never touch your site) or through your WooCommerce checkout with every gateway the shop already has. No per-ticket fee on top: you pay your payment provider\'s card fee and nothing else, unlike ticketing sites that add a service fee to every ticket.', 'beacon-events' ),
 			__( 'Several ticket types per event, such as early bird, general and VIP, each with its own price and capacity.', 'beacon-events' ),
 			__( 'Waitlist when a date is full: a cancellation hands the spot to the first person on it. Reminder emails to everyone confirmed the day before.', 'beacon-events' ),
@@ -60,7 +60,7 @@ final class Pro {
 			__( 'Email support, answered by the person who wrote the plugin.', 'beacon-events' ),
 		);
 		echo '<div class="wrap"><h1>' . esc_html__( 'Tickets & RSVP', 'beacon-events' ) . '</h1>';
-		echo '<p style="font-size:14px;max-width:46em">' . esc_html__( 'Everything in Beacon Events stays free — recurring events, calendar sync, every view. If your events need people to sign up or buy a ticket, that lives in the paid add-on.', 'beacon-events' ) . '</p>';
+		echo '<p style="font-size:14px;max-width:46em">' . esc_html__( 'Everything in Beacon Events stays free, including recurring events, calendar sync and every view. If your events need people to sign up or buy a ticket, that lives in the paid add-on.', 'beacon-events' ) . '</p>';
 		echo '<ul style="max-width:46em;list-style:disc;margin-left:1.4em">';
 		foreach ( $features as $f ) {
 			echo '<li style="margin:.5em 0">' . esc_html( $f ) . '</li>'; }
@@ -75,7 +75,7 @@ final class Pro {
 		echo '</tbody></table>';
 		echo '<p><a class="button button-primary button-hero" href="' . esc_url( self::go( 'trial', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Start a 14-day free trial', 'beacon-events' ) . '</a> <a style="margin-left:1em;vertical-align:middle" href="' . esc_url( self::go( 'buy', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'or buy now', 'beacon-events' ) . '</a></p><p class="description" style="max-width:46em">' . esc_html__( 'The trial needs only your email, no card. When it ends, Pro stops unless you buy a licence; your events and the free plugin keep working.', 'beacon-events' ) . '</p>';
 		echo '<p class="description" style="max-width:46em">' . esc_html__( 'See what setting it up involves before you start:', 'beacon-events' ) . ' <a href="' . esc_url( self::go( 'guide', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'the 10-minute setup guide', 'beacon-events' ) . '</a>. ' . esc_html__( 'Or try the booking form on the', 'beacon-events' ) . ' <a href="' . esc_url( self::go( 'demo', 'pro-page' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'demo site', 'beacon-events' ) . '</a>.</p>';
-		echo '<p class="description" style="max-width:46em">' . esc_html__( '14-day money-back guarantee. If your licence lapses, your events and tickets keep working — you just stop getting updates and support.', 'beacon-events' ) . '</p>';
+		echo '<p class="description" style="max-width:46em">' . esc_html__( '14-day money-back guarantee. If your licence lapses, your events and tickets keep working; you only stop getting updates and support.', 'beacon-events' ) . '</p>';
 		echo '</div>';
 	}
 }

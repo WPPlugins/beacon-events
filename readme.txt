@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.55.2
+Stable tag: 0.55.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,36 +12,36 @@ Free events calendar for one-off and recurring events, with Google Calendar sync
 
 == Description ==
 
-Beacon Events is an events calendar for single events and repeating ones alike: a one-night workshop, a show's run, a weekly class. It does the basics properly and doesn't charge you for them. **[See it running](https://beacon-events.duckdns.org/demo/)** on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
+Beacon Events is an events calendar for single events and repeating ones alike: a one-night workshop, a show's run, a weekly class. It does the basics properly and doesn't charge you for them. [See it running](https://beacon-events.duckdns.org/demo/) on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
 
 https://www.youtube.com/watch?v=g-aEbUbbeLI
 
-**Who it's for.** Churches publishing weekly services and a monthly potluck. Yoga, pilates, fitness, dance and martial-arts studios, gyms and music schools with a weekly class schedule, shown as a timetable, and class sign-ups with Pro. Libraries and schools with story times, term dates and board meetings. Senior living communities and community centers with a monthly activity calendar that also goes up on the noticeboard. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries, taprooms and farms with tastings, beer releases, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Bars, restaurants and music venues listing live music, gigs and concerts, and a weekly happy hour. Clubs, meetups and volunteer groups, and anyone running online events on Zoom or Google Meet.
+It suits churches publishing weekly services and a monthly potluck. Yoga, pilates, fitness, dance and martial-arts studios, gyms and music schools with a weekly class schedule, shown as a timetable, and class sign-ups with Pro. Libraries and schools with story times, term dates and board meetings. Senior living communities and community centers with a monthly activity calendar that also goes up on the noticeboard. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries, taprooms and farms with tastings, beer releases, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Bars, restaurants and music venues listing live music, gigs and concerts, and a weekly happy hour. Clubs, meetups and volunteer groups, and anyone running online events on Zoom or Google Meet.
 
 Recurring rules use the iCalendar RRULE standard, the same format Google Calendar and Outlook use, so a rule like "second Tuesday of the month" round-trips with calendar apps.
 
-* **Recurring events are free.** Daily, weekly, monthly ("second Tuesday", "last Friday", "the first and third Thursday"), yearly — with an end date or a count, dates you can skip, single dates you can cancel or move, and a ticket link per date when each date has its own registration page.
-* **Import from Google Calendar or any ICS feed, and stay in sync.** Feeds are checked hourly. Every sync is logged — created, updated, removed — so nothing drifts silently. Events that disappear from a feed are set to draft, never deleted behind your back.
-* **Views that look like your site.** List, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search, and with "More filters" also organizer, day of the week and time of day). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only — colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
-* **A month you can print.** Under every month view, "Print this month" opens the month on a page of its own, laid out for one landscape sheet: times first, full titles, your category colours with a key, and the calendar's address at the foot. Handy for a noticeboard or the front desk.
-* **No bloat.** Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
-* **Accessible.** The month view is a real table with column headers, each day link carries its full date for screen readers, and on Twenty Twenty-Five every view passes axe-core's automated WCAG 2.1 AA checks, colour contrast included.
-* **Sell tickets where you like.** Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
-* **Up and running in a minute.** Click "Get started": add a few sample events to see the calendar working (one click removes them), and let it make a Calendar page for you.
-* **Every event in its own timezone.** A class in Boston shows 10 am Boston time even if your site is set to Chicago, with the zone's abbreviation when they differ. Turn on one setting and visitors in other time zones see the times in their own, for online events or for all of them.
-* **Online events.** Flip "Online event", paste the meeting link, and visitors get a Join button; calendar apps get the link too.
-* **Search engines understand your events.** schema.org Event markup on every event page, one entry per upcoming date.
-* **The details people look for.** Each event can show its cost as you'd say it ("$15", "Free", "$10 – $20"), and its organizer with their phone, email and website. Venues have a street address with a map link (no API key, no embedded map slowing the page down) and their own phone and website. Venue and organizer pages list their events. Anything else goes in More details, a label and a value each ("Teacher: Lea Smith", "Ages: 8 and up").
-* **Export.** Every event has "Add to calendar (.ics)", "Add to Google Calendar" and "Add to Outlook" links (Outlook.com, and Outlook for work or school accounts), and your whole calendar has a subscribable feed. Turn on "Subscribe links" on a calendar and visitors can subscribe to its events in Google Calendar, Outlook.com, Microsoft 365 or Apple Calendar in one click; category, venue and organizer pages have the same links.
-* **A free alternative to The Events Calendar, Events Manager, Event Organiser, EventPrime, My Calendar, Sugar Calendar, Eventin, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) and All-in-One Event Calendar, and it brings your events over from any of them.** Events → Import / Export copies events, venues, organizers, categories, images, recurring rules and each event's own SEO title and description in one click, without touching the old plugin. A dry run shows first what would be created, updated or skipped, and both the dry run and the import can be downloaded as a report with one row per event. Changed your mind? Undo the import in one click, and turn the old plugin back on. Deactivate the old plugin when you are happy; old links are redirected. Weekly classes that were entered one date at a time (the only way in plugins that charge for repeating events) can be combined into one repeating event in a click. Anything else comes in through a CSV file, and every event can go out as one.
-* **Uninstalls clean.** Turn on "delete all data on uninstall" and the plugin removes everything it created — events, venues, categories, settings, its table.
+* Recurring events are free. Daily, weekly, monthly ("second Tuesday", "last Friday", "the first and third Thursday"), yearly, with an end date or a count, dates you can skip, single dates you can cancel or move, and a ticket link per date when each date has its own registration page.
+* Import from Google Calendar or any ICS feed, and stay in sync. Feeds are checked hourly. Every sync is logged with what it created, updated or removed. Events that disappear from a feed are set to draft, not deleted.
+* Views that look like your site. List, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search, and with "More filters" also organizer, day of the week and time of day). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only. Colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
+* A month you can print. Under every month view, "Print this month" opens the month on a page of its own, laid out for one landscape sheet: times first, full titles, your category colours with a key, and the calendar's address at the foot. Handy for a noticeboard or the front desk.
+* No bloat. Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
+* Accessible. The month view is a real table with column headers, each day link carries its full date for screen readers, and on Twenty Twenty-Five every view passes axe-core's automated WCAG 2.1 AA checks, colour contrast included.
+* Sell tickets where you like. Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
+* Up and running in a minute. Click "Get started": add a few sample events to see the calendar working (one click removes them), and let it make a Calendar page for you.
+* Every event in its own timezone. A class in Boston shows 10 am Boston time even if your site is set to Chicago, with the zone's abbreviation when they differ. Turn on one setting and visitors in other time zones see the times in their own, for online events or for all of them.
+* Online events. Flip "Online event", paste the meeting link, and visitors get a Join button; calendar apps get the link too.
+* Search engines understand your events. schema.org Event markup on every event page, one entry per upcoming date.
+* The details people look for. Each event can show its cost as you'd say it ("$15", "Free", "$10 – $20"), and its organizer with their phone, email and website. Venues have a street address with a map link (no API key, no embedded map slowing the page down) and their own phone and website. Venue and organizer pages list their events. Anything else goes in More details, a label and a value each ("Teacher: Lea Smith", "Ages: 8 and up").
+* Export. Every event has "Add to calendar (.ics)", "Add to Google Calendar" and "Add to Outlook" links (Outlook.com, and Outlook for work or school accounts), and your whole calendar has a subscribable feed. Turn on "Subscribe links" on a calendar and visitors can subscribe to its events in Google Calendar, Outlook.com, Microsoft 365 or Apple Calendar in one click; category, venue and organizer pages have the same links.
+* A free alternative to The Events Calendar, Events Manager, Event Organiser, EventPrime, My Calendar, Sugar Calendar, Eventin, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) and All-in-One Event Calendar, and it brings your events over from any of them. Events → Import / Export copies events, venues, organizers, categories, images, recurring rules and each event's own SEO title and description in one click, without touching the old plugin. A dry run shows first what would be created, updated or skipped, and both the dry run and the import can be downloaded as a report with one row per event. Changed your mind? Undo the import in one click, and turn the old plugin back on. Deactivate the old plugin when you are happy; old links are redirected. Weekly classes that were entered one date at a time (the only way in plugins that charge for repeating events) can be combined into one repeating event in a click. Anything else comes in through a CSV file, and every event can go out as one.
+* Uninstalls clean. Turn on "delete all data on uninstall" and the plugin removes everything it created: its events, venues, categories, settings and table.
 
 = External services =
 
 Beacon Events does not phone home, track anything, or load scripts from third parties. Two things touch the outside world, both under your control:
 
-* **Calendar feeds you add.** If you enter an ICS URL under Events → Settings (for example your Google Calendar's public iCal address), the plugin fetches that URL from your server once an hour to keep events in sync. Nothing is fetched unless you add a feed.
-* **Plain links.** The "Map", "Add to Google Calendar" and "Add to Outlook" links on an event are ordinary hyperlinks to google.com/maps, calendar.google.com, outlook.live.com and outlook.office.com. They open in the visitor's browser; the plugin sends nothing itself. Google's terms: https://policies.google.com/terms; Microsoft's: https://www.microsoft.com/servicesagreement and https://privacy.microsoft.com/privacystatement
+* Calendar feeds you add. If you enter an ICS URL under Events → Settings (for example your Google Calendar's public iCal address), the plugin fetches that URL from your server once an hour to keep events in sync. Nothing is fetched unless you add a feed.
+* Plain links. The "Map", "Add to Google Calendar" and "Add to Outlook" links on an event are ordinary hyperlinks to google.com/maps, calendar.google.com, outlook.live.com and outlook.office.com. They open in the visitor's browser; the plugin sends nothing itself. Google's terms: https://policies.google.com/terms; Microsoft's: https://www.microsoft.com/servicesagreement and https://privacy.microsoft.com/privacystatement
 
 = Data the plugin stores =
 
@@ -49,21 +49,21 @@ One database table, `{prefix}beacon_occurrences`, holding the expanded dates of 
 
 = Shortcode =
 
-`[beacon_events view="list" days="60" limit="20" category="workshops"]` — `category` takes one slug or several, comma-separated (`category="workshops,talks"` shows events in either).
+`[beacon_events view="list" days="60" limit="20" category="workshops"]`: `category` takes one slug or several, comma-separated (`category="workshops,talks"` shows events in either).
 `[beacon_events view="month"]`
-`[beacon_events view="list" filters="1"]` — adds the category / venue / search bar and a list / week / month switch.
-`more_filters="yes"` — with `filters="1"`, the bar also offers organizer, day of the week and time of day (the block's switch: "More filters").
-`weekdays="sat,sun"` and `times="evening"` — only events on those days, or at that time of day (morning, afternoon, evening, night, allday), in the event's own time zone.
-`[beacon_events layout="compact" limit="5"]` — one line per event, for sidebars.
-`once="1"` — in a list, a repeating event shows only its next date (a weekly class doesn't fill a "Coming up" box).
-`[beacon_events view="week"]` — this week as a timetable, with previous/next links. It starts on the day set in Settings → General ("Week Starts On").
-`[beacon_events view="day"]` — today, with previous/next links.
+`[beacon_events view="list" filters="1"]`: adds the category / venue / search bar and a list / week / month switch.
+`more_filters="yes"`: with `filters="1"`, the bar also offers organizer, day of the week and time of day (the block's switch: "More filters").
+`weekdays="sat,sun"` and `times="evening"`: only events on those days, or at that time of day (morning, afternoon, evening, night, allday), in the event's own time zone.
+`[beacon_events layout="compact" limit="5"]`: one line per event, for sidebars.
+`once="1"`: in a list, a repeating event shows only its next date (a weekly class doesn't fill a "Coming up" box).
+`[beacon_events view="week"]`: this week as a timetable, with previous/next links. It starts on the day set in Settings → General ("Week Starts On").
+`[beacon_events view="day"]`: today, with previous/next links.
 `venue="slug"` and `organizer="slug"` work like `category`.
-`print="no"` — hides the "Print this month" link under a month view.
-`show_venue="no"` — leaves the venue name off each row in a list, week or day view (the block has the same switch: "Show venue").
-`end_times="yes"` — the week and month views show each event's start and end time instead of the start time only (block switch: "Show end times").
-`images="yes"` — shows each event's featured image in a week, month or list view (the block's switch: "Show images").
-`subscribe="yes"` — adds "Subscribe: Google Calendar · Outlook.com · Microsoft 365 · Apple Calendar / Outlook app · .ics file" under the calendar, for the events it shows (the block's switch: "Subscribe links").
+`print="no"`: hides the "Print this month" link under a month view.
+`show_venue="no"`: leaves the venue name off each row in a list, week or day view (the block has the same switch: "Show venue").
+`end_times="yes"`: the week and month views show each event's start and end time instead of the start time only (block switch: "Show end times").
+`images="yes"`: shows each event's featured image in a week, month or list view (the block's switch: "Show images").
+`subscribe="yes"`: adds "Subscribe: Google Calendar · Outlook.com · Microsoft 365 · Apple Calendar / Outlook app · .ics file" under the calendar, for the events it shows (the block's switch: "Subscribe links").
 
 = Block =
 
@@ -71,7 +71,7 @@ Add the **Events** block and choose list, month or day in the sidebar, or the **
 
 = Tickets and RSVP =
 
-Free covers the calendar. If you need people to sign up or pay — RSVP with capacity per date, paid tickets through Stripe or your WooCommerce checkout, a waitlist when a date is full, reminder emails the day before, attendee lists with CSV export, QR tickets with phone check-in at the door, visitor-submitted events — there is a paid add-on, Beacon Events Pro, with a 14-day free trial that needs no card. Nothing in the free plugin is time-limited, crippled or nagged.
+Free covers the calendar. If you need people to sign up or pay, there is a paid add-on, Beacon Events Pro, with a 14-day free trial that needs no card. It adds RSVP with a capacity per date, paid tickets through Stripe or your WooCommerce checkout, a waitlist when a date is full, reminder emails the day before, attendee lists with CSV export, QR tickets with phone check-in at the door, and events your visitors submit. Nothing in the free plugin expires or nags you.
 
 = Setup in five minutes =
 
@@ -81,7 +81,7 @@ Click **Get started** under the plugin's name on the Plugins screen. The Events 
 2. Put the **Events** block on a page (or the shortcode below). Choose list, week, month or day, and switch on the filter bar if you have several categories or venues.
 3. Moving from another plugin? Events → Import / Export. Have a Google Calendar? Events → Settings → paste its iCal address.
 
-That is the whole setup. Everything else — colours, venues with maps, online events, per-date changes — is optional. The video at the top of this page shows these steps in 90 seconds.
+That is the whole setup. Everything else is optional: colours, venues with maps, online events and changes to single dates. The video at the top of this page shows these steps in 90 seconds.
 
 = Roadmap =
 
@@ -275,6 +275,9 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.55.3 =
+* Plainer wording on the Tickets & RSVP page and on this plugin page. No changes to how anything works.
+
 = 0.55.2 =
 * The Plugins screen links to the Tickets & RSVP page, so you can see what the paid add-on does without hunting for it. The link goes away once Pro is installed.
 * When an event's "Tickets & info" link points at a ticketing site such as Eventbrite, the editor mentions once, under that field, that Pro can take bookings on the event page instead. Still no admin notices anywhere.
