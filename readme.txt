@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.56.0
+Stable tag: 0.57.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 
 * Recurring events are free. Daily, weekly, monthly ("second Tuesday", "last Friday", "the first and third Thursday"), yearly, with an end date or a count, dates you can skip, single dates you can cancel or move, and a ticket link per date when each date has its own registration page.
 * Import from Google Calendar or any ICS feed, and stay in sync. Feeds are checked hourly. Every sync is logged with what it created, updated or removed. Events that disappear from a feed are set to draft, not deleted.
-* Views that look like your site. List, photo, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search, and with "More filters" also organizer, day of the week and time of day). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only. Colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
+* Views that look like your site. List, photo, week, month, day and map views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search, and with "More filters" also organizer, day of the week and time of day). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only. Colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
 * A month you can print. Under every month view, "Print this month" opens the month on a page of its own, laid out for one landscape sheet: times first, full titles, your category colours with a key, and the calendar's address at the foot. Handy for a noticeboard or the front desk.
 * No bloat. Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
 * Accessible. The month view is a real table with column headers, each day link carries its full date for screen readers, and on Twenty Twenty-Five every view passes axe-core's automated WCAG 2.1 AA checks, colour contrast included.
@@ -38,10 +38,11 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 
 = External services =
 
-Beacon Events does not phone home, track anything, or load scripts from third parties. Two things touch the outside world, both under your control:
+Beacon Events does not phone home or track anything, and nothing from a third party loads on your pages unless you use the map view. Three things touch the outside world, all under your control:
 
 * Calendar feeds you add. If you enter an ICS URL under Events → Settings (for example your Google Calendar's public iCal address), the plugin fetches that URL from your server once an hour to keep events in sync. Nothing is fetched unless you add a feed.
 * Plain links. The "Map", "Add to Google Calendar" and "Add to Outlook" links on an event are ordinary hyperlinks to google.com/maps, calendar.google.com, outlook.live.com and outlook.office.com. They open in the visitor's browser; the plugin sends nothing itself. Google's terms: https://policies.google.com/terms; Microsoft's: https://www.microsoft.com/servicesagreement and https://privacy.microsoft.com/privacystatement
+* Map view (only on pages where you use it). Visitors' browsers load map tiles from the OpenStreetMap Foundation (tile.openstreetmap.org); their tile usage policy https://operations.osmfoundation.org/policies/tiles/ and privacy policy https://osmfoundation.org/wiki/Privacy_Policy apply. In the venue editor, the "Find from the address" button sends that venue's address to OpenStreetMap's Nominatim service (https://operations.osmfoundation.org/policies/nominatim/) when you click it; nothing is sent otherwise. The filter beacon_map_tiles switches the tile provider.
 
 = Data the plugin stores =
 
@@ -56,6 +57,7 @@ One database table, `{prefix}beacon_occurrences`, holding the expanded dates of 
 `weekdays="sat,sun"` and `times="evening"`: only events on those days, or at that time of day (morning, afternoon, evening, night, allday), in the event's own time zone.
 `[beacon_events layout="compact" limit="5"]`: one line per event, for sidebars.
 `[beacon_events layout="photo" limit="12"]`: a card per event with its featured image (a date tile when it has none), in a grid that fits the width of the page.
+`[beacon_events view="map" days="90"]`: upcoming events on a map, one pin per venue, with the same events listed under the map. Venues need coordinates (Events → Venues, "Find from the address"). See it on the demo: https://beacon-events.duckdns.org/demo/map/
 `once="1"`: in a list, a repeating event shows only its next date (a weekly class doesn't fill a "Coming up" box).
 `[beacon_events view="week"]`: this week as a timetable, with previous/next links. It starts on the day set in Settings → General ("Week Starts On").
 `[beacon_events view="day"]`: today, with previous/next links.
@@ -96,7 +98,7 @@ Yes. That's the point.
 = How is Beacon Events different from The Events Calendar? =
 Recurring events and a week view: free here. In The Events Calendar the free version has month, list and day views, and recurring events and the other views come with a paid plan; the cheapest is now Liquid Web's one-site bundle at $350 a year, or Pro alone at $399 (liquidweb.com, checked November 2026; the $259 Essentials plan is gone). Tickets: Beacon Events Pro is $7 a month, $49 a year or $149 once and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
 
-What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including map (Beacon has list, photo, week, month and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Eventbrite events. (Meetup groups work here without an add-on: see the next question.) If you rely on those, stay where you are.
+What The Events Calendar does that Beacon doesn't, so you can decide honestly: Square and PayPal payments without WooCommerce, and add-ons such as its Event Aggregator for pulling in Eventbrite events. Discount codes and booking fees are in Beacon Events Pro (Stripe promotion codes and a per-ticket fee on Stripe checkouts; WooCommerce coupons at a WooCommerce checkout), and Meetup groups work here without an add-on (see the next question). If you rely on the things Beacon lacks, stay where you are.
 
 = Can I run online or hybrid events on Zoom or Google Meet? =
 Yes. Turn on **Online event** and paste the meeting link. The event page shows a "Join online" link, the calendar file carries it, and search engines are told the event is online, or online and in person when it also has a venue, with the link as its virtual location. If you'd rather not put the link on a public page, Beacon Events Pro can send it only to the people who sign up, in their confirmation and reminder emails; the event page then says the link is sent on sign-up.
@@ -279,6 +281,10 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.57.0 =
+* New map view: [beacon_events view="map"], or View → Map on the Events block and the Elementor widget, shows upcoming events on a map with one pin per venue, and lists the same events under the map. Leaflet is bundled with the plugin; map tiles come from OpenStreetMap, and only on pages that show a map.
+* Venues get Latitude and Longitude fields and a "Find from the address" button, which asks OpenStreetMap's Nominatim service for the coordinates when you click it.
+
 = 0.56.0 =
 * New photo view: [beacon_events layout="photo"], or Layout → Photo on the Events block and the Elementor widget, shows upcoming events as cards with their featured image, or a date tile when an event has none.
 * FAQ: how to show a Meetup group's events with its calendar feed.
