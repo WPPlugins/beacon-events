@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** One row per occurrence so "what's on this week" is a cheap indexed query, not RRULE math at request time. */
 final class Schema {
-	const VERSION = '2';
+	const VERSION = '6'; // 3 = 0.29.4's clean-up of imported links back to the event itself; 4 = 0.37.0's Rank Math sitemap refresh; 5 = 0.39.0's date pages (a new rewrite rule; every upgrade already flushes); 6 = 0.43.0's Event organizer role (install() adds it)
 	public static function table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'beacon_occurrences'; }
@@ -20,8 +20,18 @@ final class Schema {
 	}
 
 	public static function maybe_upgrade(): void {
-		if ( get_option( 'beacon_schema_version' ) !== self::VERSION ) {
-			self::install(); }
+		$was = get_option( 'beacon_schema_version' );
+		if ( self::VERSION !== $was ) {
+			self::install();
+			// The activation hook only runs on the site that activated the plugin. When it is network-activated on a
+			// multisite, every other site meets Beacon here first, with rewrite rules saved before Beacon existed, so
+			// its event pages 404. Ask for the same deferred flush the activation hook asks for.
+			update_option( 'beacon_flush_rewrites', '1' );
+			if ( false !== $was && (int) $was < 3 ) {
+				Import::drop_self_links(); }
+			if ( false !== $was && (int) $was < 4 ) {
+				add_action( 'init', array( 'Beacon\Seo', 'refresh_sitemaps' ), 99 ); }
+		}
 	}
 
 	private static function install(): void {
@@ -43,6 +53,7 @@ final class Schema {
 			KEY start_utc (start_utc)
 		) $c;"
 		);
+		Roles::add_role();
 		update_option( 'beacon_schema_version', self::VERSION );
 	}
 }
