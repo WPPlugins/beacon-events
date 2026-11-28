@@ -49,6 +49,7 @@
 .beacon-photo-day{font-size:2.6em;font-weight:700;line-height:1}.beacon-photo-mon{text-transform:uppercase;font-size:.85em;margin-top:.2em}
 .beacon-photo-body{display:flex;flex-direction:column;gap:.15em;min-width:0;overflow-wrap:break-word}
 .beacon-photo .beacon-date{font-size:.9em;opacity:.8}.beacon-photo .beacon-time{min-width:0}
+.beacon-photo .beacon-venue::before,.beacon-photo .beacon-cost::before{content:none}
 @media print{.beacon-photo{display:block}.beacon-photo-media{display:none}}
 /* Map view */
 div.beacon-map{width:100%;border-radius:3px;z-index:0}.beacon-map-wrap{margin-bottom:1.5em}.beacon-map-list{margin-top:1em;list-style:none;padding:0}.beacon-map-venue{margin:0 0 1em}

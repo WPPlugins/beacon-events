@@ -1271,7 +1271,7 @@ final class Views {
 			} else {
 				$media = '<a class="beacon-photo-media beacon-photo-noimg" href="' . $url . '" tabindex="-1" aria-hidden="true"><span class="beacon-photo-day">' . esc_html( wp_date( 'j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span><span class="beacon-photo-mon">' . esc_html( wp_date( 'M', $s->getTimestamp(), $s->getTimezone() ) ) . '</span></a>';
 			}
-			$body = '<span class="beacon-photo-body"><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . $url . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? '&nbsp;<span class="beacon-venue">' . $venue . '</span>' : '' ) . ( '' !== $cost ? '&nbsp;<span class="beacon-cost">' . esc_html( $cost ) . '</span>' : '' ) . self::row_link( $r ) . '</span>';
+			$body = '<span class="beacon-photo-body"><span class="beacon-date">' . esc_html( wp_date( 'D, M j', $s->getTimestamp(), $s->getTimezone() ) ) . '</span> <span class="beacon-time">' . self::when( $r ) . '</span> <a class="beacon-title" href="' . $url . '">' . self::title( $r ) . '</a>' . self::badge( $r ) . ( $venue ? '<span class="beacon-venue">' . $venue . '</span>' : '' ) . ( '' !== $cost ? '<span class="beacon-cost">' . esc_html( $cost ) . '</span>' : '' ) . self::row_link( $r ) . '</span>';
 			$out .= '<li class="beacon-event beacon-photo-card' . self::row_class( $r ) . '"' . self::color_attr( $id ) . '>' . $media . $body . '</li>';
 		}
 		return $out . '</ul>';

@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.58.1
+Stable tag: 0.58.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -277,15 +277,19 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 
 == Screenshots ==
 
-1. The month view on a wide page, in the theme's own fonts: category colours, the filter bar, "Print this month", and subscribe links for Google Calendar, Outlook and Apple Calendar.
-2. The list view, grouped by day.
+1. The photo view: a card per event with its picture, date, time and venue, in your theme's fonts and colours. Shown on the live demo.
+2. The month view on a wide page, in the theme's own fonts: category colours, the filter bar, "Print this month", and subscribe links for Google Calendar, Outlook and Apple Calendar.
 3. Editing an event in the block editor: dates, time zone, a ticket link, the cost, how it repeats and when it stops, and changes to single dates (cancel, move, or a ticket link of its own), all in one panel.
 4. Settings: paste a Google Calendar's share link (or any iCal address) and it syncs right away, then every hour, with each sync in the log; times for visitors in other time zones; your own subscribable feed.
 5. Moving from The Events Calendar, Events Manager, Event Organiser, EventPrime, My Calendar, Sugar Calendar, Eventin, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing in the old plugin changed, a dry run and an undo, and weekly copies combined into one repeating event.
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
+8. An event's own page: its photo, when and where with a map link, the next dates and buttons to add it to Google Calendar, Outlook, or any calendar app with the .ics file.
 
 == Changelog ==
+= 0.58.2 =
+* Photo view: the venue and cost under each card no longer start with a stray "·" or leave an empty line under the title.
+
 = 0.58.1 =
 * The Tickets & RSVP page lists discount codes and the booking fee that Beacon Events Pro 0.19.0 added.
 
