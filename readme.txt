@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.58.0
+Stable tag: 0.58.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -286,6 +286,9 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
 
 == Changelog ==
+= 0.58.1 =
+* The Tickets & RSVP page lists discount codes and the booking fee that Beacon Events Pro 0.19.0 added.
+
 = 0.58.0 =
 * Eventbrite sync: paste your Eventbrite private token under Events → Settings and your live and upcoming Eventbrite events show on the calendar, each with a "Tickets on Eventbrite" button. Synced every hour with the same log as calendar feeds; an upcoming event that disappears from Eventbrite goes to drafts, never deleted.
 
