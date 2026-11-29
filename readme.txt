@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.58.2
+Stable tag: 0.58.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,9 +12,9 @@ Free events calendar for one-off and recurring events, with Google Calendar sync
 
 == Description ==
 
-Beacon Events is an events calendar for single events and repeating ones alike: a one-night workshop, a show's run, a weekly class. It does the basics properly and doesn't charge you for them. [See it running](https://beacon-events.duckdns.org/demo/) on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
+Beacon Events is a free WordPress events calendar for one-off and recurring events: a one-night workshop, a show's run, a weekly class, the second Tuesday of every month. Google Calendar, Outlook, Meetup and Eventbrite events can sync in on their own, and visitors see them as a month grid, a weekly timetable, a list, photo cards or a map. [See it running](https://beacon-events.duckdns.org/demo/) on a Twenty Twenty-Five child theme: photo cards, the month grid with its filter bar, a class timetable and event pages.
 
-https://www.youtube.com/watch?v=g-aEbUbbeLI
+https://www.youtube.com/watch?v=ECq3q3AH3Kg
 
 It suits churches publishing weekly services and a monthly potluck. Yoga, pilates, fitness, dance and martial-arts studios, gyms and music schools with a weekly class schedule, shown as a timetable, and class sign-ups with Pro. Libraries and schools with story times, term dates and board meetings. Senior living communities and community centers with a monthly activity calendar that also goes up on the noticeboard. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries, taprooms and farms with tastings, beer releases, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Bars, restaurants and music venues listing live music, gigs and concerts, and a weekly happy hour. Clubs, meetups and volunteer groups, and anyone running online events on Zoom or Google Meet.
 
@@ -86,7 +86,9 @@ Click **Get started** under the plugin's name on the Plugins screen. The Events 
 2. Put the **Events** block on a page (or the shortcode below). Choose list, week, month or day, and switch on the filter bar if you have several categories or venues.
 3. Moving from another plugin? Events → Import / Export. Have a Google Calendar? Events → Settings → paste its iCal address.
 
-That is the whole setup. Everything else is optional: colours, venues with maps, online events and changes to single dates. The video at the top of this page shows these steps in 90 seconds.
+That is the whole setup. Everything else is optional: colours, venues with maps, online events and changes to single dates. This walkthrough shows these steps in 90 seconds:
+
+https://www.youtube.com/watch?v=g-aEbUbbeLI
 
 = Roadmap =
 
@@ -287,6 +289,9 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 8. An event's own page: its photo, when and where with a map link, the next dates and buttons to add it to Google Calendar, Outlook, or any calendar app with the .ics file.
 
 == Changelog ==
+= 0.58.3 =
+* Accessibility: muted text (times in the month grid, venues, costs, days from the next or previous month, week-view dates) is a little darker, so it passes WCAG AA contrast on light themes.
+
 = 0.58.2 =
 * Photo view: the venue and cost under each card no longer start with a stray "·" or leave an empty line under the title.
 
