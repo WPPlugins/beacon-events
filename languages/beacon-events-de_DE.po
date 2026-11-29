@@ -21,280 +21,321 @@ msgid "A light, honest events calendar. Recurring events, ICS and Google Calenda
 msgstr "Ein schlanker, ehrlicher Veranstaltungskalender. Wiederkehrende Termine, ICS- und Google-Kalender-Import, der synchron bleibt, und Kalenderansichten im Look deiner Website – alles kostenlos. Lässt sich sauber deinstallieren."
 
 #: beacon-events.php
-#: includes/class-events.php:250
-#: includes/class-settings.php:22
+#: includes/class-events.php:257
+#: includes/class-settings.php:23
 #: includes/elementor-widget.php:14
 msgid "Beacon Events"
 msgstr "Beacon Events"
 
 #: includes/class-admin.php:11
-#: includes/class-admin.php:62
-#: includes/class-settings.php:50
-#: includes/class-views.php:1094
-#: assets/editor-panel.js:251
+#: includes/class-admin.php:69
+#: includes/class-settings.php:59
+#: includes/class-views.php:1596
+#: assets/editor-panel.js:254
 msgid "When"
 msgstr "Wann"
 
-#: includes/class-admin.php:63
-#: includes/class-admin.php:130
-#: includes/class-views.php:1096
-#: assets/editor-panel.js:260
+#: includes/class-admin.php:70
+#: includes/class-admin.php:137
+#: includes/class-views.php:1602
+#: assets/editor-panel.js:276
 msgid "Repeats"
 msgstr "Wiederholung"
 
-#: includes/class-admin.php:76
+#: includes/class-admin.php:83
 msgid "No start date: not on the calendar"
 msgstr "Kein Startdatum: nicht im Kalender"
 
-#: includes/class-admin.php:93
+#: includes/class-admin.php:100
 msgid "Enjoying Beacon Events? A quick %s helps a new plugin more than you would think."
 msgstr "Gefällt dir Beacon Events? Eine kurze %s hilft einem neuen Plugin mehr, als du denkst."
 
-#: includes/class-admin.php:94
+#: includes/class-admin.php:101
 msgid "review"
 msgstr "Bewertung"
 
-#: includes/class-admin.php:116
+#: includes/class-admin.php:123
 #: assets/editor-panel.js:139
 msgid "Not saved yet: fill in every part of the date and time, including AM or PM if it shows."
 msgstr "Noch nicht gespeichert: Fülle Datum und Uhrzeit vollständig aus, auch AM oder PM, falls angezeigt."
 
-#: includes/class-admin.php:126
-#: assets/editor-panel.js:215
+#: includes/class-admin.php:133
 #: assets/editor-panel.js:218
+#: assets/editor-panel.js:221
 msgid "Starts"
 msgstr "Beginn"
 
-#: includes/class-admin.php:127
-#: assets/editor-panel.js:216
+#: includes/class-admin.php:134
 #: assets/editor-panel.js:219
+#: assets/editor-panel.js:222
 msgid "Ends"
 msgstr "Ende"
 
-#: includes/class-admin.php:128
-#: includes/class-views.php:120
-#: includes/class-views.php:560
-#: includes/class-views.php:850
-#: assets/editor-panel.js:253
+#: includes/class-admin.php:135
+#: includes/class-views.php:124
+#: includes/class-views.php:821
+#: includes/class-views.php:1230
+#: assets/editor-panel.js:256
 msgid "All day"
 msgstr "Ganztägig"
 
-#: includes/class-admin.php:129
+#: includes/class-admin.php:136
 msgid "Timezone"
 msgstr "Zeitzone"
 
-#: includes/class-admin.php:132
+#: includes/class-admin.php:139
 #: includes/class-recurrence.php:243
 #: assets/editor-panel.js:63
-#: assets/editor-panel.js:260
+#: assets/editor-panel.js:276
 msgid "Does not repeat"
 msgstr "Keine Wiederholung"
 
-#: includes/class-admin.php:133
-#: assets/editor-panel.js:260
+#: includes/class-admin.php:140
+#: assets/editor-panel.js:276
 msgid "Daily"
 msgstr "Täglich"
 
-#: includes/class-admin.php:134
-#: assets/editor-panel.js:260
+#: includes/class-admin.php:141
+#: assets/editor-panel.js:276
 msgid "Weekly"
 msgstr "Wöchentlich"
 
-#: includes/class-admin.php:135
-#: assets/editor-panel.js:260
+#: includes/class-admin.php:142
+#: assets/editor-panel.js:276
 msgid "Monthly"
 msgstr "Monatlich"
 
-#: includes/class-admin.php:136
-#: assets/editor-panel.js:260
+#: includes/class-admin.php:143
+#: assets/editor-panel.js:276
 msgid "Yearly"
 msgstr "Jährlich"
 
-#: includes/class-admin.php:140
+#: includes/class-admin.php:147
 msgid "Every"
 msgstr "Alle"
 
-#: includes/class-admin.php:140
+#: includes/class-admin.php:147
 msgid "day(s) / week(s) / month(s) / year(s)"
 msgstr "Tag(e) / Woche(n) / Monat(e) / Jahr(e)"
 
-#: includes/class-admin.php:141
+#: includes/class-admin.php:148
 msgid "On (weekly)"
 msgstr "An (wöchentlich)"
 
-#: includes/class-admin.php:156
+#: includes/class-admin.php:163
 #: assets/editor-panel.js:92
 msgid "first"
 msgstr "ersten"
 
-#: includes/class-admin.php:157
+#: includes/class-admin.php:164
 #: assets/editor-panel.js:92
 msgid "second"
 msgstr "zweiten"
 
-#: includes/class-admin.php:158
+#: includes/class-admin.php:165
 #: assets/editor-panel.js:92
 msgid "third"
 msgstr "dritten"
 
-#: includes/class-admin.php:159
+#: includes/class-admin.php:166
 #: assets/editor-panel.js:92
 msgid "fourth"
 msgstr "vierten"
 
-#: includes/class-admin.php:161
-#: assets/editor-panel.js:226
+#: includes/class-admin.php:168
+#: assets/editor-panel.js:229
 msgid "Same day of the month as the start"
 msgstr "Am gleichen Tag im Monat wie der Beginn"
 
-#: includes/class-admin.php:168
-#: assets/editor-panel.js:226
+#: includes/class-admin.php:175
+#: assets/editor-panel.js:229
 msgid "Monthly on day %d"
 msgstr "Monatlich am %d."
 
-#: includes/class-admin.php:171
-#: assets/editor-panel.js:229
+#: includes/class-admin.php:178
+#: assets/editor-panel.js:232
 msgid "Monthly on the %1$s %2$s"
 msgstr "Monatlich am %1$s %2$s"
 
-#: includes/class-admin.php:174
-#: assets/editor-panel.js:231
+#: includes/class-admin.php:181
+#: assets/editor-panel.js:234
 msgid "Monthly on the %1$s and %2$s %3$s"
 msgstr "Monatlich am %1$s und %2$s %3$s"
 
-#: includes/class-admin.php:178
-#: assets/editor-panel.js:232
+#: includes/class-admin.php:185
+#: assets/editor-panel.js:235
 msgid "Monthly on the last %s"
 msgstr "Monatlich am letzten %s"
 
-#: includes/class-admin.php:183
+#: includes/class-admin.php:190
 msgid "Monthly on"
 msgstr "Monatlich am"
 
-#: includes/class-admin.php:187
+#: includes/class-admin.php:194
 msgid "Ends after (times)"
 msgstr "Endet nach (Mal)"
 
-#: includes/class-admin.php:188
+#: includes/class-admin.php:195
 msgid "Or ends on"
 msgstr "Oder endet am"
 
-#: includes/class-admin.php:189
-#: assets/editor-panel.js:273
+#: includes/class-admin.php:196
+#: assets/editor-panel.js:289
 msgid "Skip these dates"
 msgstr "Diese Termine auslassen"
 
-#: includes/class-admin.php:190
-#: assets/editor-panel.js:256
+#: includes/class-admin.php:197
+#: assets/editor-panel.js:259
 msgid "Online event"
 msgstr "Online-Veranstaltung"
 
-#: includes/class-admin.php:190
+#: includes/class-admin.php:197
 msgid "Meeting link, e.g. https://zoom.us/j/…"
 msgstr "Meeting-Link, z. B. https://zoom.us/j/…"
 
-#: includes/class-admin.php:191
-#: assets/editor-panel.js:258
+#: includes/class-admin.php:198
+#: assets/editor-panel.js:261
 msgid "Tickets & info link"
 msgstr "Link für Tickets & Infos"
 
-#: includes/class-admin.php:191
+#: includes/class-admin.php:198
 msgid "e.g. your Eventbrite or Square page"
 msgstr "z. B. deine Eventbrite- oder Square-Seite"
 
-#: includes/class-admin.php:192
-#: assets/editor-panel.js:259
+#: includes/class-admin.php:199
+#: assets/editor-panel.js:262
 msgid "Button text"
 msgstr "Button-Text"
 
-#: includes/class-admin.php:192
-#: includes/class-views.php:569
-#: assets/editor-panel.js:259
+#: includes/class-admin.php:199
+#: includes/class-views.php:831
+#: assets/editor-panel.js:262
 msgid "Tickets & info"
 msgstr "Tickets & Infos"
 
-#: includes/class-admin.php:197
-#: assets/editor-panel.js:175
+#: includes/class-admin.php:200
+#: includes/class-views.php:1611
+#: assets/editor-panel.js:263
+msgid "Cost"
+msgstr "Preis"
+
+#: includes/class-admin.php:200
+#: assets/editor-panel.js:263
+msgid "e.g. $15, Free or $10 – $20"
+msgstr "z. B. 15 €, Kostenlos oder 10 € – 20 €"
+
+#: includes/class-admin.php:202
+#: assets/editor-panel.js:265
+msgid "More details"
+msgstr "Weitere Angaben"
+
+#: includes/class-admin.php:202
+msgid "Teacher: Lea Smith\nAges: 8 and up"
+msgstr "Leitung: Lea Smith\nAlter: ab 8"
+
+#: includes/class-admin.php:202
+msgid "Optional. One per line, as \"Label: value\". Shown on the event page."
+msgstr "Optional. Eine pro Zeile, als „Bezeichnung: Wert“. Erscheint auf der Veranstaltungsseite."
+
+#: includes/class-admin.php:207
+#: assets/editor-panel.js:178
 msgid "Upcoming dates"
 msgstr "Nächste Termine"
 
-#: includes/class-admin.php:197
+#: includes/class-admin.php:207
 msgid "Cancel a single date (it stays listed as cancelled), move it to another time, or give it its own ticket link (when each date has its own registration page). Dates reflect the last save."
 msgstr "Sage einen einzelnen Termin ab (er bleibt als abgesagt sichtbar), verschiebe ihn auf eine andere Zeit oder gib ihm einen eigenen Ticket-Link (wenn jeder Termin eine eigene Anmeldeseite hat). Die Termine entsprechen dem letzten Speichern."
 
-#: includes/class-admin.php:198
+#: includes/class-admin.php:208
 msgid "Date"
 msgstr "Datum"
 
-#: includes/class-admin.php:198
+#: includes/class-admin.php:208
 msgid "Status"
 msgstr "Status"
 
-#: includes/class-admin.php:198
+#: includes/class-admin.php:208
 msgid "Moved to (start)"
 msgstr "Verschoben auf (Beginn)"
 
-#: includes/class-admin.php:198
+#: includes/class-admin.php:208
 msgid "Moved to (end)"
 msgstr "Verschoben auf (Ende)"
 
-#: includes/class-admin.php:198
-#: assets/editor-panel.js:190
+#: includes/class-admin.php:208
+#: assets/editor-panel.js:193
 msgid "Ticket link for this date"
 msgstr "Ticket-Link für diesen Termin"
 
-#: includes/class-admin.php:204
-#: assets/editor-panel.js:180
+#: includes/class-admin.php:214
+#: assets/editor-panel.js:183
 msgid "As scheduled"
 msgstr "Wie geplant"
 
-#: includes/class-admin.php:205
-#: includes/class-views.php:545
-#: assets/editor-panel.js:180
+#: includes/class-admin.php:215
+#: includes/class-views.php:806
+#: includes/class-views.php:1591
+#: assets/editor-panel.js:183
 msgid "Cancelled"
 msgstr "Abgesagt"
 
-#: includes/class-admin.php:206
-#: assets/editor-panel.js:180
+#: includes/class-admin.php:216
+#: assets/editor-panel.js:183
 msgid "Moved"
 msgstr "Verschoben"
 
-#: includes/class-admin.php:209
-#: assets/editor-panel.js:190
+#: includes/class-admin.php:219
+#: assets/editor-panel.js:193
 msgid "Same as the event"
 msgstr "Wie bei der Veranstaltung"
 
-#: includes/class-admin.php:219
+#: includes/class-admin.php:229
 msgid "Duplicate"
 msgstr "Duplizieren"
 
-#: includes/class-admin.php:228
+#: includes/class-admin.php:238
 msgid "You cannot duplicate this event."
 msgstr "Du kannst diese Veranstaltung nicht duplizieren."
 
-#: includes/class-admin.php:263
+#: includes/class-admin.php:273
 msgid "Address"
 msgstr "Adresse"
 
-#: includes/class-admin.php:264
+#: includes/class-admin.php:274
 msgid "123 Main St, Springfield"
 msgstr "Hauptstraße 1, 12345 Musterstadt"
 
-#: includes/class-admin.php:265
+#: includes/class-admin.php:275
 msgid "Shown on the event page with a map link, and sent to calendar apps."
 msgstr "Wird auf der Veranstaltungsseite mit Karten-Link angezeigt und an Kalender-Apps übergeben."
 
-#: includes/class-admin.php:274
+#: includes/class-admin.php:284
 msgid "Colour"
 msgstr "Farbe"
 
-#: includes/class-admin.php:275
+#: includes/class-admin.php:285
 msgid "No colour"
 msgstr "Keine Farbe"
 
-#: includes/class-admin.php:276
+#: includes/class-admin.php:286
 msgid "Shown as a dot next to events in lists and a bar in the month grid."
 msgstr "Erscheint als Punkt neben Veranstaltungen in Listen und als Balken in der Monatsansicht."
+
+#: includes/class-admin.php:307
+msgid "Phone"
+msgstr "Telefon"
+
+#: includes/class-admin.php:309
+msgid "Email"
+msgstr "E-Mail"
+
+#: includes/class-admin.php:310
+msgid "Website"
+msgstr "Website"
+
+#: includes/class-admin.php:321
+msgid "Phone, email and website are optional; they show on the event page and on this page."
+msgstr "Telefon, E-Mail und Website sind optional; sie erscheinen auf der Veranstaltungsseite und auf dieser Seite."
 
 #: includes/class-combine.php:454
 msgid "Combined into %d repeating event. The single copies are in the trash, and their old links lead to it."
@@ -319,7 +360,7 @@ msgid "Events with tickets or RSVPs are left out."
 msgstr "Veranstaltungen mit Tickets oder Anmeldungen werden ausgelassen."
 
 #: includes/class-combine.php:463
-#: includes/class-events.php:246
+#: includes/class-events.php:253
 msgid "Event"
 msgstr "Veranstaltung"
 
@@ -328,7 +369,7 @@ msgid "Pattern"
 msgstr "Muster"
 
 #: includes/class-combine.php:463
-#: includes/class-views.php:1114
+#: includes/class-views.php:1629
 msgid "Dates"
 msgstr "Termine"
 
@@ -355,10 +396,11 @@ msgid "Combine the checked events"
 msgstr "Markierte Veranstaltungen zusammenfassen"
 
 #: includes/class-combine.php:480
-#: includes/class-onboarding.php:158
-#: includes/class-onboarding.php:170
-#: includes/class-onboarding.php:268
-#: includes/class-onboarding.php:295
+#: includes/class-onboarding.php:196
+#: includes/class-onboarding.php:226
+#: includes/class-onboarding.php:238
+#: includes/class-onboarding.php:352
+#: includes/class-onboarding.php:379
 msgid "Sorry, you are not allowed to do that."
 msgstr "Du hast leider keine Berechtigung dafür."
 
@@ -374,8 +416,8 @@ msgstr "Aus deinem vorherigen Kalender-Plugin übernommen; Beacon Events füllt 
 msgid "This widget came from %s. Beacon Events now shows your upcoming events in it, with its title and number of events. To change it, replace it with the Events block."
 msgstr "Dieses Widget stammt aus %s. Beacon Events zeigt darin jetzt deine kommenden Veranstaltungen, mit seinem Titel und seiner Anzahl. Um es zu ändern, ersetze es durch den Block „Veranstaltungen“."
 
-#: includes/class-events.php:245
-#: includes/class-events.php:250
+#: includes/class-events.php:252
+#: includes/class-events.php:257
 #: includes/class-import.php:161
 #: includes/elementor-widget.php:23
 #: assets/editor.js:5
@@ -383,104 +425,110 @@ msgstr "Dieses Widget stammt aus %s. Beacon Events zeigt darin jetzt deine komme
 msgid "Events"
 msgstr "Veranstaltungen"
 
-#: includes/class-events.php:247
+#: includes/class-events.php:254
 msgid "Add New Event"
 msgstr "Neue Veranstaltung"
 
-#: includes/class-events.php:248
+#: includes/class-events.php:255
 msgid "Edit Event"
 msgstr "Veranstaltung bearbeiten"
 
-#: includes/class-events.php:268
+#: includes/class-events.php:278
 msgid "Event Categories"
 msgstr "Veranstaltungskategorien"
 
-#: includes/class-events.php:278
+#: includes/class-events.php:289
 msgid "Venues"
 msgstr "Orte"
 
-#: includes/class-events.php:288
+#: includes/class-events.php:300
 #: includes/class-import.php:163
 msgid "Organizers"
 msgstr "Veranstalter"
 
-#: includes/class-ics.php:132
+#: includes/class-ics.php:184
 msgid "this address returned a web page, not a calendar file; nothing was changed. Check that the calendar is public and that you copied its iCal address."
 msgstr "diese Adresse lieferte eine Webseite statt einer Kalenderdatei; es wurde nichts geändert. Prüfe, ob der Kalender öffentlich ist und ob du seine iCal-Adresse kopiert hast."
 
-#: includes/class-ics.php:167
+#: includes/class-ics.php:219
 msgid "(untitled)"
 msgstr "(ohne Titel)"
 
-#: includes/class-ics.php:460
+#: includes/class-ics.php:518
 msgid "Join online:"
 msgstr "Online teilnehmen:"
 
-#: includes/class-import-undo.php:196
+#: includes/class-import-undo.php:243
 msgid "Undo this import (%d event)…"
 msgid_plural "Undo this import (%d events)…"
 msgstr[0] "Diesen Import rückgängig machen (%d Termin) …"
 msgstr[1] "Diesen Import rückgängig machen (%d Termine) …"
 
-#: includes/class-import-undo.php:228
+#: includes/class-import-undo.php:275
 msgid "Removed %1$d imported event and %2$d venues, organizers and categories the import had created. Nothing in %3$s was changed: turn it back on and your old calendar is there as it was."
 msgid_plural "Removed %1$d imported events and %2$d venues, organizers and categories the import had created. Nothing in %3$s was changed: turn it back on and your old calendar is there as it was."
 msgstr[0] "%1$d importierter Termin und %2$d Orte, Veranstalter und Kategorien, die der Import angelegt hatte, wurden entfernt. In %3$s wurde nichts verändert: Aktiviere es wieder und dein alter Kalender ist so da, wie er war."
 msgstr[1] "%1$d importierte Termine und %2$d Orte, Veranstalter und Kategorien, die der Import angelegt hatte, wurden entfernt. In %3$s wurde nichts verändert: Aktiviere es wieder und dein alter Kalender ist so da, wie er war."
 
-#: includes/class-import-undo.php:239
+#: includes/class-import-undo.php:286
 msgid "Undoing the import from %s…"
 msgstr "Der Import aus %s wird rückgängig gemacht …"
 
-#: includes/class-import-undo.php:241
+#: includes/class-import-undo.php:288
 msgid "%d event left to remove."
 msgid_plural "%d events left to remove."
 msgstr[0] "Noch %d Termin zu entfernen."
 msgstr[1] "Noch %d Termine zu entfernen."
 
-#: includes/class-import-undo.php:249
+#: includes/class-import-undo.php:296
 #: includes/class-import.php:115
 msgid "Continue"
 msgstr "Weiter"
 
-#: includes/class-import-undo.php:253
+#: includes/class-import-undo.php:300
 msgid "Undo the import from %s"
 msgstr "Import aus %s rückgängig machen"
 
-#: includes/class-import-undo.php:259
+#: includes/class-import-undo.php:306
 msgid "This permanently deletes the %1$d event that was imported from %2$s, and the venues, organizers and categories the import created once nothing uses them. Nothing in %2$s was changed by the import, so turning it back on brings your old calendar back as it was."
 msgid_plural "This permanently deletes the %1$d events that were imported from %2$s, and the venues, organizers and categories the import created once nothing uses them. Nothing in %2$s was changed by the import, so turning it back on brings your old calendar back as it was."
 msgstr[0] "Damit wird der %1$d Termin, der aus %2$s importiert wurde, endgültig gelöscht, dazu die Orte, Veranstalter und Kategorien, die der Import angelegt hat, sobald nichts sie mehr nutzt. Der Import hat in %2$s nichts verändert: Wenn du es wieder aktivierst, ist dein alter Kalender so da, wie er war."
 msgstr[1] "Damit werden die %1$d Termine, die aus %2$s importiert wurden, endgültig gelöscht, dazu die Orte, Veranstalter und Kategorien, die der Import angelegt hat, sobald nichts sie mehr nutzt. Der Import hat in %2$s nichts verändert: Wenn du es wieder aktivierst, ist dein alter Kalender so da, wie er war."
 
-#: includes/class-import-undo.php:271
+#: includes/class-import-undo.php:318
 msgid "Also delete the %1$d event you changed after the import (%2$s). Left unticked, it stays."
 msgid_plural "Also delete the %1$d events you changed after the import (%2$s). Left unticked, they stay."
 msgstr[0] "Auch den %1$d Termin löschen, den du nach dem Import geändert hast (%2$s). Ohne Häkchen bleibt er."
 msgstr[1] "Auch die %1$d Termine löschen, die du nach dem Import geändert hast (%2$s). Ohne Häkchen bleiben sie."
 
-#: includes/class-import-undo.php:281
-msgid "%1$d event has bookings or RSVPs, so it stays: %2$s."
-msgid_plural "%1$d events have bookings or RSVPs, so they stay: %2$s."
-msgstr[0] "%1$d Termin hat Buchungen oder Anmeldungen und bleibt deshalb: %2$s."
-msgstr[1] "%1$d Termine haben Buchungen oder Anmeldungen und bleiben deshalb: %2$s."
+#: includes/class-import-undo.php:329
+msgid "The %1$d booking or RSVP that came over with these events is deleted with them. It is still in %2$s."
+msgid_plural "The %1$d bookings and RSVPs that came over with these events are deleted with them. They are still in %2$s."
+msgstr[0] "Die %1$d Buchung oder Anmeldung, die mit diesen Terminen übernommen wurde, wird mit ihnen gelöscht. In %2$s ist sie noch vorhanden."
+msgstr[1] "Die %1$d Buchungen und Anmeldungen, die mit diesen Terminen übernommen wurden, werden mit ihnen gelöscht. In %2$s sind sie noch vorhanden."
 
-#: includes/class-import-undo.php:288
+#: includes/class-import-undo.php:340
+msgid "%1$d event has bookings or RSVPs made in Beacon, so it stays: %2$s."
+msgid_plural "%1$d events have bookings or RSVPs made in Beacon, so they stay: %2$s."
+msgstr[0] "%1$d Termin hat in Beacon gemachte Buchungen oder Anmeldungen und bleibt deshalb: %2$s."
+msgstr[1] "%1$d Termine haben in Beacon gemachte Buchungen oder Anmeldungen und bleiben deshalb: %2$s."
+
+#: includes/class-import-undo.php:347
 msgid "Delete the imported events"
 msgstr "Importierte Termine löschen"
 
-#: includes/class-import-undo.php:289
+#: includes/class-import-undo.php:348
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: includes/class-import-undo.php:299
-#: includes/class-import.php:356
+#: includes/class-import-undo.php:358
+#: includes/class-import.php:373
 msgid "Unknown import source."
 msgstr "Unbekannte Import-Quelle."
 
 #: includes/class-import.php:36
 #: includes/class-import.php:99
-#: includes/class-onboarding.php:118
+#: includes/class-onboarding.php:122
 msgid "Import / Export"
 msgstr "Import / Export"
 
@@ -577,7 +625,7 @@ msgid "Import CSV"
 msgstr "CSV importieren"
 
 #: includes/class-import.php:203
-#: includes/class-settings.php:39
+#: includes/class-settings.php:48
 msgid "Export"
 msgstr "Export"
 
@@ -597,358 +645,433 @@ msgstr "Letzter Import"
 msgid "Download the report, one row per event (CSV)"
 msgstr "Bericht herunterladen, eine Zeile pro Veranstaltung (CSV)"
 
-#: includes/class-import.php:231
+#: includes/class-import.php:236
+msgid "%1$s, %2$s and %3$s"
+msgstr "%1$s, %2$s und %3$s"
+
+#: includes/class-import.php:237
+msgid "%d venue"
+msgid_plural "%d venues"
+msgstr[0] "%d Ort"
+msgstr[1] "%d Orte"
+
+#: includes/class-import.php:238
+msgid "%d organizer"
+msgid_plural "%d organizers"
+msgstr[0] "%d Veranstalter"
+msgstr[1] "%d Veranstalter"
+
+#: includes/class-import.php:239
+msgid "%d category"
+msgid_plural "%d categories"
+msgstr[0] "%d Kategorie"
+msgstr[1] "%d Kategorien"
+
+#: includes/class-import.php:245
 msgid "Dry run, nothing was written."
 msgstr "Probelauf, es wurde nichts gespeichert."
 
-#: includes/class-import.php:234
-msgid "%1$s: the import would create %2$d events and update %3$d (%4$d skipped), and add %5$d venues, %6$d organizers and %7$d categories. Checked %8$s."
-msgstr "%1$s: Der Import würde %2$d Veranstaltungen anlegen und %3$d aktualisieren (%4$d übersprungen) sowie %5$d Orte, %6$d Veranstalter und %7$d Kategorien hinzufügen. Geprüft am %8$s."
+#: includes/class-import.php:248
+msgid "%1$s: the import would create %2$s and update %3$d (%4$d skipped), and add %5$s. Checked %6$s."
+msgstr "%1$s: Der Import würde %2$s anlegen und %3$d aktualisieren (%4$d übersprungen) sowie %5$s hinzufügen. Geprüft am %6$s."
 
-#: includes/class-import.php:247
-#: includes/class-import.php:292
+#: includes/class-import.php:250
+msgid "%d event"
+msgid_plural "%d events"
+msgstr[0] "%d Veranstaltung"
+msgstr[1] "%d Veranstaltungen"
+
+#: includes/class-import.php:259
+#: includes/class-import.php:305
 msgid "Error:"
 msgstr "Fehler:"
 
-#: includes/class-import.php:249
+#: includes/class-import.php:261
 msgid "%d featured images would be downloaded."
 msgstr "%d Beitragsbilder würden heruntergeladen."
 
-#: includes/class-import.php:252
+#: includes/class-import.php:264
 msgid "%d event has a website or ticket address; it would become the event's \"Tickets & info\" button."
 msgid_plural "%d events have a website or ticket address; it would become each event's \"Tickets & info\" button."
 msgstr[0] "%d Veranstaltung hat eine Website- oder Ticket-Adresse; daraus würde ihr Button „Tickets & Infos“."
 msgstr[1] "%d Veranstaltungen haben eine Website- oder Ticket-Adresse; daraus würde jeweils ihr Button „Tickets & Infos“."
 
-#: includes/class-import.php:255
+#: includes/class-import.php:267
+msgid "Events with their own SEO title, description or keyword would keep them: %s."
+msgstr "Veranstaltungen mit eigenem SEO-Titel, eigener Beschreibung oder eigenem Keyword würden sie behalten: %s."
+
+#: includes/class-import.php:270
 msgid "%1$d event has fields Beacon doesn't show (%2$s); they would be kept in hidden meta (_beacon_import_extra)."
 msgid_plural "%1$d events have fields Beacon doesn't show (%2$s); they would be kept in hidden meta (_beacon_import_extra)."
 msgstr[0] "%1$d Veranstaltung hat Felder, die Beacon nicht anzeigt (%2$s); sie würden in versteckten Metadaten (_beacon_import_extra) aufbewahrt."
 msgstr[1] "%1$d Veranstaltungen haben Felder, die Beacon nicht anzeigt (%2$s); sie würden in versteckten Metadaten (_beacon_import_extra) aufbewahrt."
 
-#: includes/class-import.php:257
+#: includes/class-import.php:272
 msgid "%d events have no usable named timezone; they would get the site timezone."
 msgstr "%d Veranstaltungen haben keine verwendbare Zeitzone; sie würden die Zeitzone der Website bekommen."
 
-#: includes/class-import.php:268
-msgid "%1$s: imported %2$d new events and updated %3$d (%4$d skipped); %5$d venues, %6$d organizers and %7$d categories created. Finished %8$s."
-msgstr "%1$s: %2$d neue Veranstaltungen importiert und %3$d aktualisiert (%4$d übersprungen); %5$d Orte, %6$d Veranstalter und %7$d Kategorien angelegt. Fertig am %8$s."
+#: includes/class-import.php:283
+msgid "%1$s: imported %2$s and updated %3$d (%4$d skipped); %5$s created. Finished %6$s."
+msgstr "%1$s: %2$s importiert und %3$d aktualisiert (%4$d übersprungen); %5$s angelegt. Fertig am %6$s."
 
-#: includes/class-import.php:278
+#: includes/class-import.php:285
+msgid "%d new event"
+msgid_plural "%d new events"
+msgstr[0] "%d neue Veranstaltung"
+msgstr[1] "%d neue Veranstaltungen"
+
+#: includes/class-import.php:291
 msgid "See the events"
 msgstr "Veranstaltungen ansehen"
 
-#: includes/class-import.php:284
+#: includes/class-import.php:297
 msgid "Did the import go smoothly? A short review on wordpress.org helps other sites find Beacon Events."
 msgstr "Hat der Import gut geklappt? Eine kurze Bewertung auf wordpress.org hilft anderen Websites, Beacon Events zu finden."
 
-#: includes/class-import.php:287
+#: includes/class-import.php:300
 msgid "Did the move go smoothly? A short review on wordpress.org helps other sites leaving %s find Beacon Events."
 msgstr "Hat der Umzug gut geklappt? Eine kurze Bewertung auf wordpress.org hilft anderen Websites, die von %s wechseln, Beacon Events zu finden."
 
-#: includes/class-import.php:290
+#: includes/class-import.php:303
+#: includes/class-onboarding.php:94
 msgid "Write a review"
 msgstr "Bewertung schreiben"
 
-#: includes/class-import.php:294
+#: includes/class-import.php:307
 msgid "%1$d events got their tickets and RSVPs; %2$d attendees were brought over."
 msgstr "%1$d Veranstaltungen haben ihre Tickets und Anmeldungen bekommen; %2$d Teilnehmer wurden übernommen."
 
-#: includes/class-import.php:297
+#: includes/class-import.php:310
 msgid "%d event got a \"Tickets & info\" button from its website or ticket address."
 msgid_plural "%d events got a \"Tickets & info\" button from their website or ticket address."
 msgstr[0] "%d Veranstaltung hat aus ihrer Website- oder Ticket-Adresse einen Button „Tickets & Infos“ bekommen."
 msgstr[1] "%d Veranstaltungen haben aus ihrer Website- oder Ticket-Adresse einen Button „Tickets & Infos“ bekommen."
 
-#: includes/class-import.php:300
+#: includes/class-import.php:313
+msgid "Events kept their own SEO title, description and keyword: %s."
+msgstr "Veranstaltungen haben ihren eigenen SEO-Titel, ihre Beschreibung und ihr Keyword behalten: %s."
+
+#: includes/class-import.php:316
 msgid "%1$d event had fields Beacon doesn't show (%2$s); they were kept in hidden meta (_beacon_import_extra)."
 msgid_plural "%1$d events had fields Beacon doesn't show (%2$s); they were kept in hidden meta (_beacon_import_extra)."
 msgstr[0] "%1$d Veranstaltung hatte Felder, die Beacon nicht anzeigt (%2$s); sie wurden in versteckten Metadaten (_beacon_import_extra) aufbewahrt."
 msgstr[1] "%1$d Veranstaltungen hatten Felder, die Beacon nicht anzeigt (%2$s); sie wurden in versteckten Metadaten (_beacon_import_extra) aufbewahrt."
 
-#: includes/class-import.php:302
+#: includes/class-import.php:318
 msgid "%d events had no usable named timezone; they were set to the site timezone."
 msgstr "%d Veranstaltungen hatten keine verwendbare Zeitzone; sie haben die Zeitzone der Website bekommen."
 
-#: includes/class-import.php:496
+#: includes/class-import.php:513
 msgid "Combined into a repeating event earlier, left as it is."
 msgstr "Wurde schon zu einer wiederkehrenden Veranstaltung zusammengefasst, bleibt unverändert."
 
-#: includes/class-import.php:523
-#: includes/class-import.php:644
+#: includes/class-import.php:540
+#: includes/class-import.php:662
 msgid "Events you combined into repeating events were left as they are."
 msgstr "Veranstaltungen, die du zu wiederkehrenden zusammengefasst hast, blieben unverändert."
 
-#: includes/class-import.php:523
-#: includes/class-import.php:777
+#: includes/class-import.php:540
+#: includes/class-import.php:801
 msgid "Events you combined into repeating events would be left as they are."
 msgstr "Veranstaltungen, die du zu wiederkehrenden zusammengefasst hast, würden unverändert bleiben."
 
-#: includes/class-import.php:547
+#: includes/class-import.php:564
 msgid "would create"
 msgstr "würde anlegen"
 
-#: includes/class-import.php:547
+#: includes/class-import.php:564
 msgid "created"
 msgstr "angelegt"
 
-#: includes/class-import.php:548
+#: includes/class-import.php:565
 msgid "would update"
 msgstr "würde aktualisieren"
 
-#: includes/class-import.php:548
+#: includes/class-import.php:565
 msgid "updated"
 msgstr "aktualisiert"
 
-#: includes/class-import.php:549
+#: includes/class-import.php:566
 msgid "would skip"
 msgstr "würde überspringen"
 
-#: includes/class-import.php:549
+#: includes/class-import.php:566
 msgid "skipped"
 msgstr "übersprungen"
 
-#: includes/class-import.php:550
+#: includes/class-import.php:567
 msgid "error"
 msgstr "Fehler"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Result"
 msgstr "Ergebnis"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Source"
 msgstr "Quelle"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Source ID"
 msgstr "Quell-ID"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Title"
 msgstr "Titel"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Beacon event ID"
 msgstr "Beacon-Veranstaltungs-ID"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Start"
 msgstr "Beginn"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "End"
 msgstr "Ende"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Repeats (RRULE)"
 msgstr "Wiederholung (RRULE)"
 
-#: includes/class-import.php:552
+#: includes/class-import.php:569
 msgid "Notes"
 msgstr "Hinweise"
 
-#: includes/class-import.php:562
+#: includes/class-import.php:579
 msgid "The report lists the first %d events only."
 msgstr "Der Bericht enthält nur die ersten %d Veranstaltungen."
 
-#: includes/class-import.php:578
+#: includes/class-import.php:595
 msgid "There is no import report yet. Run an import or a dry run first."
 msgstr "Es gibt noch keinen Import-Bericht. Starte zuerst einen Import oder einen Probelauf."
 
-#: includes/class-import.php:860
+#: includes/class-import.php:885
+#: includes/class-onboarding.php:295
+#: includes/import/class-source-mec.php:69
+#: includes/import/class-source-tec.php:78
+msgid "Free"
+msgstr "Kostenlos"
+
+#: includes/class-import.php:928
 msgid "cost and similar"
 msgstr "Preis und Ähnliches"
 
-#: includes/class-import.php:875
+#: includes/class-import.php:943
 msgid "Tickets"
 msgstr "Tickets"
 
-#: includes/class-import.php:879
+#: includes/class-import.php:947
 msgid "Register"
 msgstr "Anmelden"
 
-#: includes/class-import.php:985
+#: includes/class-import.php:1053
 msgid "recurrence rule could not be read; imported as a single event."
 msgstr "Wiederholungsregel konnte nicht gelesen werden; als Einzeltermin importiert."
 
-#: includes/class-import.php:1006
+#: includes/class-import.php:1074
 #: includes/import/class-source-sc.php:210
 msgid "recurrence rule was simplified (%s not supported); check its dates."
 msgstr "Wiederholungsregel wurde vereinfacht (%s wird nicht unterstützt); prüfe die Termine."
 
-#: includes/class-import.php:1125
+#: includes/class-import.php:1215
 msgid "Image %1$s could not be fetched: %2$s"
 msgstr "Bild %1$s konnte nicht geladen werden: %2$s"
 
-#: includes/class-onboarding.php:30
+#: includes/class-onboarding.php:31
 msgid "Get started"
 msgstr "Loslegen"
 
-#: includes/class-onboarding.php:82
+#: includes/class-onboarding.php:83
 msgid "The sample events are gone."
 msgstr "Die Beispielveranstaltungen sind entfernt."
 
-#: includes/class-onboarding.php:85
+#: includes/class-onboarding.php:87
 msgid "%d sample event is still on your calendar."
 msgid_plural "%d sample events are still on your calendar."
 msgstr[0] "%d Beispielveranstaltung ist noch in deinem Kalender."
 msgstr[1] "%d Beispielveranstaltungen sind noch in deinem Kalender."
 
-#: includes/class-onboarding.php:85
-#: includes/class-onboarding.php:115
+#: includes/class-onboarding.php:87
+#: includes/class-onboarding.php:119
 msgid "Remove sample events"
 msgstr "Beispielveranstaltungen entfernen"
 
-#: includes/class-onboarding.php:90
+#: includes/class-onboarding.php:92
 msgid "Want your events on a page of their own?"
 msgstr "Sollen deine Veranstaltungen eine eigene Seite bekommen?"
 
-#: includes/class-onboarding.php:90
-#: includes/class-onboarding.php:127
+#: includes/class-onboarding.php:92
+#: includes/class-onboarding.php:131
 msgid "Create a calendar page"
 msgstr "Kalenderseite anlegen"
 
-#: includes/class-onboarding.php:90
+#: includes/class-onboarding.php:92
 msgid "No thanks"
 msgstr "Nein, danke"
 
-#: includes/class-onboarding.php:104
+#: includes/class-onboarding.php:94
+msgid "Beacon Events has been running your calendar for a while now. If it's doing its job, a short review on wordpress.org helps other people find it."
+msgstr "Beacon Events führt deinen Kalender jetzt schon eine Weile. Wenn es gut läuft, hilft eine kurze Bewertung auf wordpress.org anderen, es zu finden."
+
+#: includes/class-onboarding.php:94
+msgid "Maybe later"
+msgstr "Vielleicht später"
+
+#: includes/class-onboarding.php:94
+msgid "Don't ask again"
+msgstr "Nicht mehr fragen"
+
+#: includes/class-onboarding.php:108
 msgid "Get your calendar up in a minute"
 msgstr "Dein Kalender in einer Minute"
 
-#: includes/class-onboarding.php:106
+#: includes/class-onboarding.php:110
 msgid "Add your events"
 msgstr "Veranstaltungen hinzufügen"
 
-#: includes/class-onboarding.php:108
+#: includes/class-onboarding.php:112
 msgid "Found %1$d event in %2$s."
 msgid_plural "Found %1$d events in %2$s."
 msgstr[0] "%1$d Veranstaltung in %2$s gefunden."
 msgstr[1] "%1$d Veranstaltungen in %2$s gefunden."
 
-#: includes/class-onboarding.php:108
+#: includes/class-onboarding.php:112
 msgid "Import them"
 msgstr "Importieren"
 
-#: includes/class-onboarding.php:110
+#: includes/class-onboarding.php:114
 msgid "Add an event"
 msgstr "Veranstaltung hinzufügen"
 
-#: includes/class-onboarding.php:112
+#: includes/class-onboarding.php:116
 msgid "Add 5 sample events"
 msgstr "5 Beispielveranstaltungen hinzufügen"
 
-#: includes/class-onboarding.php:113
+#: includes/class-onboarding.php:117
 msgid "The samples are published so you can see the calendar working. Their titles start with \"Sample:\", and one click removes them all."
 msgstr "Die Beispiele werden veröffentlicht, damit du den Kalender in Aktion siehst. Ihre Titel beginnen mit „Sample:“, und ein Klick entfernt sie alle."
 
-#: includes/class-onboarding.php:118
+#: includes/class-onboarding.php:122
 msgid "Coming from another calendar plugin or a spreadsheet?"
 msgstr "Du kommst von einem anderen Kalender-Plugin oder einer Tabelle?"
 
-#: includes/class-onboarding.php:121
+#: includes/class-onboarding.php:125
 msgid "Show them on your site"
 msgstr "Auf deiner Website anzeigen"
 
-#: includes/class-onboarding.php:123
+#: includes/class-onboarding.php:127
 msgid "Your upcoming events are already live at"
 msgstr "Deine nächsten Veranstaltungen sind schon online unter"
 
-#: includes/class-onboarding.php:125
+#: includes/class-onboarding.php:129
 msgid "Your calendar page:"
 msgstr "Deine Kalenderseite:"
 
-#: includes/class-onboarding.php:125
+#: includes/class-onboarding.php:129
 msgid "edit"
 msgstr "bearbeiten"
 
-#: includes/class-onboarding.php:128
+#: includes/class-onboarding.php:132
 msgid "A page called \"Calendar\" with a month view, filters and the next five events."
 msgstr "Eine Seite „Kalender“ mit Monatsansicht, Filtern und den nächsten fünf Veranstaltungen."
 
-#: includes/class-onboarding.php:130
+#: includes/class-onboarding.php:134
 msgid "Or add the \"Beacon Events\" block, or the [beacon_events] shortcode, to any page."
 msgstr "Oder füge den Block „Beacon Events“ bzw. den Shortcode [beacon_events] in eine beliebige Seite ein."
 
-#: includes/class-onboarding.php:132
+#: includes/class-onboarding.php:136
 msgid "Keep a Google Calendar in sync (optional)"
 msgstr "Einen Google-Kalender synchron halten (optional)"
 
-#: includes/class-onboarding.php:132
+#: includes/class-onboarding.php:136
 msgid "Paste its public iCal address and Beacon checks it every hour."
 msgstr "Füge seine öffentliche iCal-Adresse ein, und Beacon prüft sie stündlich."
 
-#: includes/class-onboarding.php:132
-#: includes/class-settings.php:12
+#: includes/class-onboarding.php:136
+#: includes/class-settings.php:13
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: includes/class-onboarding.php:191
 #: includes/class-onboarding.php:259
+#: includes/class-onboarding.php:342
 msgid "Main Studio"
 msgstr "Hauptstudio"
 
-#: includes/class-onboarding.php:192
+#: includes/class-onboarding.php:260
 msgid "123 Main Street"
 msgstr "Hauptstraße 1"
 
-#: includes/class-onboarding.php:195
-#: includes/class-onboarding.php:260
+#: includes/class-onboarding.php:263
+#: includes/class-onboarding.php:343
 msgid "Classes"
 msgstr "Kurse"
 
-#: includes/class-onboarding.php:199
-#: includes/class-onboarding.php:260
+#: includes/class-onboarding.php:267
+#: includes/class-onboarding.php:343
 msgid "Workshops"
 msgstr "Workshops"
 
-#: includes/class-onboarding.php:203
-#: includes/class-onboarding.php:260
+#: includes/class-onboarding.php:271
+#: includes/class-onboarding.php:343
 msgid "Community"
 msgstr "Gemeinschaft"
 
-#: includes/class-onboarding.php:206
+#: includes/class-onboarding.php:274
 msgid "This is a sample event from Beacon Events. Remove all the samples in one click from Events in your dashboard, or edit this one and make it yours."
 msgstr "Dies ist eine Beispielveranstaltung von Beacon Events. Entferne alle Beispiele mit einem Klick unter Veranstaltungen im Dashboard, oder bearbeite diese hier und mach sie zu deiner."
 
-#: includes/class-onboarding.php:208
+#: includes/class-onboarding.php:276
 msgid "Sample: Morning Yoga"
 msgstr "Sample: Yoga am Morgen"
 
-#: includes/class-onboarding.php:209
+#: includes/class-onboarding.php:277
 msgid "Sample: Beginner Pottery Workshop"
 msgstr "Sample: Töpferkurs für Anfänger"
 
-#: includes/class-onboarding.php:210
+#: includes/class-onboarding.php:278
 msgid "Sample: Community Potluck"
 msgstr "Sample: Gemeinsames Buffet"
 
-#: includes/class-onboarding.php:210
-#: includes/class-onboarding.php:212
-#: includes/class-onboarding.php:259
+#: includes/class-onboarding.php:278
+#: includes/class-onboarding.php:280
+#: includes/class-onboarding.php:342
 msgid "Riverside Park Pavilion"
 msgstr "Pavillon im Stadtpark"
 
-#: includes/class-onboarding.php:211
+#: includes/class-onboarding.php:279
 msgid "Sample: Online Q&A"
 msgstr "Sample: Online-Fragestunde"
 
-#: includes/class-onboarding.php:212
+#: includes/class-onboarding.php:280
 msgid "Sample: Holiday Market"
 msgstr "Sample: Weihnachtsmarkt"
 
-#: includes/class-onboarding.php:302
+#: includes/class-onboarding.php:284
+msgid "$10 drop-in"
+msgstr "10 € Einzelstunde"
+
+#: includes/class-onboarding.php:286
+msgid "$45, clay and firing included"
+msgstr "45 €, Ton und Brennen inklusive"
+
+#: includes/class-onboarding.php:289
+#: includes/class-onboarding.php:344
+msgid "Riverside Arts Club"
+msgstr "Kunstverein am Fluss"
+
+#: includes/class-onboarding.php:386
 msgid "Calendar"
 msgstr "Kalender"
 
-#: includes/class-onboarding.php:303
+#: includes/class-onboarding.php:387
 msgid "Coming up"
 msgstr "Demnächst"
 
 #: includes/class-pro.php:24
 #: includes/class-pro.php:40
-#: assets/editor-panel.js:288
+#: assets/editor-panel.js:304
 msgid "Tickets & RSVP"
 msgstr "Tickets & Anmeldung"
 
@@ -1066,7 +1189,7 @@ msgstr[1] "Alle %d Wochen"
 
 #: includes/class-recurrence.php:258
 #: assets/editor-panel.js:70
-#: assets/editor-panel.js:235
+#: assets/editor-panel.js:238
 msgid "Every month"
 msgstr "Jeden Monat"
 
@@ -1161,312 +1284,439 @@ msgctxt "the last Monday of the month"
 msgid "last"
 msgstr "letzten"
 
-#: includes/class-settings.php:12
+#: includes/class-roles.php:77
+msgctxt "user role"
+msgid "Event organizer"
+msgstr "Veranstalter"
+
+#: includes/class-settings.php:13
 msgid "Beacon Settings"
 msgstr "Beacon-Einstellungen"
 
-#: includes/class-settings.php:25
+#: includes/class-settings.php:26
 msgid "Saved, and the feeds were synced: the result is in the log below."
 msgstr "Gespeichert, und die Feeds wurden synchronisiert: Das Ergebnis steht im Protokoll unten."
 
-#: includes/class-settings.php:25
+#: includes/class-settings.php:26
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: includes/class-settings.php:27
+#: includes/class-settings.php:28
 msgid "Feeds synced: the result is in the log below."
 msgstr "Feeds synchronisiert: Das Ergebnis steht im Protokoll unten."
 
-#: includes/class-settings.php:32
+#: includes/class-settings.php:33
 msgid "These lines were not calendar addresses and were left out: %s"
 msgstr "Diese Zeilen waren keine Kalenderadressen und wurden weggelassen: %s"
 
-#: includes/class-settings.php:36
+#: includes/class-settings.php:37
 msgid "Calendar feeds"
 msgstr "Kalender-Feeds"
 
-#: includes/class-settings.php:36
+#: includes/class-settings.php:37
 msgid "One per line: an ICS URL, optionally followed by a space and a category slug. Google Calendar: Settings → your calendar → \"Public address in iCal format\". Synced hourly; every sync is logged below."
 msgstr "Eine pro Zeile: eine ICS-URL, optional gefolgt von einem Leerzeichen und einem Kategorie-Slug. Google Kalender: Einstellungen → dein Kalender → „Öffentliche Adresse im iCal-Format“. Wird stündlich synchronisiert; jeder Abgleich wird unten protokolliert."
 
-#: includes/class-settings.php:38
+#: includes/class-settings.php:40
+msgid "Visitors in other time zones"
+msgstr "Besucher in anderen Zeitzonen"
+
+#: includes/class-settings.php:40
+msgid "Times are always written in each event's own time zone. A visitor whose clock is somewhere else can also see them in their own time zone, worked out by their browser."
+msgstr "Zeiten stehen immer in der Zeitzone der jeweiligen Veranstaltung. Wer woanders ist, kann sie zusätzlich in der eigenen Zeitzone sehen; das rechnet der Browser um."
+
+#: includes/class-settings.php:42
+msgid "Show times in the event's time zone only"
+msgstr "Zeiten nur in der Zeitzone der Veranstaltung zeigen"
+
+#: includes/class-settings.php:43
+msgid "Also show online events in the visitor's own time zone"
+msgstr "Online-Veranstaltungen zusätzlich in der Zeitzone der Besucher zeigen"
+
+#: includes/class-settings.php:44
+msgid "Also show every event in the visitor's own time zone"
+msgstr "Alle Veranstaltungen zusätzlich in der Zeitzone der Besucher zeigen"
+
+#: includes/class-settings.php:47
 msgid "Uninstall"
 msgstr "Deinstallieren"
 
-#: includes/class-settings.php:38
+#: includes/class-settings.php:47
 msgid "Delete all events, venues, categories, settings and the occurrence table when the plugin is uninstalled. Off by default so an accidental uninstall loses nothing."
 msgstr "Beim Deinstallieren alle Veranstaltungen, Orte, Kategorien, Einstellungen und die Termintabelle löschen. Standardmäßig aus, damit bei einem versehentlichen Deinstallieren nichts verloren geht."
 
-#: includes/class-settings.php:39
+#: includes/class-settings.php:48
 msgid "subscribe to this in any calendar app."
 msgstr "in jeder Kalender-App abonnieren."
 
-#: includes/class-settings.php:39
+#: includes/class-settings.php:48
 msgid "Add &beacon_category=slug, &beacon_venue=slug or &beacon_organizer=slug for one category, venue or organizer; every venue, organizer and category page also links to its own feed."
 msgstr "Hänge &beacon_category=slug, &beacon_venue=slug oder &beacon_organizer=slug an, um nur eine Kategorie, einen Ort oder einen Veranstalter zu bekommen; jede Orts-, Veranstalter- und Kategorieseite verlinkt außerdem ihren eigenen Feed."
 
-#: includes/class-settings.php:45
+#: includes/class-settings.php:54
 msgid "Sync feeds now"
 msgstr "Feeds jetzt synchronisieren"
 
-#: includes/class-settings.php:47
+#: includes/class-settings.php:56
 msgid "Sync log"
 msgstr "Sync-Protokoll"
 
-#: includes/class-settings.php:49
+#: includes/class-settings.php:58
 msgid "No syncs yet."
 msgstr "Noch keine Synchronisierung."
 
-#: includes/class-settings.php:50
+#: includes/class-settings.php:59
 msgid "Feed"
 msgstr "Feed"
 
-#: includes/class-settings.php:50
+#: includes/class-settings.php:59
 msgid "Created"
 msgstr "Angelegt"
 
-#: includes/class-settings.php:50
+#: includes/class-settings.php:59
 msgid "Updated"
 msgstr "Aktualisiert"
 
-#: includes/class-settings.php:50
+#: includes/class-settings.php:59
 msgid "Removed → draft"
 msgstr "Entfernt → Entwurf"
 
-#: includes/class-settings.php:50
+#: includes/class-settings.php:59
 msgid "Errors"
 msgstr "Fehler"
 
-#: includes/class-views.php:151
+#: includes/class-views.php:155
 msgid "Single Event"
 msgstr "Einzelne Veranstaltung"
 
-#: includes/class-views.php:152
+#: includes/class-views.php:156
 msgid "One event: title, when and where, details, and the .ics link."
 msgstr "Eine Veranstaltung: Titel, Wann und Wo, Details und der .ics-Link."
 
-#: includes/class-views.php:159
+#: includes/class-views.php:163
 msgid "Categories: "
 msgstr "Kategorien: "
 
-#: includes/class-views.php:164
-#: includes/class-views.php:404
+#: includes/class-views.php:168
+#: includes/class-views.php:554
 msgid "Venue"
 msgstr "Ort"
 
-#: includes/class-views.php:164
+#: includes/class-views.php:168
 msgid "One venue: its address, a map link, and its upcoming events."
 msgstr "Ein Ort: Adresse, Karten-Link und die nächsten Veranstaltungen dort."
 
-#: includes/class-views.php:165
+#: includes/class-views.php:169
+#: includes/class-views.php:560
 msgid "Organizer"
 msgstr "Veranstalter"
 
-#: includes/class-views.php:165
+#: includes/class-views.php:169
 msgid "One organizer and their upcoming events."
 msgstr "Ein Veranstalter und seine nächsten Veranstaltungen."
 
-#: includes/class-views.php:166
+#: includes/class-views.php:170
 msgid "Event Category"
 msgstr "Veranstaltungskategorie"
 
-#: includes/class-views.php:166
+#: includes/class-views.php:170
 msgid "One event category: description, subscribe link, upcoming events."
 msgstr "Eine Veranstaltungskategorie: Beschreibung, Abo-Link, nächste Veranstaltungen."
 
-#: includes/class-views.php:185
+#: includes/class-views.php:189
 msgid "Events Archive"
 msgstr "Veranstaltungsarchiv"
 
-#: includes/class-views.php:186
+#: includes/class-views.php:190
 msgid "The /events/ page: upcoming events grouped by day."
 msgstr "Die Seite /events/: nächste Veranstaltungen nach Tagen gruppiert."
 
-#: includes/class-views.php:189
-#: assets/editor.js:25
+#: includes/class-views.php:193
+#: assets/editor.js:30
 msgid "Upcoming events"
 msgstr "Nächste Veranstaltungen"
 
-#: includes/class-views.php:398
+#: includes/class-views.php:209
+msgid "Times are shown in your time zone (%s)."
+msgstr "Die Zeiten werden in deiner Zeitzone angezeigt (%s)."
+
+#: includes/class-views.php:474
+msgid "Subscribe:"
+msgstr "Abonnieren:"
+
+#: includes/class-views.php:482
+msgid "Google Calendar"
+msgstr "Google Kalender"
+
+#: includes/class-views.php:483
+msgid "Outlook.com"
+msgstr "Outlook.com"
+
+#: includes/class-views.php:484
+msgid "Microsoft 365"
+msgstr "Microsoft 365"
+
+#: includes/class-views.php:485
+msgid "Apple Calendar / Outlook app"
+msgstr "Apple Kalender / Outlook-App"
+
+#: includes/class-views.php:486
+msgid ".ics file"
+msgstr ".ics-Datei"
+
+#: includes/class-views.php:548
 msgid "Category"
 msgstr "Kategorie"
 
-#: includes/class-views.php:398
+#: includes/class-views.php:548
 msgid "All categories"
 msgstr "Alle Kategorien"
 
-#: includes/class-views.php:404
+#: includes/class-views.php:554
 msgid "All venues"
 msgstr "Alle Orte"
 
-#: includes/class-views.php:409
+#: includes/class-views.php:560
+msgid "All organizers"
+msgstr "Alle Veranstalter"
+
+#: includes/class-views.php:567
+msgid "Day of the week"
+msgstr "Wochentag"
+
+#: includes/class-views.php:567
+msgid "Any day"
+msgstr "Jeder Tag"
+
+#: includes/class-views.php:573
+msgid "Time of day"
+msgstr "Tageszeit"
+
+#: includes/class-views.php:573
+msgid "Any time"
+msgstr "Jede Uhrzeit"
+
+#: includes/class-views.php:581
 msgid "Search events"
 msgstr "Veranstaltungen durchsuchen"
 
-#: includes/class-views.php:410
+#: includes/class-views.php:582
 #: includes/elementor-widget.php:27
 #: assets/editor.js:10
 msgid "View"
 msgstr "Ansicht"
 
-#: includes/class-views.php:410
+#: includes/class-views.php:582
 #: includes/elementor-widget.php:31
 #: assets/editor.js:10
 msgid "List"
 msgstr "Liste"
 
-#: includes/class-views.php:410
+#: includes/class-views.php:582
 #: includes/elementor-widget.php:32
 #: assets/editor.js:10
 msgid "Week"
 msgstr "Woche"
 
-#: includes/class-views.php:410
+#: includes/class-views.php:582
 #: includes/elementor-widget.php:33
 #: assets/editor.js:10
 msgid "Month"
 msgstr "Monat"
 
-#: includes/class-views.php:411
+#: includes/class-views.php:583
 msgid "Apply"
 msgstr "Anwenden"
 
-#: includes/class-views.php:547
+#: includes/class-views.php:685
+msgid "Morning (%1$s – %2$s)"
+msgstr "Vormittag (%1$s – %2$s)"
+
+#: includes/class-views.php:687
+msgid "Afternoon (%1$s – %2$s)"
+msgstr "Nachmittag (%1$s – %2$s)"
+
+#: includes/class-views.php:689
+msgid "Evening (%1$s – %2$s)"
+msgstr "Abend (%1$s – %2$s)"
+
+#: includes/class-views.php:691
+msgid "Night (%1$s – %2$s)"
+msgstr "Nacht (%1$s – %2$s)"
+
+#: includes/class-views.php:692
+msgid "All-day events"
+msgstr "Ganztägige Veranstaltungen"
+
+#: includes/class-views.php:808
 msgid "Rescheduled"
 msgstr "Verschoben"
 
-#: includes/class-views.php:600
+#: includes/class-views.php:863
 #: includes/import/class-source-eo.php:85
 #: includes/import/class-source-ep.php:71
 #: includes/import/class-source-etn.php:64
 #: includes/import/class-source-eventon.php:72
 #: includes/import/class-source-mc.php:95
-#: includes/import/class-source-mec.php:80
+#: includes/import/class-source-mec.php:106
 #: includes/import/class-source-sc.php:87
 #: includes/import/class-source-wpem.php:60
 #: includes/import/class-source-wpems.php:64
 msgid "(Untitled event)"
 msgstr "(Veranstaltung ohne Titel)"
 
-#: includes/class-views.php:606
-#: includes/class-views.php:624
-#: includes/class-views.php:631
-#: includes/class-views.php:641
+#: includes/class-views.php:869
+#: includes/class-views.php:887
+#: includes/class-views.php:894
+#: includes/class-views.php:955
 msgid "Online"
 msgstr "Online"
 
-#: includes/class-views.php:641
-msgid "Join online"
-msgstr "Online teilnehmen"
-
-#: includes/class-views.php:642
-msgid "(the joining link is sent when you sign up)"
-msgstr "(den Link zur Teilnahme bekommst du nach der Anmeldung)"
-
-#: includes/class-views.php:652
-#: includes/class-views.php:1132
-#: includes/class-views.php:1157
+#: includes/class-views.php:926
 msgid "Map"
 msgstr "Karte"
 
-#: includes/class-views.php:669
+#: includes/class-views.php:955
+msgid "Join online"
+msgstr "Online teilnehmen"
+
+#: includes/class-views.php:956
+msgid "(the joining link is sent when you sign up)"
+msgstr "(den Link zur Teilnahme bekommst du nach der Anmeldung)"
+
+#: includes/class-views.php:984
 msgid "%s cancelled"
 msgstr "%s abgesagt"
 
-#: includes/class-views.php:671
+#: includes/class-views.php:986
 msgid "%1$s moved to %2$s"
 msgstr "%1$s verschoben auf %2$s"
 
-#: includes/class-views.php:725
+#: includes/class-views.php:1086
 msgid "No upcoming events."
 msgstr "Keine anstehenden Veranstaltungen."
 
-#: includes/class-views.php:795
+#: includes/class-views.php:1169
 msgid "Previous day"
 msgstr "Vorheriger Tag"
 
-#: includes/class-views.php:795
+#: includes/class-views.php:1169
 msgid "Next day"
 msgstr "Nächster Tag"
 
-#: includes/class-views.php:797
+#: includes/class-views.php:1171
 msgid "← Back to month"
 msgstr "← Zurück zum Monat"
 
-#: includes/class-views.php:799
+#: includes/class-views.php:1173
 msgid "No events on this day."
 msgstr "An diesem Tag keine Veranstaltungen."
 
-#: includes/class-views.php:830
+#: includes/class-views.php:1210
 msgid "Previous week"
 msgstr "Vorherige Woche"
 
-#: includes/class-views.php:830
+#: includes/class-views.php:1210
 msgid "Next week"
 msgstr "Nächste Woche"
 
-#: includes/class-views.php:832
+#: includes/class-views.php:1212
 msgid "This week"
 msgstr "Diese Woche"
 
-#: includes/class-views.php:834
+#: includes/class-views.php:1214
 msgid "No events this week."
 msgstr "Diese Woche keine Veranstaltungen."
 
-#: includes/class-views.php:843
+#: includes/class-views.php:1223
 msgid "No events"
 msgstr "Keine Termine"
 
-#: includes/class-views.php:892
+#: includes/class-views.php:1347
 msgid "Previous month"
 msgstr "Vorheriger Monat"
 
-#: includes/class-views.php:892
+#: includes/class-views.php:1347
 msgid "Next month"
 msgstr "Nächster Monat"
 
-#: includes/class-views.php:932
+#: includes/class-views.php:1390
 msgid "Print this month"
 msgstr "Diesen Monat drucken"
 
-#: includes/class-views.php:978
+#: includes/class-views.php:1444
 msgid "matching \"%s\""
 msgstr "passend zu „%s“"
 
-#: includes/class-views.php:1001
+#: includes/class-views.php:1467
 msgid "Print"
 msgstr "Drucken"
 
-#: includes/class-views.php:1001
+#: includes/class-views.php:1467
 msgid "← Back to the calendar"
 msgstr "← Zurück zum Kalender"
 
-#: includes/class-views.php:1099
+#: includes/class-views.php:1594
+msgid "Moved from %s"
+msgstr "Verschoben vom %s"
+
+#: includes/class-views.php:1599
+msgid "Your time"
+msgstr "Deine Zeit"
+
+#: includes/class-views.php:1601
+msgid "All dates"
+msgstr "Alle Termine"
+
+#: includes/class-views.php:1605
 msgid "Changes"
 msgstr "Änderungen"
 
-#: includes/class-views.php:1102
+#: includes/class-views.php:1608
 msgid "Where"
 msgstr "Wo"
 
-#: includes/class-views.php:1117
+#: includes/class-views.php:1615
+msgctxt "event page label"
+msgid "Organizer"
+msgid_plural "Organizers"
+msgstr[0] "Veranstalter"
+msgstr[1] "Veranstalter"
+
+#: includes/class-views.php:1641
+msgid "Next dates"
+msgstr "Nächste Termine"
+
+#: includes/class-views.php:1647
+msgid "Adds this date. For every date, use Add to calendar (.ics)."
+msgstr "Fügt diesen Termin hinzu. Für alle Termine nimm „Zum Kalender hinzufügen (.ics)“."
+
+#: includes/class-views.php:1648
+msgid "Add to Outlook.com"
+msgstr "Zu Outlook.com hinzufügen"
+
+#: includes/class-views.php:1649
+msgid "Add to Outlook (work or school)"
+msgstr "Zu Outlook hinzufügen (Arbeit oder Schule)"
+
+#: includes/class-views.php:1651
 msgid "Add to calendar (.ics)"
 msgstr "Zum Kalender hinzufügen (.ics)"
 
-#: includes/class-views.php:1117
+#: includes/class-views.php:1651
 msgid "Add to Google Calendar"
 msgstr "Zu Google Kalender hinzufügen"
 
-#: includes/class-views.php:1136
-#: includes/class-views.php:1159
-msgid "Subscribe to these events (.ics)"
-msgstr "Diese Veranstaltungen abonnieren (.ics)"
+#: includes/class-views.php:1673
+#: includes/class-views.php:1699
+msgid "Subscribe to these events:"
+msgstr "Diese Veranstaltungen abonnieren:"
 
 #: includes/elementor-compat-widgets.php:57
 msgid "Events view (old The Events Calendar widget)"
 msgstr "Veranstaltungsansicht (altes Widget von The Events Calendar)"
 
-#: includes/elementor-compat-widgets.php:76
+#: includes/elementor-compat-widgets.php:79
 msgid "Events list (old The Events Calendar widget)"
 msgstr "Veranstaltungsliste (altes Widget von The Events Calendar)"
 
@@ -1539,9 +1789,9 @@ msgstr "Veranstaltungen aus Kalender-Feeds behalten ihre Feed-IDs; wenn du dense
 #: includes/import/class-source-etn.php:76
 #: includes/import/class-source-eventon.php:76
 #: includes/import/class-source-mc.php:99
-#: includes/import/class-source-mec.php:85
+#: includes/import/class-source-mec.php:111
 #: includes/import/class-source-sc.php:90
-#: includes/import/class-source-tec.php:76
+#: includes/import/class-source-tec.php:94
 msgid "Skipped \"%1$s\" (#%2$d): it has no start date."
 msgstr "„%1$s“ (#%2$d) übersprungen: Es gibt kein Startdatum."
 
@@ -1551,9 +1801,9 @@ msgid "Event tags were not imported: Beacon groups events by category only."
 msgstr "Schlagwörter wurden nicht importiert: Beacon gruppiert Veranstaltungen nur nach Kategorien."
 
 #: includes/import/class-source-ai1ec.php:177
-#: includes/import/class-source-em.php:214
+#: includes/import/class-source-em.php:215
 #: includes/import/class-source-eventon.php:224
-#: includes/import/class-source-mec.php:249
+#: includes/import/class-source-mec.php:279
 msgid "repeats on a list of specific dates, which Beacon cannot express as a rule; only the first date was imported."
 msgstr "wiederholt sich an einer Liste bestimmter Termine, die Beacon nicht als Regel abbilden kann; nur der erste Termin wurde importiert."
 
@@ -1589,19 +1839,19 @@ msgstr "Events Manager"
 msgid "Once you deactivate Events Manager, its /events/… and /locations/… links are redirected to the imported events and venues."
 msgstr "Sobald du Events Manager deaktivierst, werden seine Links /events/… und /locations/… auf die importierten Veranstaltungen und Orte weitergeleitet."
 
-#: includes/import/class-source-em.php:190
-#: includes/import/class-source-tec.php:188
-#: includes/import/class-source-tec.php:271
+#: includes/import/class-source-em.php:191
+#: includes/import/class-source-tec.php:241
+#: includes/import/class-source-tec.php:324
 msgid "had more than one recurrence rule; only the first was carried over."
 msgstr "hatte mehr als eine Wiederholungsregel; nur die erste wurde übernommen."
 
-#: includes/import/class-source-em.php:211
+#: includes/import/class-source-em.php:212
 msgid "is a repeating event whose rule could not be read; imported as a single event."
 msgstr "ist eine wiederkehrende Veranstaltung, deren Regel nicht gelesen werden konnte; als Einzeltermin importiert."
 
-#: includes/import/class-source-em.php:216
+#: includes/import/class-source-em.php:217
 #: includes/import/class-source-eventon.php:225
-#: includes/import/class-source-mec.php:254
+#: includes/import/class-source-mec.php:284
 #: includes/import/class-source-sc.php:183
 msgid "repeats \"%s\", which is not supported; imported as a single event."
 msgstr "wiederholt sich „%s“, was nicht unterstützt wird; als Einzeltermin importiert."
@@ -1619,12 +1869,12 @@ msgid "Event Organiser tags were not imported (Beacon has categories, not tags).
 msgstr "Schlagwörter aus Event Organiser wurden nicht importiert (Beacon hat Kategorien, keine Schlagwörter)."
 
 #: includes/import/class-source-eo.php:224
-#: includes/import/class-source-mc.php:237
+#: includes/import/class-source-mc.php:238
 msgid "repeats on dates Beacon can't express as a rule; only the first date was imported. The other date is %s."
 msgstr "wiederholt sich an Terminen, die Beacon nicht als Regel abbilden kann; nur der erste Termin wurde importiert. Der andere Termin ist %s."
 
 #: includes/import/class-source-eo.php:226
-#: includes/import/class-source-mc.php:239
+#: includes/import/class-source-mc.php:240
 msgid "repeats on dates Beacon can't express as a rule; only the first date was imported. The other %1$d dates are %2$s."
 msgstr "wiederholt sich an Terminen, die Beacon nicht als Regel abbilden kann; nur der erste Termin wurde importiert. Die anderen %1$d Termine sind %2$s."
 
@@ -1689,11 +1939,11 @@ msgstr "Modern Events Calendar"
 msgid "Once you deactivate Modern Events Calendar, its /events/… and /mec-category/… links are redirected to the imported events and categories."
 msgstr "Sobald du Modern Events Calendar deaktivierst, werden seine Links /events/… und /mec-category/… auf die importierten Veranstaltungen und Kategorien weitergeleitet."
 
-#: includes/import/class-source-mec.php:108
+#: includes/import/class-source-mec.php:134
 msgid "was marked cancelled in Modern Events Calendar; check whether it should still be published."
 msgstr "war in Modern Events Calendar als abgesagt markiert; prüfe, ob sie noch veröffentlicht sein soll."
 
-#: includes/import/class-source-mec.php:246
+#: includes/import/class-source-mec.php:276
 msgid "some of its weekdays of the month could not be read and were left out, so check its dates."
 msgstr "einige Wochentage im Monat konnten nicht gelesen werden und wurden weggelassen; prüfe die Termine."
 
@@ -1709,23 +1959,23 @@ msgstr "Gilt für Sugar Calendar Lite und Pro. Wiederkehrende Veranstaltungen bl
 msgid "its joining link (%s) went only to attendees in Sugar Calendar, so it was left off the public event. To keep it private, take RSVPs with Beacon Events Pro and tick \"Send the joining link only to people who sign up\"; to show it to everyone, paste it under Online event."
 msgstr "sein Link zur Teilnahme (%s) ging in Sugar Calendar nur an Teilnehmer, deshalb fehlt er auf der öffentlichen Veranstaltung. Damit er privat bleibt, nimm Anmeldungen mit Beacon Events Pro an und setze den Haken bei „Link zur Teilnahme nur an Angemeldete senden“; um ihn allen zu zeigen, füge ihn unter Online-Veranstaltung ein."
 
-#: includes/import/class-source-tec.php:15
+#: includes/import/class-source-tec.php:16
 msgid "The Events Calendar"
 msgstr "The Events Calendar"
 
-#: includes/import/class-source-tec.php:18
+#: includes/import/class-source-tec.php:19
 msgid "Deactivate The Events Calendar when you are happy: event, venue and organizer links keep the same addresses, and old category and calendar-view links are redirected."
 msgstr "Deaktiviere The Events Calendar, wenn du zufrieden bist: Links zu Veranstaltungen, Orten und Veranstaltern behalten ihre Adressen, und alte Kategorie- und Kalenderansicht-Links werden weitergeleitet."
 
-#: includes/import/class-source-tec.php:197
+#: includes/import/class-source-tec.php:250
 msgid "had extra dates or exclusion rules; those are not supported and were not carried over."
 msgstr "hatte zusätzliche Termine oder Ausschlussregeln; diese werden nicht unterstützt und wurden nicht übernommen."
 
-#: includes/import/class-source-tec.php:226
+#: includes/import/class-source-tec.php:279
 msgid "recurrence rule type is not supported; imported as a single event."
 msgstr "Art der Wiederholungsregel wird nicht unterstützt; als Einzeltermin importiert."
 
-#: includes/import/class-source-tec.php:268
+#: includes/import/class-source-tec.php:321
 msgid "some exclusions were rules rather than dates; those were not carried over."
 msgstr "einige Ausschlüsse waren Regeln statt Termine; diese wurden nicht übernommen."
 
@@ -1766,95 +2016,127 @@ msgstr "letzten"
 msgid "Not saved yet: fill in the whole date."
 msgstr "Noch nicht gespeichert: Fülle das ganze Datum aus."
 
-#: assets/editor-panel.js:176
+#: assets/editor-panel.js:179
 msgid "Cancel one date (it stays listed as cancelled), move it, or give it its own ticket link. Dates reflect the last save."
 msgstr "Sage einen Termin ab (er bleibt als abgesagt sichtbar), verschiebe ihn oder gib ihm einen eigenen Ticket-Link. Die Termine entsprechen dem letzten Speichern."
 
-#: assets/editor-panel.js:187
+#: assets/editor-panel.js:190
 msgid "New start"
 msgstr "Neuer Beginn"
 
-#: assets/editor-panel.js:188
+#: assets/editor-panel.js:191
 msgid "New end"
 msgstr "Neues Ende"
 
-#: assets/editor-panel.js:216
+#: assets/editor-panel.js:219
 msgid "The last day. Leave it as the start for a one-day event."
 msgstr "Der letzte Tag. Bei einer eintägigen Veranstaltung gleich dem Beginn lassen."
 
-#: assets/editor-panel.js:250
+#: assets/editor-panel.js:253
 msgid "Site time zone (%s)"
 msgstr "Zeitzone der Website (%s)"
 
-#: assets/editor-panel.js:254
+#: assets/editor-panel.js:257
 msgid "Time zone"
 msgstr "Zeitzone"
 
-#: assets/editor-panel.js:254
+#: assets/editor-panel.js:257
 msgid "Change it only when this event happens somewhere else."
 msgstr "Nur ändern, wenn diese Veranstaltung woanders stattfindet."
 
-#: assets/editor-panel.js:255
+#: assets/editor-panel.js:258
 msgid "This event's times are in %1$s, not the site's time zone (%2$s). Pick \"Site time zone\" if that was a mistake."
 msgstr "Die Zeiten dieser Veranstaltung gelten in %1$s, nicht in der Zeitzone der Website (%2$s). Wähle „Zeitzone der Website“, falls das ein Versehen war."
 
-#: assets/editor-panel.js:257
+#: assets/editor-panel.js:260
 msgid "Meeting link"
 msgstr "Meeting-Link"
 
-#: assets/editor-panel.js:258
+#: assets/editor-panel.js:261
 msgid "Optional: a button to your Eventbrite, Square or other page."
 msgstr "Optional: ein Button zu deiner Eventbrite-, Square- oder anderen Seite."
 
-#: assets/editor-panel.js:262
+#: assets/editor-panel.js:263
+msgid "Optional. Shown as you write it on the event page and in lists."
+msgstr "Optional. Wird so angezeigt, wie du es schreibst: auf der Veranstaltungsseite und in Listen."
+
+#: assets/editor-panel.js:268
+msgid "Label"
+msgstr "Bezeichnung"
+
+#: assets/editor-panel.js:268
+msgid "Teacher"
+msgstr "Leitung"
+
+#: assets/editor-panel.js:269
+msgid "Value"
+msgstr "Wert"
+
+#: assets/editor-panel.js:269
+msgid "Lea Smith"
+msgstr "Lea Smith"
+
+#: assets/editor-panel.js:270
+msgid "Remove this detail"
+msgstr "Diese Angabe entfernen"
+
+#: assets/editor-panel.js:273
+msgid "Add a detail"
+msgstr "Angabe hinzufügen"
+
+#: assets/editor-panel.js:274
+msgid "Optional rows for the event page, such as who is teaching or the age range. A row needs both a label and a value."
+msgstr "Optionale Zeilen für die Veranstaltungsseite, etwa wer leitet oder die Altersgruppe. Eine Zeile braucht eine Bezeichnung und einen Wert."
+
+#: assets/editor-panel.js:278
 msgid "Every (interval)"
 msgstr "Alle (Intervall)"
 
-#: assets/editor-panel.js:264
+#: assets/editor-panel.js:280
 msgid "On"
 msgstr "Am"
 
-#: assets/editor-panel.js:265
+#: assets/editor-panel.js:281
 msgid "Repeat ends"
 msgstr "Wiederholung endet"
 
-#: assets/editor-panel.js:265
+#: assets/editor-panel.js:281
 msgid "Never"
 msgstr "Nie"
 
-#: assets/editor-panel.js:265
+#: assets/editor-panel.js:281
 msgid "After a number of times"
 msgstr "Nach einer Anzahl von Malen"
 
-#: assets/editor-panel.js:265
+#: assets/editor-panel.js:281
 msgid "On a date"
 msgstr "An einem Datum"
 
-#: assets/editor-panel.js:271
+#: assets/editor-panel.js:287
 msgid "Number of times"
 msgstr "Anzahl"
 
-#: assets/editor-panel.js:272
+#: assets/editor-panel.js:288
 msgid "Last date"
 msgstr "Letzter Termin"
 
-#: assets/editor-panel.js:273
+#: assets/editor-panel.js:289
 msgid "Separate dates with commas, e.g. 12/24/2026, Dec 31"
 msgstr "Termine mit Komma trennen, z. B. 24.12.2026, 31.12.2026"
 
-#: assets/editor-panel.js:274
+#: assets/editor-panel.js:290
 msgid "Skipping:"
 msgstr "Ausgelassen:"
 
-#: assets/editor-panel.js:275
+#: assets/editor-panel.js:291
 msgid "Couldn't read: %s. Use a date like 12/25/2026."
 msgstr "Nicht lesbar: %s. Nutze ein Datum wie 25.12.2026."
 
-#: assets/editor-panel.js:289
+#: assets/editor-panel.js:305
 msgid "Let people sign up for this event or buy tickets with Beacon Events Pro. Payments go through your own Stripe account or WooCommerce, with no per-ticket fee on top. Try it free for 14 days, no card needed."
 msgstr "Lass Leute sich mit Beacon Events Pro für diese Veranstaltung anmelden oder Tickets kaufen. Zahlungen laufen über dein eigenes Stripe-Konto oder WooCommerce, ohne Gebühr pro Ticket obendrauf. 14 Tage kostenlos testen, ohne Karte."
 
-#: assets/editor-panel.js:290
+#: assets/editor-panel.js:306
 msgid "See what Pro adds"
 msgstr "Sieh dir an, was Pro bietet"
 
@@ -1867,45 +2149,85 @@ msgid "Filter bar (category, venue, search, view)"
 msgstr "Filterleiste (Kategorie, Ort, Suche, Ansicht)"
 
 #: assets/editor.js:14
+msgid "More filters"
+msgstr "Weitere Filter"
+
+#: assets/editor.js:14
+msgid "Adds organizer, day of the week and time of day to the filter bar."
+msgstr "Ergänzt die Filterleiste um Veranstalter, Wochentag und Tageszeit."
+
+#: assets/editor.js:15
+msgid "Show venue"
+msgstr "Ort anzeigen"
+
+#: assets/editor.js:15
+msgid "Turn off when all your events happen in one place."
+msgstr "Ausschalten, wenn alle deine Veranstaltungen am selben Ort stattfinden."
+
+#: assets/editor.js:16
+msgid "Show end times"
+msgstr "Endzeiten anzeigen"
+
+#: assets/editor.js:16
+msgid "Shows each event's start and end time, like 9:00 – 10:00. Off shows the start time only."
+msgstr "Zeigt bei jedem Termin Beginn und Ende, etwa 9:00 – 10:00. Aus zeigt nur den Beginn."
+
+#: assets/editor.js:17
+msgid "Show images"
+msgstr "Bilder anzeigen"
+
+#: assets/editor.js:17
+msgid "Each event's featured image, when it has one. Images make the page heavier to load."
+msgstr "Das Beitragsbild jeder Veranstaltung, wenn sie eines hat. Mit Bildern lädt die Seite langsamer."
+
+#: assets/editor.js:18
+msgid "Subscribe links"
+msgstr "Abo-Links"
+
+#: assets/editor.js:18
+msgid "Under the calendar: subscribe in Google Calendar, Outlook or Apple Calendar to the events this block shows."
+msgstr "Unter dem Kalender: die Veranstaltungen dieses Blocks in Google Kalender, Outlook oder Apple Kalender abonnieren."
+
+#: assets/editor.js:19
 msgid "\"Print this month\" link"
 msgstr "Link „Diesen Monat drucken“"
 
-#: assets/editor.js:14
+#: assets/editor.js:19
 msgid "Opens the month on its own page, ready to print."
 msgstr "Öffnet den Monat auf einer eigenen Seite, druckfertig."
 
-#: assets/editor.js:15
+#: assets/editor.js:20
 msgid "Days ahead (list)"
 msgstr "Tage im Voraus (Liste)"
 
-#: assets/editor.js:16
+#: assets/editor.js:21
 msgid "Max events (list)"
 msgstr "Max. Veranstaltungen (Liste)"
 
-#: assets/editor.js:17
+#: assets/editor.js:22
 msgid "Category slugs, comma-separated (optional)"
 msgstr "Kategorie-Slugs, durch Komma getrennt (optional)"
 
-#: assets/editor.js:18
+#: assets/editor.js:23
 msgid "Venue slugs, comma-separated (optional)"
 msgstr "Orts-Slugs, durch Komma getrennt (optional)"
 
-#: assets/editor.js:19
+#: assets/editor.js:24
 msgid "Organizer slugs, comma-separated (optional)"
 msgstr "Veranstalter-Slugs, durch Komma getrennt (optional)"
 
-#: assets/editor.js:25
+#: assets/editor.js:30
 msgid "A short one-line-per-event list for sidebars and footers."
 msgstr "Eine kurze Liste mit einer Zeile pro Veranstaltung für Seitenleisten und Footer."
 
-#: assets/editor.js:30
+#: assets/editor.js:35
 msgid "Venue / category details"
 msgstr "Orts- / Kategoriedetails"
 
-#: assets/editor.js:30
+#: assets/editor.js:35
 msgid "On a venue, organizer or category page: address and map link, description, subscribe link. Empty elsewhere."
 msgstr "Auf einer Orts-, Veranstalter- oder Kategorieseite: Adresse und Karten-Link, Beschreibung, Abo-Link. Sonst leer."
 
-#: assets/editor.js:31
+#: assets/editor.js:36
 msgid "Venue / category details (shown on venue, organizer and category pages)"
 msgstr "Orts- / Kategoriedetails (auf Orts-, Veranstalter- und Kategorieseiten)"

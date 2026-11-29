@@ -4,6 +4,7 @@ namespace Beacon\Import;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; }
 
+use Beacon\Events;
 use Beacon\Import;
 
 /** The Events Calendar (free and Pro, versions 5 and 6): read straight from the database, TEC active or not. */
@@ -63,6 +64,23 @@ final class Source_TEC {
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ('trash','auto-draft') AND post_parent = 0 ORDER BY ID ASC LIMIT %d OFFSET %d", self::SRC, $limit, $offset ) ) );
 	}
 
+	/**
+	 * TEC's cost with its currency: a number gets the event's symbol before or after it (TEC stores the symbol
+	 * HTML-encoded, "&#x24;"), 0 is "Free", a range "10 - 20" becomes "$10 – $20", anything else ("Donation", "$5
+	 * members") stays as written. Numbers keep the digits they were typed with (TEC itself adds decimals: "$10.00").
+	 */
+	public static function cost( string $raw, string $symbol, string $position ): string {
+		$raw    = trim( $raw );
+		$symbol = trim( html_entity_decode( $symbol, ENT_QUOTES, 'UTF-8' ) );
+		$num   = '\d+(?:[.,]\d+)?';
+		$money = fn( string $v ) => '' === $symbol ? $v : ( 'suffix' === $position ? $v . $symbol : $symbol . $v );
+		if ( preg_match( '/^' . $num . '$/', $raw ) ) {
+			return 0.0 === (float) str_replace( ',', '.', $raw ) ? __( 'Free', 'beacon-events' ) : $money( $raw ); }
+		if ( preg_match( '/^(' . $num . ')\s*(?:-|–|—|to)\s*(' . $num . ')$/u', $raw, $r ) ) {
+			return $money( $r[1] ) . ' – ' . $money( $r[2] ); }
+		return $raw;
+	}
+
 	/** One TEC event → the normalized shape Import::import_event() takes, or null to skip (with a note in $state). */
 	public static function map( $tec_id, array &$state ): ?array {
 		$tec_id = (int) $tec_id;
@@ -86,6 +104,8 @@ final class Source_TEC {
 				$venue  = array(
 					'name'    => trim( $v->post_title ),
 					'address' => implode( ', ', array_filter( array( $g( '_VenueAddress' ), $g( '_VenueCity' ), trim( $region . ' ' . $g( '_VenueZip' ) ), $g( '_VenueCountry' ) ) ) ),
+					'phone'   => $g( '_VenuePhone' ),
+					'website' => $g( '_VenueURL' ),
 					'src_id'  => $vid,
 				);
 				break;
@@ -95,9 +115,14 @@ final class Source_TEC {
 		foreach ( array_filter( array_map( 'intval', (array) get_post_meta( $tec_id, '_EventOrganizerID', false ) ) ) as $oid ) {
 			$o = get_post( $oid );
 			if ( $o && $o->post_type === 'tribe_organizer' && trim( $o->post_title ) !== '' ) {
+				$og     = fn( string $k ) => trim( (string) get_post_meta( $oid, $k, true ) );
 				$orgs[] = array(
-					'name'   => trim( $o->post_title ),
-					'src_id' => $oid,
+					'name'        => trim( $o->post_title ),
+					'phone'       => $og( '_OrganizerPhone' ),
+					'email'       => $og( '_OrganizerEmail' ),
+					'website'     => $og( '_OrganizerWebsite' ),
+					'description' => self::clean_content( (string) $o->post_content ),
+					'src_id'      => $oid,
 				); }
 		}
 		$cats = array();
@@ -108,13 +133,13 @@ final class Source_TEC {
 		}
 		$extra = array_filter(
 			array(
-				'cost' => $m( '_EventCost' ),
-				'url'  => $m( '_EventURL' ),
+				'url' => $m( '_EventURL' ),
 			)
 		);
 		return array(
 			'uid'          => self::KEY . '-' . $tec_id,
 			'src_id'       => $tec_id,
+			'cost'         => self::cost( $m( '_EventCost' ), $m( '_EventCurrencySymbol' ), $m( '_EventCurrencyPosition' ) ),
 			'title'        => $src->post_title,
 			'content'      => self::clean_content( $src->post_content ),
 			'excerpt'      => $src->post_excerpt,
@@ -136,7 +161,35 @@ final class Source_TEC {
 			'extra'        => $extra,
 			'note'         => $note,
 			'series'       => self::series_slug( (int) $tec_id ),
+			'details'      => self::additional_fields( (int) $tec_id ),
 		);
+	}
+
+	/**
+	 * Events Calendar Pro's "Additional Fields" (Events → Settings → Additional Fields): the list lives in the TEC options
+	 * (tribe_events_calendar_options → custom-fields: name _ecp_custom_N, label, type), each event's value in post meta
+	 * _ecp_custom_N, checkbox choices joined by "|" (Pro's Custom_Meta, 7.4). Readable with Pro switched off. Shown the way
+	 * Pro shows them: choices joined by ", ", a website field as a link.
+	 */
+	private static function additional_fields( int $tec_id ): array {
+		static $fields = null;
+		if ( null === $fields ) {
+			$o      = get_option( 'tribe_events_calendar_options', array() );
+			$fields = is_array( $o ) && is_array( $o['custom-fields'] ?? null ) ? array_values( array_filter( $o['custom-fields'], fn( $f ) => is_array( $f ) && ! empty( $f['name'] ) && isset( $f['label'] ) && '' !== trim( (string) $f['label'] ) ) ) : array();
+		}
+		$rows = array();
+		foreach ( $fields as $f ) {
+			$v = trim( str_replace( '|', ', ', (string) get_post_meta( $tec_id, (string) $f['name'], true ) ) );
+			if ( '' === $v ) {
+				continue; }
+			if ( 'url' === ( $f['type'] ?? '' ) ) {
+				$v = Events::sanitize_url( $v ); }
+			$rows[] = array(
+				'label' => wp_strip_all_tags( (string) $f['label'] ),
+				'value' => $v,
+			);
+		}
+		return $rows;
 	}
 
 	/** Events Calendar Pro (6+) groups events into series (tribe_event_series, /series/<slug>/) through its own relationship table. */
