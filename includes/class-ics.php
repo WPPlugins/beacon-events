@@ -149,12 +149,14 @@ final class Ics {
 		$f = get_option( self::OPT_FEEDS, array() );
 		return is_array( $f ) ? $f : array(); }
 
-	public static function sync_all(): void {
+	/** Syncs every feed and Eventbrite; returns the log entry of each run (each has an 'errors' list). */
+	public static function sync_all(): array {
+		$entries = array();
 		foreach ( self::feeds() as $i => $f ) {
-			self::sync_feed( $i, $f ); }
+			$entries[] = self::sync_feed( $i, $f ); }
 		$s = Eventbrite::settings();
 		if ( '' !== $s['token'] ) {
-			self::sync_feed(
+			$entries[] = self::sync_feed(
 				Eventbrite::INDEX,
 				array(
 					'type'     => 'eventbrite',
@@ -162,6 +164,7 @@ final class Ics {
 					'category' => $s['category'],
 				)
 			); }
+		return $entries;
 	}
 
 	/** Upsert by UID; events that vanished from the feed are set to draft (never silently deleted) and logged. */

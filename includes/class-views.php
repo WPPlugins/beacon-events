@@ -1513,7 +1513,7 @@ final class Views {
 				$ymd  = $d->format( 'Y-m-d' );
 				$cls  = 'beacon-cell' . ( $d < $first || $d >= $next ? ' beacon-other-month' : '' ) . ( $ymd === $today ? ' beacon-today' : '' );
 				// the full date as the link's name: a screen reader otherwise hears "31, link" with no month
-				$out .= '<td class="' . $cls . '"><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '" aria-label="' . esc_attr( wp_date( (string) get_option( 'date_format' ), $d->getTimestamp(), $d->getTimezone() ) ) . '"' . ( $ymd === $today ? ' aria-current="date"' : '' ) . '>' . esc_html( $d->format( 'j' ) ) . '</a>';
+				$out .= '<td class="' . $cls . '"><span class="beacon-cell-dow">' . esc_html( wp_date( 'D', $d->getTimestamp(), $d->getTimezone() ) ) . '</span><a class="beacon-daynum" rel="nofollow" href="' . esc_url( add_query_arg( 'beacon_day', $ymd ) ) . '" aria-label="' . esc_attr( wp_date( (string) get_option( 'date_format' ), $d->getTimestamp(), $d->getTimezone() ) ) . '"' . ( $ymd === $today ? ' aria-current="date"' : '' ) . '>' . esc_html( $d->format( 'j' ) ) . '</a>';
 				foreach ( $by[ $ymd ] ?? array() as $r ) {
 					$time  = (int) $r['all_day'] ? '' : '<span class="beacon-cell-time">' . ( $ends ? self::keep_times( self::when( $r ) ) : self::when_start( $r ) ) . '</span>';
 					$title = '<span class="beacon-cell-title">' . self::title( $r ) . '</span>';
@@ -1526,6 +1526,8 @@ final class Views {
 			$out .= '</tr>';
 		}
 		$out .= '</tbody></table>';
+		if ( ! $by ) {
+			$out .= '<p class="beacon-agenda-none">' . esc_html__( 'No events this month.', 'beacon-events' ) . '</p>'; }
 		if ( self::print_link_on( $a ) ) {
 			// the print page rebuilds this view from the URL alone, so the block's own filters travel with the link
 			$args = array_filter(

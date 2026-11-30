@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.58.3
+Stable tag: 0.58.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -289,6 +289,11 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 8. An event's own page: its photo, when and where with a map link, the next dates and buttons to add it to Google Calendar, Outlook, or any calendar app with the .ics file.
 
 == Changelog ==
+= 0.58.4 =
+* Settings: if a feed or your Eventbrite token is refused when you save, you now get a red message naming the feed and the problem, instead of "Saved, and the feeds were synced". The sync log scrolls inside its own box on a phone, so the page no longer slides sideways.
+* A very long event title with no spaces (a web address, for example) now wraps inside its card or row instead of stretching the page.
+* Month view on a narrow page or phone is now an agenda: one row per day that has events, with the full titles. The wide grid, "Print this month" and the category colours are unchanged. Day numbers and the previous and next arrows are easier to tap.
+
 = 0.58.3 =
 * Accessibility: muted text (times in the month grid, venues, costs, days from the next or previous month, week-view dates) is a little darker, so it passes WCAG AA contrast on light themes.
 

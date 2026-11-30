@@ -55,3 +55,29 @@
 div.beacon-map{width:100%;border-radius:3px;z-index:0}.beacon-map-wrap{margin-bottom:1.5em}.beacon-map-list{margin-top:1em;list-style:none;padding:0}.beacon-map-venue{margin:0 0 1em}
 .beacon-map-dates{list-style:none;margin:.4em 0 0;padding:0}.beacon-map-dates li{margin:.15em 0}.beacon-map-wrap .leaflet-popup-content{font-family:inherit;margin:.8em 1em}.beacon-map-wrap .leaflet-popup-content .beacon-address{margin-top:.1em}
 @media print{div.beacon-map{display:none}}
+/* Long unbroken titles (a URL, underscores) wrap inside their card or row instead of widening the page */
+.beacon-title,.beacon-row-main,.beacon-photo-body,.beacon-compact .beacon-event{overflow-wrap:anywhere}
+/* Wide month and week grids keep normal word breaking ("anywhere" split short words like "Weekday" in 80 px columns); their narrow layouts below wrap anywhere */
+.beacon-week-day .beacon-title{overflow-wrap:normal}
+@container (max-width:720px){.beacon-week-day .beacon-event,.beacon-week-day .beacon-title{overflow-wrap:anywhere}}
+.beacon-event,.beacon-title,.beacon-photo,.beacon-photo>li,.beacon-photo-body,.beacon-photo-media,.beacon-week-day{min-width:0}
+.beacon-event .beacon-title{max-width:100%}.beacon-photo .beacon-thumb,.beacon-photo-noimg,.beacon-thumb{max-width:100%}
+/* Tap targets of at least 24 by 24 px for the month's day numbers and the previous/next arrows */
+.beacon-daynum{display:flex;align-items:center;min-height:24px;margin-bottom:0}
+.beacon-prev,.beacon-next{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;box-sizing:border-box}
+/* The month grid in a narrow space becomes an agenda: a row per day that has events, as the week view does */
+.beacon-cell-dow,.beacon-agenda-none{display:none}
+.beacon-month{container-type:inline-size}
+@media screen{@container (max-width:560px){
+.beacon-month .beacon-grid,.beacon-month .beacon-grid tbody,.beacon-month .beacon-grid tr{display:block;width:auto}
+.beacon-month .beacon-grid thead{display:none}
+.beacon-month .beacon-cell{display:none;height:auto;min-height:0;padding:.5em 0}
+.beacon-month .beacon-cell:has(.beacon-cell-event):not(.beacon-other-month){display:grid;grid-template-columns:4.2em minmax(0,1fr);column-gap:.75em;align-content:start}
+.beacon-month .beacon-cell-dow{display:block;grid-column:1;grid-row:1 / span 2;align-self:start;font-size:.85em;opacity:.8}
+.beacon-month .beacon-daynum{grid-column:1;grid-row:1 / span 2;align-self:start;margin-top:1.35em;font-size:1em;font-weight:600}
+.beacon-month .beacon-cell-event{grid-column:2;margin:0 0 .5em;min-width:0}
+.beacon-month .beacon-cell-event:last-child{margin-bottom:0}
+.beacon-month .beacon-cell-title{display:block;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:anywhere}
+.beacon-month .beacon-cell-event .beacon-thumb{display:block;max-width:8em}
+.beacon-month .beacon-agenda-none{display:block;margin:.5em 0}
+}}
