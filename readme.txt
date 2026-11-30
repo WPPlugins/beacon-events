@@ -4,7 +4,7 @@ Tags: events calendar, recurring events, google calendar, ical, ics
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.55.3
+Stable tag: 0.58.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,9 +12,9 @@ Free events calendar for one-off and recurring events, with Google Calendar sync
 
 == Description ==
 
-Beacon Events is an events calendar for single events and repeating ones alike: a one-night workshop, a show's run, a weekly class. It does the basics properly and doesn't charge you for them. [See it running](https://beacon-events.duckdns.org/demo/) on a stock Twenty Twenty-Five site: month grid with the filter bar, day view, event pages, venue pages.
+Beacon Events is a free WordPress events calendar for one-off and recurring events: a one-night workshop, a show's run, a weekly class, the second Tuesday of every month. Google Calendar, Outlook, Meetup and Eventbrite events can sync in on their own, and visitors see them as a month grid, a weekly timetable, a list, photo cards or a map. [See it running](https://beacon-events.duckdns.org/demo/) on a Twenty Twenty-Five child theme: photo cards, the month grid with its filter bar, a class timetable and event pages.
 
-https://www.youtube.com/watch?v=g-aEbUbbeLI
+https://www.youtube.com/watch?v=ECq3q3AH3Kg
 
 It suits churches publishing weekly services and a monthly potluck. Yoga, pilates, fitness, dance and martial-arts studios, gyms and music schools with a weekly class schedule, shown as a timetable, and class sign-ups with Pro. Libraries and schools with story times, term dates and board meetings. Senior living communities and community centers with a monthly activity calendar that also goes up on the noticeboard. Cooking schools, paint and sip studios, pottery, glass and craft studios, art classes, makerspaces and nature centers selling workshop tickets. Wineries, breweries, taprooms and farms with tastings, beer releases, trivia nights, markets and seasonal events, and small museums with member and non-member tickets. Bars, restaurants and music venues listing live music, gigs and concerts, and a weekly happy hour. Clubs, meetups and volunteer groups, and anyone running online events on Zoom or Google Meet.
 
@@ -22,11 +22,12 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 
 * Recurring events are free. Daily, weekly, monthly ("second Tuesday", "last Friday", "the first and third Thursday"), yearly, with an end date or a count, dates you can skip, single dates you can cancel or move, and a ticket link per date when each date has its own registration page.
 * Import from Google Calendar or any ICS feed, and stay in sync. Feeds are checked hourly. Every sync is logged with what it created, updated or removed. Events that disappear from a feed are set to draft, not deleted.
-* Views that look like your site. List, week, month and day views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search, and with "More filters" also organizer, day of the week and time of day). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only. Colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
+* Views that look like your site. List, photo, week, month, day and map views as blocks, shortcodes or an Elementor widget, with an optional filter bar (category, venue, search, and with "More filters" also organizer, day of the week and time of day). The week view is a class timetable: a column per day, stacked into rows on phones and narrow columns. Our stylesheet does layout only. Colours and fonts come from your theme, and every element has a class you can target. Give a category a colour and its events get a dot or a bar.
 * A month you can print. Under every month view, "Print this month" opens the month on a page of its own, laid out for one landscape sheet: times first, full titles, your category colours with a key, and the calendar's address at the foot. Handy for a noticeboard or the front desk.
 * No bloat. Styles load only on pages that show events. No add-on store, no upsell screens, no nag notices.
 * Accessible. The month view is a real table with column headers, each day link carries its full date for screen readers, and on Twenty Twenty-Five every view passes axe-core's automated WCAG 2.1 AA checks, colour contrast included.
 * Sell tickets where you like. Each event can link to its Eventbrite, Square or other ticket page with its own button text ("Buy on Eventbrite", "Book now"). Or sell on the event page itself with the optional add-on, with no per-ticket fee.
+* Your Eventbrite events on your own calendar. Paste your Eventbrite private token under Events → Settings and your upcoming Eventbrite events show up on the calendar, each with a "Tickets on Eventbrite" button, checked every hour.
 * Up and running in a minute. Click "Get started": add a few sample events to see the calendar working (one click removes them), and let it make a Calendar page for you.
 * Every event in its own timezone. A class in Boston shows 10 am Boston time even if your site is set to Chicago, with the zone's abbreviation when they differ. Turn on one setting and visitors in other time zones see the times in their own, for online events or for all of them.
 * Online events. Flip "Online event", paste the meeting link, and visitors get a Join button; calendar apps get the link too.
@@ -38,10 +39,12 @@ Recurring rules use the iCalendar RRULE standard, the same format Google Calenda
 
 = External services =
 
-Beacon Events does not phone home, track anything, or load scripts from third parties. Two things touch the outside world, both under your control:
+Beacon Events does not phone home or track anything, and nothing from a third party loads on your pages unless you use the map view. Four things touch the outside world, all under your control:
 
 * Calendar feeds you add. If you enter an ICS URL under Events → Settings (for example your Google Calendar's public iCal address), the plugin fetches that URL from your server once an hour to keep events in sync. Nothing is fetched unless you add a feed.
+* Eventbrite (only if you save an Eventbrite private token under Events → Settings). Once an hour the plugin asks Eventbrite's API (www.eventbriteapi.com) for your organization's live and upcoming events, sending only your token. Remove the token and nothing is sent. Eventbrite's API terms: https://www.eventbrite.com/support/articleredirect?anum=8483; privacy policy: https://www.eventbrite.com/privacypolicy/
 * Plain links. The "Map", "Add to Google Calendar" and "Add to Outlook" links on an event are ordinary hyperlinks to google.com/maps, calendar.google.com, outlook.live.com and outlook.office.com. They open in the visitor's browser; the plugin sends nothing itself. Google's terms: https://policies.google.com/terms; Microsoft's: https://www.microsoft.com/servicesagreement and https://privacy.microsoft.com/privacystatement
+* Map view (only on pages where you use it). Visitors' browsers load map tiles from the OpenStreetMap Foundation (tile.openstreetmap.org); their tile usage policy https://operations.osmfoundation.org/policies/tiles/ and privacy policy https://osmfoundation.org/wiki/Privacy_Policy apply. In the venue editor, the "Find from the address" button sends that venue's address to OpenStreetMap's Nominatim service (https://operations.osmfoundation.org/policies/nominatim/) when you click it; nothing is sent otherwise. The filter beacon_map_tiles switches the tile provider.
 
 = Data the plugin stores =
 
@@ -55,6 +58,8 @@ One database table, `{prefix}beacon_occurrences`, holding the expanded dates of 
 `more_filters="yes"`: with `filters="1"`, the bar also offers organizer, day of the week and time of day (the block's switch: "More filters").
 `weekdays="sat,sun"` and `times="evening"`: only events on those days, or at that time of day (morning, afternoon, evening, night, allday), in the event's own time zone.
 `[beacon_events layout="compact" limit="5"]`: one line per event, for sidebars.
+`[beacon_events layout="photo" limit="12"]`: a card per event with its featured image (a date tile when it has none), in a grid that fits the width of the page.
+`[beacon_events view="map" days="90"]`: upcoming events on a map, one pin per venue, with the same events listed under the map. Venues need coordinates (Events → Venues, "Find from the address"). See it on the demo: https://beacon-events.duckdns.org/demo/map/
 `once="1"`: in a list, a repeating event shows only its next date (a weekly class doesn't fill a "Coming up" box).
 `[beacon_events view="week"]`: this week as a timetable, with previous/next links. It starts on the day set in Settings → General ("Week Starts On").
 `[beacon_events view="day"]`: today, with previous/next links.
@@ -81,7 +86,9 @@ Click **Get started** under the plugin's name on the Plugins screen. The Events 
 2. Put the **Events** block on a page (or the shortcode below). Choose list, week, month or day, and switch on the filter bar if you have several categories or venues.
 3. Moving from another plugin? Events → Import / Export. Have a Google Calendar? Events → Settings → paste its iCal address.
 
-That is the whole setup. Everything else is optional: colours, venues with maps, online events and changes to single dates. The video at the top of this page shows these steps in 90 seconds.
+That is the whole setup. Everything else is optional: colours, venues with maps, online events and changes to single dates. This walkthrough shows these steps in 90 seconds:
+
+https://www.youtube.com/watch?v=g-aEbUbbeLI
 
 = Roadmap =
 
@@ -95,7 +102,7 @@ Yes. That's the point.
 = How is Beacon Events different from The Events Calendar? =
 Recurring events and a week view: free here. In The Events Calendar the free version has month, list and day views, and recurring events and the other views come with a paid plan; the cheapest is now Liquid Web's one-site bundle at $350 a year, or Pro alone at $399 (liquidweb.com, checked November 2026; the $259 Essentials plan is gone). Tickets: Beacon Events Pro is $7 a month, $49 a year or $149 once and sells through your own Stripe account or WooCommerce, with no per-ticket fee from us. Moving: the importer brings your events, venues, organizers, categories and repeat rules across in one click (and with Pro, tickets and attendees), and redirects the old links.
 
-What The Events Calendar does that Beacon doesn't, so you can decide honestly: seven calendar views including photo and map (Beacon has list, week, month and day), Square and PayPal payments without WooCommerce, built-in coupons and fees, and add-ons such as its Event Aggregator for pulling in Meetup and Eventbrite events. If you rely on those, stay where you are.
+What The Events Calendar does that Beacon doesn't, so you can decide honestly: Square and PayPal payments without WooCommerce. Its paid Event Aggregator add-on pulls in events from Eventbrite, Meetup, Google Calendar and iCal feeds; Beacon syncs all four for free (Eventbrite with your private token, the others through their calendar feeds). Discount codes and an optional booking fee are in Beacon Events Pro. If you rely on the things Beacon lacks, stay where you are.
 
 = Can I run online or hybrid events on Zoom or Google Meet? =
 Yes. Turn on **Online event** and paste the meeting link. The event page shows a "Join online" link, the calendar file carries it, and search engines are told the event is online, or online and in person when it also has a venue, with the link as its virtual location. If you'd rather not put the link on a public page, Beacon Events Pro can send it only to the people who sign up, in their confirmation and reminder emails; the event page then says the link is sent on sign-up.
@@ -116,7 +123,7 @@ https://www.youtube.com/watch?v=b54ag-GHDDg
 
 = Can people sign up for gym, yoga or fitness classes? =
 
-Yes, with Beacon Events Pro ($7 a month, $49 a year or $149 once). Turn on sign-ups for a class and set the places per class date, for example 25 for a spin class: each date fills up on its own, the form shows the places left, and a full class offers a waitlist that moves up when someone cancels. People get a confirmation email with a calendar file and a reminder, and can cancel themselves. Classes can be free or paid through your own Stripe account or WooCommerce, with no fee per booking on top. You see who is coming per class, print a door list or check people in with the QR code on their booking, and Pro can keep each class in your Microsoft 365 (Outlook) calendar with the names of who signed up. For a trial session or personal training, Pro splits a time into bookable slots: 60 minutes on a 9:00 to 11:00 session gives a 9:00 and a 10:00 slot, shown in the calendar as one entry or each on its own. The class timetable itself (week view with start and end times, repeating classes) is free. A sample studio timetable with sign-ups is on the demo site: https://beacon-events.duckdns.org/demo/studio/
+Yes, with Beacon Events Pro ($7 a month, $49 a year or $149 once). Set the places per class date (say 25 for spin): each date fills on its own, the form shows the places left, and a full class offers a waitlist that moves up when someone cancels. People get a confirmation email with a calendar file and a reminder, and can cancel themselves. Classes can be free or paid through your own Stripe account or WooCommerce, with no fee from us on top. You see who is coming, print a door list or check people in with the QR code on their booking. For trial sessions or personal training, Pro splits a time into bookable slots (60 minutes on a 9:00 to 11:00 session gives two). The timetable itself (week view, repeating classes) is free. A sample studio with sign-ups: https://beacon-events.duckdns.org/demo/studio/
 
 A class set up and booked, start to finish:
 
@@ -127,6 +134,12 @@ Yes. Enter each repeating activity once (chair yoga every Monday and Wednesday, 
 
 = Does it work as a church calendar? =
 Yes. Enter the weekly service once as a recurring event, add special services and holidays as single events, and cancel or move one date when plans change. The month view and the upcoming list go on any page, and members can add the whole calendar to their phone with the subscribe link.
+
+= Can it show my Eventbrite events? =
+Yes, for free. Paste your Eventbrite private token (on Eventbrite: Account settings → Developer links → API keys) under Events → Settings. Your live and upcoming Eventbrite events appear on the calendar with their dates, time zones and venues, each with a "Tickets on Eventbrite" button, and are checked every hour. Each date of an Eventbrite series shows as its own event. An upcoming event removed on Eventbrite goes to drafts here, never deleted.
+
+= Can I show my Meetup group's events? =
+Yes, for free. Every Meetup group publishes its upcoming events as a calendar feed at https://www.meetup.com/your-group-name/events/ical/ (use the name from your group's web address). Paste that address under Events → Settings → Calendar feeds. Beacon checks it every hour, so new meetups, changed times and cancellations show up on their own, each in its own time zone.
 
 = How do I connect Google Calendar? =
 In Google Calendar, open the calendar's settings, make it public ("Make available to public"), and copy either its "Public address in iCal format" or its share link. Paste it under Events → Settings → Calendar feeds and save: the events come in straight away, and after that it syncs every hour ("Sync feeds now" does it on demand). webcal:// links work too. If Google ever answers with a web page instead of the calendar (say the calendar was made private), the sync stops and changes nothing, and the log says why.
@@ -266,15 +279,41 @@ Yes. Give them the "Event organizer" role (Users → Edit user → Role). They c
 
 == Screenshots ==
 
-1. The month view on a wide page, in the theme's own fonts: category colours, the filter bar, "Print this month", and subscribe links for Google Calendar, Outlook and Apple Calendar.
-2. The list view, grouped by day.
+1. The photo view: a card per event with its picture, date, time and venue, in your theme's fonts and colours. Shown on the live demo.
+2. The month view on a wide page, in the theme's own fonts: category colours, the filter bar, "Print this month", and subscribe links for Google Calendar, Outlook and Apple Calendar.
 3. Editing an event in the block editor: dates, time zone, a ticket link, the cost, how it repeats and when it stops, and changes to single dates (cancel, move, or a ticket link of its own), all in one panel.
 4. Settings: paste a Google Calendar's share link (or any iCal address) and it syncs right away, then every hour, with each sync in the log; times for visitors in other time zones; your own subscribable feed.
 5. Moving from The Events Calendar, Events Manager, Event Organiser, EventPrime, My Calendar, Sugar Calendar, Eventin, Modern Events Calendar, EventON, WP Event Manager, WP Events Manager (ThimPress) or All-in-One Event Calendar, or a CSV file: one click, nothing in the old plugin changed, a dry run and an undo, and weekly copies combined into one repeating event.
 6. The week view as a class timetable, with the filter bar. On a phone the days stack into rows.
 7. With Beacon Events Pro, people sign up for a class date. The form shows the places left, a full date offers a waitlist, and each booking gets a confirmation and a reminder email.
+8. An event's own page: its photo, when and where with a map link, the next dates and buttons to add it to Google Calendar, Outlook, or any calendar app with the .ics file.
 
 == Changelog ==
+= 0.58.4 =
+* Settings: if a feed or your Eventbrite token is refused when you save, you now get a red message naming the feed and the problem, instead of "Saved, and the feeds were synced". The sync log scrolls inside its own box on a phone, so the page no longer slides sideways.
+* A very long event title with no spaces (a web address, for example) now wraps inside its card or row instead of stretching the page.
+* Month view on a narrow page or phone is now an agenda: one row per day that has events, with the full titles. The wide grid, "Print this month" and the category colours are unchanged. Day numbers and the previous and next arrows are easier to tap.
+
+= 0.58.3 =
+* Accessibility: muted text (times in the month grid, venues, costs, days from the next or previous month, week-view dates) is a little darker, so it passes WCAG AA contrast on light themes.
+
+= 0.58.2 =
+* Photo view: the venue and cost under each card no longer start with a stray "·" or leave an empty line under the title.
+
+= 0.58.1 =
+* The Tickets & RSVP page lists discount codes and the booking fee that Beacon Events Pro 0.19.0 added.
+
+= 0.58.0 =
+* Eventbrite sync: paste your Eventbrite private token under Events → Settings and your live and upcoming Eventbrite events show on the calendar, each with a "Tickets on Eventbrite" button. Synced every hour with the same log as calendar feeds; an upcoming event that disappears from Eventbrite goes to drafts, never deleted.
+
+= 0.57.0 =
+* New map view: [beacon_events view="map"], or View → Map on the Events block and the Elementor widget, shows upcoming events on a map with one pin per venue, and lists the same events under the map. Leaflet is bundled with the plugin; map tiles come from OpenStreetMap, and only on pages that show a map.
+* Venues get Latitude and Longitude fields and a "Find from the address" button, which asks OpenStreetMap's Nominatim service for the coordinates when you click it.
+
+= 0.56.0 =
+* New photo view: [beacon_events layout="photo"], or Layout → Photo on the Events block and the Elementor widget, shows upcoming events as cards with their featured image, or a date tile when an event has none.
+* FAQ: how to show a Meetup group's events with its calendar feed.
+
 = 0.55.3 =
 * Plainer wording on the Tickets & RSVP page and on this plugin page. No changes to how anything works.
 

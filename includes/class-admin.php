@@ -46,7 +46,7 @@ final class Admin {
 		add_action( 'admin_post_beacon_duplicate', array( __CLASS__, 'duplicate' ) );
 		// Venues carry a street address (Events → Venues). Shown under "Where" with a map link; exported as LOCATION.
 		add_action( 'beacon_venue_add_form_fields', fn() => self::venue_field( '' ) );
-		add_action( 'beacon_venue_edit_form_fields', fn( $term ) => self::venue_field( (string) get_term_meta( $term->term_id, 'beacon_address', true ), true ) );
+		add_action( 'beacon_venue_edit_form_fields', fn( $term ) => self::venue_field( (string) get_term_meta( $term->term_id, 'beacon_address', true ), true, (string) get_term_meta( $term->term_id, 'beacon_lat', true ), (string) get_term_meta( $term->term_id, 'beacon_lng', true ) ) );
 		add_action( 'created_beacon_venue', array( __CLASS__, 'save_venue' ) );
 		add_action( 'edited_beacon_venue', array( __CLASS__, 'save_venue' ) );
 		// Phone and website for venues, plus email for organizers (0.50.0): shown under "Where" / "Organizer" and on their pages.
@@ -107,6 +107,9 @@ final class Admin {
 	 * event editor — the rest of the dashboard must not be restyled by this plugin.
 	 */
 	public static function admin_assets( string $hook ): void {
+		if ( in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) ) {
+			self::venue_assets();
+			return; }
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
 			return; }
 		$screen = get_current_screen();
@@ -273,15 +276,46 @@ final class Admin {
 		exit;
 	}
 
-	public static function venue_field( string $value, bool $edit = false ): void {
+	public static function venue_field( string $value, bool $edit = false, string $lat = '', string $lng = '' ): void {
 		$label = esc_html__( 'Address', 'beacon-events' );
 		$input = '<input type="text" name="beacon_address" id="beacon_address" class="regular-text" value="' . esc_attr( $value ) . '" placeholder="' . esc_attr__( '123 Main St, Springfield', 'beacon-events' ) . '">';
 		$help  = '<p class="description">' . esc_html__( 'Shown on the event page with a map link, and sent to calendar apps.', 'beacon-events' ) . '</p>';
+		$glab  = esc_html__( 'Latitude', 'beacon-events' );
+		$olab  = esc_html__( 'Longitude', 'beacon-events' );
+		$ginp  = '<input type="text" name="beacon_lat" id="beacon_lat" class="regular-text" inputmode="decimal" value="' . esc_attr( $lat ) . '" placeholder="40.7128">';
+		$oinp  = '<input type="text" name="beacon_lng" id="beacon_lng" class="regular-text" inputmode="decimal" value="' . esc_attr( $lng ) . '" placeholder="-74.0060">';
+		$btn   = '<p><button type="button" class="button" id="beacon_geo_find">' . esc_html__( 'Find from the address', 'beacon-events' ) . '</button></p><p class="description" id="beacon_geo_status" role="status" aria-live="polite"></p>';
+		$ghelp = '<p class="description">' . esc_html__( 'Needed for the map view. The button sends this venue\'s address to OpenStreetMap\'s Nominatim service when you click it, and nothing otherwise.', 'beacon-events' ) . '</p>';
 		if ( $edit ) {
 			echo '<tr class="form-field"><th scope="row"><label for="beacon_address">' . $label . '</label></th><td>' . $input . $help . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<tr class="form-field"><th scope="row"><label for="beacon_lat">' . $glab . '</label></th><td>' . $ginp . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<tr class="form-field"><th scope="row"><label for="beacon_lng">' . $olab . '</label></th><td>' . $oinp . $btn . $ghelp . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
 		} else {
 			echo '<div class="form-field"><label for="beacon_address">' . $label . '</label>' . $input . $help . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<div class="form-field"><label for="beacon_lat">' . $glab . '</label>' . $ginp . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
+			echo '<div class="form-field"><label for="beacon_lng">' . $olab . '</label>' . $oinp . $btn . $ghelp . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts above
 		}
+	}
+
+	/** The "Find from the address" script: only on the venue screens, and it calls out only when the button is clicked. */
+	private static function venue_assets(): void {
+		$screen = get_current_screen();
+		if ( ! $screen || 'beacon_venue' !== $screen->taxonomy ) {
+			return; }
+		wp_enqueue_script( 'beacon-events-venue-geo', BEACON_URL . 'assets/venue-geo.js', array(), BEACON_VERSION, true );
+		wp_add_inline_script(
+			'beacon-events-venue-geo',
+			'window.beaconGeo=' . wp_json_encode(
+				array(
+					'noAddress' => __( 'Type the address first.', 'beacon-events' ),
+					'looking'   => __( 'Looking up…', 'beacon-events' ),
+					/* translators: %s: the place name OpenStreetMap found */
+					'found'     => __( 'Found: %s', 'beacon-events' ),
+					'notFound'  => __( 'Not found. Enter the coordinates by hand.', 'beacon-events' ),
+				)
+			) . ';',
+			'before'
+		);
 	}
 
 	public static function color_field( string $value, bool $edit = false ): void {
@@ -342,6 +376,16 @@ final class Admin {
 		if ( ! isset( $_POST['beacon_address'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			return; }
 		update_term_meta( $term_id, 'beacon_address', sanitize_text_field( wp_unslash( $_POST['beacon_address'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// map coordinates: plain decimals inside the globe, kept as strings; anything else removes them
+		foreach ( array( 'beacon_lat' => 90, 'beacon_lng' => 180 ) as $key => $max ) {
+			if ( ! isset( $_POST[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				continue; }
+			$raw = trim( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( '' !== $raw && is_numeric( $raw ) && abs( (float) $raw ) <= $max ) {
+				update_term_meta( $term_id, $key, (string) (float) $raw );
+			} else {
+				delete_term_meta( $term_id, $key ); }
+		}
 	}
 
 	public static function save( int $post_id ): void {
